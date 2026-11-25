@@ -140,6 +140,40 @@ window.CHARACTERS = [
       projectileIcon: "🛡️",
       speed: 18
     }
+  },
+  {
+    id: "goku",
+    name: "Goku",
+    nickname: "Saiyan Warrior",
+    tagline: "A focused stance, a growing sphere, one decisive beam.",
+    avatar: "",
+    themeColor: "#258fff",
+    combat: { speed: 5.2, jumpForce: 9.6 },
+    body: { type: "goku", primary: "#ef7f22", secondary: "#2368d8", hat: "#1b1718", glow: "#55cfff" },
+    quotes: { intro: "Ready? Let's make this a good match!", super: "KA... ME... HA... ME... HAAA!", win: "That was a great fight!", roast: "You left yourself open." },
+    superMove: {
+      id: "goku_kamehameha", name: "KAMEHAMEHA", shout: "KA... ME... HA... ME... HAAA!",
+      type: "kamehameha", category: "energy_beam", auraColor: "#278cff", damage: 78,
+      width: 1.35, range: 20, duration: 1.12, speed: 18, blockable: true, reaction: "solar_launch", impactLabel: "KAMEHAMEHA!",
+      cinematic: { charge: 1.28, flight: 1.12, recovery: 0.82, zoom: 1.12 }
+    }
+  },
+  {
+    id: "itachi",
+    name: "Itachi Uchiha",
+    nickname: "The Silent Flame",
+    tagline: "A quiet stare, then flames that refuse to die.",
+    avatar: "",
+    themeColor: "#54243c",
+    combat: { speed: 5.0, jumpForce: 9.1 },
+    body: { type: "itachi", primary: "#17171d", secondary: "#292833", hat: "#383841", glow: "#b64259" },
+    quotes: { intro: "Let's end this quickly.", super: "Amaterasu.", win: "It is already over.", roast: "You should have looked away." },
+    superMove: {
+      id: "itachi_amaterasu", name: "AMATERASU", shout: "AMATERASU.",
+      type: "amaterasu", category: "damage_over_time", auraColor: "#54243c", damage: 24,
+      blockDamage: 8, tickDamage: 6, tickInterval: 0.55, duration: 2.75, range: 8.5, blockable: true,
+      cinematic: { charge: 0.95, flight: 0.28, recovery: 0.92, zoom: 1.12 }
+    }
   }
 ];
 

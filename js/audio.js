@@ -218,6 +218,24 @@ class SoundEngine {
     osc.stop(now + 0.75);
   }
 
+  playKamehamehaCharge() {
+    if (this.isMuted) return;
+    this.init(); const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(720, now + 0.95);
+    gain.gain.setValueAtTime(0.025, now); gain.gain.linearRampToValueAtTime(0.13, now + 0.8); gain.gain.exponentialRampToValueAtTime(0.01, now + 1.05);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 1.05);
+  }
+
+  playAmaterasu() {
+    if (this.isMuted) return;
+    this.init(); const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(92, now); osc.frequency.exponentialRampToValueAtTime(38, now + 0.75);
+    gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.8);
+  }
+
   playSuperHit() {
     if (this.isMuted) return;
     this.init();

@@ -105,3 +105,13 @@ You can share this game with all your friends via a single web link using any of
 1. Push this folder to a GitHub repository.
 2. Go to **Settings > Pages > Branch: `main` > Save**.
 3. Your game is live at `https://<username>.github.io/<repo-name>/`.
+
+---
+
+## Combat smoke test
+
+Run `node scripts/test-combat.js` to check jump prep, aerial hits and landing lockout, sweep misses and knockdowns, blocked sweeps, Super release/recovery, Kamehameha beam hits and blocks, cinematic camera reset, and Amaterasu damage ticks and cleanup.
+
+## Adding another Super
+
+Set a character's `superMove.type`, `category`, meter cost, timings, and effect values in `js/characters.js`. Register a custom handler with `window.SuperAttackManager.registerAbility(type, handler)` from an ability module loaded after `js/engine/super-attacks.js` and before `js/game.js`. Handlers can define `start`, `update`, `release`, and `cleanup`; unregistered projectile types fall back to `Fighter3D.executeSuperAttack`. Categories such as beams, projectiles, summons, transformations, area attacks, time effects, and damage over time can therefore have independent visuals, reactions, camera timing, and cleanup.

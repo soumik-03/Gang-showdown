@@ -97,6 +97,8 @@ class HumanoidFighter3D {
   buildAuraLight() {
     let auraColor = 0x00d2d3;
     if (this.charId === 'wizard') auraColor = 0x3742fa;
+    else if (this.charId === 'goku') auraColor = 0x278cff;
+    else if (this.charId === 'itachi') auraColor = 0x682941;
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
 
@@ -181,6 +183,10 @@ class HumanoidFighter3D {
       clothCol2 = 0xeb4d4b; // Molten lava wraps
       shoeCol = 0x1e272e;
       hairCol = 0xff4757;   // Molten magma crest
+    } else if (this.charId === 'goku') {
+      clothCol1 = 0xf07820; clothCol2 = 0x2368d8; shoeCol = 0x203d94; hairCol = 0x191719;
+    } else if (this.charId === 'itachi') {
+      clothCol1 = 0x17171d; clothCol2 = 0x292833; shoeCol = 0x121218; hairCol = 0x151318;
     }
 
     const skinMat = this.mat(skinCol, 0.55, 0.05);
@@ -241,7 +247,7 @@ class HumanoidFighter3D {
     this.joints.head = this.head;
 
     // 3D Human Head Geometry
-    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 18), skinMat);
+    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.44, 24, 20), skinMat);
     headSphere.scale.set(1.0, 1.15, 1.05);
     headSphere.castShadow = true;
     this.head.add(headSphere);
@@ -324,6 +330,29 @@ class HumanoidFighter3D {
       horn2.rotation.z = 0.35;
       this.head.add(horn1, horn2);
       this.meshParts.push(horn1, horn2);
+    } else if (this.charId === 'goku') {
+      const spikes = [];
+      for (let i = 0; i < 7; i++) {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.62 + (i % 3) * 0.1, 7), hairMat);
+        const angle = i * Math.PI * 2 / 7;
+        spike.position.set(Math.cos(angle) * 0.3, 0.36 + (i % 2) * 0.06, Math.sin(angle) * 0.15);
+        spike.rotation.z = -Math.cos(angle) * 0.42;
+        this.head.add(spike); spikes.push(spike);
+      }
+      this.meshParts.push(...spikes);
+      this.addStylizedFace(skinMat);
+    } else if (this.charId === 'itachi') {
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 12), hairMat);
+      hairCap.position.set(0, 0.12, -0.12);
+      hairCap.scale.set(1.02, 0.86, 0.92);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.17, 0.16), this.mat(0x383841, 0.5, 0.25));
+      band.position.set(0, 0.3, 0.34);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.13, 0.045), this.mat(0x8d8b91, 0.4, 0.55));
+      plate.position.set(0, 0.3, 0.43);
+      const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.16), hairMat);
+      fringe.position.set(0.29, -0.08, 0.3);
+      this.head.add(hairCap, band, plate, fringe); this.meshParts.push(hairCap, band, plate, fringe);
+      this.addStylizedFace(skinMat);
     } else {
       // Default Stylized Hair
       const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 14), hairMat);
@@ -341,6 +370,30 @@ class HumanoidFighter3D {
     // 5. Legs & Shoes (Left & Right)
     this.buildLeg(1, pantsMat, shoeMat);  // Right Leg (X > 0)
     this.buildLeg(-1, pantsMat, shoeMat); // Left Leg (X < 0)
+  }
+
+  addStylizedFace(skinMat) {
+    const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xf8f8f4, roughness: 0.35 });
+    const eyeDark = new THREE.MeshStandardMaterial({ color: 0x17171d, roughness: 0.32 });
+    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x4a2528, roughness: 0.55 });
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), eyeWhite);
+      eye.position.set(side * 0.15, 0.055, 0.415);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.031, 10, 8), eyeDark);
+      pupil.position.set(side * 0.15, 0.052, 0.472);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.045), eyeDark);
+      brow.position.set(side * 0.15, 0.15, 0.418);
+      brow.rotation.z = side * -0.08;
+      this.head.add(eye, pupil, brow);
+      this.meshParts.push(eye, pupil, brow);
+    }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), skinMat);
+    nose.scale.set(0.78, 1.05, 0.75);
+    nose.position.set(0, -0.055, 0.455);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.025), mouthMat);
+    mouth.position.set(0, -0.19, 0.434);
+    this.head.add(nose, mouth);
+    this.meshParts.push(nose, mouth);
   }
 
   // --- BUILD ARTICULATED 3D ARM ---
@@ -361,7 +414,7 @@ class HumanoidFighter3D {
     this.meshParts.push(sleeve);
 
     // Upper Arm
-    const upperArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.55, 10), shirtMat);
+    const upperArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.55, 14), shirtMat);
     upperArmMesh.position.y = -0.28;
     upperArmMesh.castShadow = true;
     shoulder.add(upperArmMesh);
@@ -374,7 +427,7 @@ class HumanoidFighter3D {
     this.joints[`${prefix}Elbow`] = elbow;
 
     // Forearm
-    const forearmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.5, 10), skinMat);
+    const forearmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.5, 14), skinMat);
     forearmMesh.position.y = -0.25;
     forearmMesh.castShadow = true;
     elbow.add(forearmMesh);
@@ -400,7 +453,7 @@ class HumanoidFighter3D {
     this.joints[`${prefix}Hip`] = hip;
 
     // Thigh (Pants)
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.68, 10), pantsMat);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.68, 14), pantsMat);
     thigh.position.y = -0.34;
     thigh.castShadow = true;
     hip.add(thigh);
@@ -413,7 +466,7 @@ class HumanoidFighter3D {
     this.joints[`${prefix}Knee`] = knee;
 
     // Calf / Lower Leg (Pants cuffs)
-    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.65, 10), pantsMat);
+    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.65, 14), pantsMat);
     calf.position.y = -0.32;
     calf.castShadow = true;
     knee.add(calf);
@@ -452,7 +505,7 @@ class HumanoidFighter3D {
   // ===================================================================
   // FIGHTKARO-STYLE 3D COMBAT KINEMATICS & ANIMATION LOGIC
   // ===================================================================
-  updateAnimation(state, facing, delta) {
+  updateAnimation(state, facing, delta, actionTime = 0, superType = null) {
     this.animTime += delta;
     this.currentFacing = facing;
 
@@ -575,6 +628,11 @@ class HumanoidFighter3D {
     // -----------------------------------------------------------------
     // 4. JUMP (Airborne Tuck with Knees Raised)
     // -----------------------------------------------------------------
+    else if (state === 'jump_prepare') {
+      pelvisY = 0.96; mPos.y = -0.08; torsoRot.x = 0.18;
+      lHip.x = -1.15; rHip.x = -1.15; lKnee.x = 1.75; rKnee.x = 1.75;
+      lShoulder.x = -0.95; rShoulder.x = -0.95; lerpSpeed = 0.62;
+    }
     else if (state === 'jump') {
       lHip.x = -0.95;
       lKnee.x = 1.45;
@@ -585,6 +643,64 @@ class HumanoidFighter3D {
       rShoulder.x = -1.25;
       lElbow.x = -0.85;
       rElbow.x = -0.85;
+    }
+    else if (state === 'sweep') {
+      const phase = Math.min(1, actionTime / 0.72);
+      const extension = phase < 0.3 ? phase / 0.3 * 0.18 : Math.sin(Math.min(1, (phase - 0.3) / 0.7) * Math.PI);
+      const supportHip = isFwdLeadL ? 'left' : 'right';
+      pelvisY = 0.62 + extension * 0.06; torsoRot.x = 0.55; torsoRot.y = -0.12 * facing;
+      mPos.x = facing * extension * 0.25;
+      if (supportHip === 'left') {
+        lHip.x = -0.75; lKnee.x = 2.0;
+        rHip.x = -1.45 - extension * 0.25; rHip.z = 0.15 * facing; rKnee.x = 0.05 + extension * 0.1;
+      } else {
+        rHip.x = -0.75; rKnee.x = 2.0;
+        lHip.x = -1.45 - extension * 0.25; lHip.z = -0.15 * facing; lKnee.x = 0.05 + extension * 0.1;
+      }
+      lShoulder.x = -0.15; rShoulder.x = -0.15; lElbow.x = -1.85; rElbow.x = -1.85; lerpSpeed = 0.72;
+      if (this.attackSpark) { this.attackSpark.visible = phase > 0.3 && phase < 0.8; this.attackSpark.position.set(1.45 * facing, 0.28, 0.14); }
+    }
+    else if (state.startsWith('air_')) {
+      const kick = state.includes('kick');
+      const forward = state === 'air_forward_kick' || state === 'air_combo_kick';
+      const down = state === 'air_dive_kick';
+      const combo = state.includes('combo');
+      const phase = Math.min(1, actionTime / 0.48);
+      const strike = Math.sin(Math.min(1, phase * 1.4) * Math.PI);
+      pelvisY = 1.22; torsoRot.x = down ? 0.5 : (forward ? -0.28 : -0.08);
+      torsoRot.y = -facing * (forward ? 0.22 : 0.05);
+      lShoulder.x = combo ? -1.6 : -1.1; rShoulder.x = combo ? -1.6 : -1.1;
+      lElbow.x = -1.1; rElbow.x = -1.1;
+      if (kick) {
+        const hip = isFwdLeadL ? 'right' : 'left';
+        if (hip === 'right') { rHip.x = (down ? -0.7 : -1.0) - strike * (forward ? 1.3 : 0.95); rKnee.x = down ? 0.1 : 0.25; lHip.x = 0.45; lKnee.x = 0.7; }
+        else { lHip.x = (down ? -0.7 : -1.0) - strike * (forward ? 1.3 : 0.95); lKnee.x = down ? 0.1 : 0.25; rHip.x = 0.45; rKnee.x = 0.7; }
+      } else {
+        const arm = isFwdLeadL ? 'left' : 'right';
+        if (arm === 'left') { lShoulder.x = -0.85 - strike * 0.9; lElbow.x = -1.3 + strike * 1.05; }
+        else { rShoulder.x = -0.85 - strike * 0.9; rElbow.x = -1.3 + strike * 1.05; }
+        lHip.x = -0.6; rHip.x = -0.6; lKnee.x = 0.95; rKnee.x = 0.95;
+      }
+      if (this.attackSpark) { this.attackSpark.visible = strike > 0.55; this.attackSpark.position.set((kick ? 1.45 : 1.15) * facing, down ? 0.72 : 1.65, 0.15); }
+      lerpSpeed = 0.75;
+    }
+    else if (state === 'landing_recovery' || state === 'swept_ground') {
+      pelvisY = 0.55; mPos.y = -0.72; torsoRot.x = 0.35;
+      lHip.x = -0.75; rHip.x = -0.75; lKnee.x = 1.2; rKnee.x = 1.2;
+      lShoulder.x = -0.15; rShoulder.x = -0.15; lerpSpeed = 0.58;
+    }
+    else if (state === 'swept_fall') {
+      const fall = Math.min(1, actionTime / 0.55);
+      mPos.x = -0.55 * facing * fall; mPos.y = -0.9 * fall;
+      mRot.z = facing * (0.2 + fall * 1.2); pelvisY = 0.95;
+      lHip.x = -0.2; rHip.x = -1.35; lKnee.x = 0.75; rKnee.x = 0.15;
+      lShoulder.x = 0.15; rShoulder.x = 0.25; lerpSpeed = 0.62;
+    }
+    else if (state === 'getup') {
+      const rise = Math.min(1, actionTime / 0.48);
+      pelvisY = 0.45 + rise; mPos.y = -0.75 * (1 - rise); mRot.z = facing * 0.9 * (1 - rise);
+      lHip.x = -0.8 * (1 - rise); rHip.x = -0.8 * (1 - rise);
+      lKnee.x = 1.5 * (1 - rise); rKnee.x = 1.5 * (1 - rise); lerpSpeed = 0.35;
     }
     // -----------------------------------------------------------------
     // 5. CROUCH (Low Ducking Guard)
@@ -692,33 +808,38 @@ class HumanoidFighter3D {
     // 9. HIGH ROUNDHOUSE KICK (Leg Whips High in Overhead Arc!)
     // -----------------------------------------------------------------
     else if (state === 'kick_1' || state === 'roundhouse') {
-      mPos.x = 0.75 * facing;
-      mPos.y = 0.25;
-      lerpSpeed = 0.5;
-
+      const phase = Math.min(1, actionTime / 0.36);
+      const windup = Math.max(0, Math.min(1, phase / 0.2));
+      const strike = Math.max(0, Math.min(1, (phase - 0.2) / 0.34));
+      const retract = Math.max(0, (phase - 0.54) / 0.46);
+      const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
+      const chamber = windup * (1 - extension);
+      mPos.x = facing * (0.18 + extension * 0.42);
+      mPos.y = 0.08 + extension * 0.14;
+      lerpSpeed = 0.68;
       if (isFwdLeadL) {
-        rHip.x = -1.88; // Leg high at head height!
-        rHip.z = -0.55;
-        rKnee.x = 0.15; // Foot whips forward!
-        lHip.x = 0.32;  // Standing leg bends to balance
-        lKnee.x = 0.45;
-        torsoRot.z = 0.55;
-        torsoRot.y = -0.55;
+        rHip.x = -0.55 - chamber * 0.45 - extension * 1.45;
+        rHip.z = -0.35 - extension * 0.2;
+        rKnee.x = 0.75 - extension * 0.68;
+        lHip.x = 0.22 + extension * 0.16;
+        lKnee.x = 0.35 + extension * 0.32;
+        torsoRot.z = 0.12 + extension * 0.38;
+        torsoRot.y = -0.18 - extension * 0.36;
       } else {
-        lHip.x = -1.88;
-        lHip.z = 0.55;
-        lKnee.x = 0.15;
-        rHip.x = 0.32;
-        rKnee.x = 0.45;
-        torsoRot.z = -0.55;
-        torsoRot.y = 0.55;
+        lHip.x = -0.55 - chamber * 0.45 - extension * 1.45;
+        lHip.z = 0.35 + extension * 0.2;
+        lKnee.x = 0.75 - extension * 0.68;
+        rHip.x = 0.22 + extension * 0.16;
+        rKnee.x = 0.35 + extension * 0.32;
+        torsoRot.z = -0.12 - extension * 0.38;
+        torsoRot.y = 0.18 + extension * 0.36;
       }
 
-      lShoulder.x = -0.4;
-      rShoulder.x = -0.4;
+      lShoulder.x = -0.45 - extension * 0.18;
+      rShoulder.x = -0.45 - extension * 0.18;
 
       if (this.attackSpark) {
-        this.attackSpark.visible = true;
+        this.attackSpark.visible = phase > 0.2 && phase < 0.7;
         this.attackSpark.position.set(1.6 * facing, 2.1, 0.1);
       }
     }
@@ -726,29 +847,34 @@ class HumanoidFighter3D {
     // 10. LOW SWEEP KICK (FightKaro Floor Sweep!)
     // -----------------------------------------------------------------
     else if (state === 'kick_2' || state === 'low_kick') {
-      mPos.x = 0.75 * facing;
-      mPos.y = -0.45;
-      pelvisY = 0.85;
-      lerpSpeed = 0.45;
-
+      const phase = Math.min(1, actionTime / 0.4);
+      const windup = Math.max(0, Math.min(1, phase / 0.24));
+      const strike = Math.max(0, Math.min(1, (phase - 0.24) / 0.42));
+      const retract = Math.max(0, (phase - 0.66) / 0.34);
+      const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
+      pelvisY = 0.92 - extension * 0.06;
+      mPos.x = facing * (0.18 + extension * 0.4);
+      mPos.y = -0.28 - extension * 0.12;
+      lerpSpeed = 0.68;
       if (isFwdLeadL) {
-        rHip.x = -1.65;
-        rHip.z = 0.45;
-        rKnee.x = 0.05; // Straight leg sweeps floor!
-        lHip.x = -1.45; // Deep squat on other leg
-        lKnee.x = 2.15;
+        rHip.x = -0.6 - windup * 0.25 - extension * 0.95;
+        rHip.z = 0.3 + extension * 0.15;
+        rKnee.x = 0.85 - extension * 0.78;
+        lHip.x = -1.1 - extension * 0.2;
+        lKnee.x = 1.65 + extension * 0.35;
       } else {
-        lHip.x = -1.65;
-        lHip.z = -0.45;
-        lKnee.x = 0.05;
-        rHip.x = -1.45;
-        rKnee.x = 2.15;
+        lHip.x = -0.6 - windup * 0.25 - extension * 0.95;
+        lHip.z = -0.3 - extension * 0.15;
+        lKnee.x = 0.85 - extension * 0.78;
+        rHip.x = -1.1 - extension * 0.2;
+        rKnee.x = 1.65 + extension * 0.35;
       }
 
-      torsoRot.x = 0.5;
+      torsoRot.x = 0.34 + extension * 0.24;
+      torsoRot.y = -facing * extension * 0.12;
 
       if (this.attackSpark) {
-        this.attackSpark.visible = true;
+        this.attackSpark.visible = phase > 0.24 && phase < 0.75;
         this.attackSpark.position.set(1.4 * facing, 0.35, 0.1);
       }
     }
@@ -783,6 +909,13 @@ class HumanoidFighter3D {
         this.blockShield.position.x = 0.85 * facing;
         this.blockShield.rotation.z += 0.08;
       }
+    }
+    else if (state === 'low_block') {
+      pelvisY = 0.82; mPos.y = -0.08;
+      lHip.x = -0.95; rHip.x = -0.95; lKnee.x = 1.45; rKnee.x = 1.45;
+      lShoulder.x = -1.05; rShoulder.x = -1.05; lShoulder.z = 0.4; rShoulder.z = -0.4;
+      lElbow.x = -1.9; rElbow.x = -1.9; headRot.x = 0.22; lerpSpeed = 0.58;
+      if (this.blockShield) { this.blockShield.visible = true; this.blockShield.position.x = 0.7 * facing; this.blockShield.position.y = 0.75; }
     }
     // -----------------------------------------------------------------
     // 13. HIT REACTION (Head Snaps Back, Body Recoils)
@@ -848,25 +981,57 @@ class HumanoidFighter3D {
     // 16. SUPER MOVE CHARGE (Power Levitation with Vibration)
     // -----------------------------------------------------------------
     else if (state === 'super_charge') {
-      mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
-      mPos.x = (Math.random() - 0.5) * 0.12;
-
-      lShoulder.x = 0.65;
-      lShoulder.z = -0.65;
-      lElbow.x = -1.85;
-
-      rShoulder.x = 0.65;
-      rShoulder.z = 0.65;
-      rElbow.x = -1.85;
-
-      torsoRot.x = -0.35;
-      headRot.x = -0.45;
+      if (superType === 'kamehameha') {
+        pelvisY = 1.08; mPos.y = -0.08 + Math.sin(this.animTime * 12) * 0.025;
+        torsoRot.x = 0.16; torsoRot.y = -facing * 0.2;
+        lShoulder.x = -0.2; rShoulder.x = -0.2; lShoulder.z = -0.75; rShoulder.z = 0.75;
+        lElbow.x = -0.8; rElbow.x = -0.8; lHip.x = -0.35; rHip.x = -0.35;
+      } else if (superType === 'amaterasu') {
+        mPos.y = 0.02; torsoRot.y = -facing * 0.35; headRot.x = -0.2; headRot.y = facing * 0.18;
+        lShoulder.x = -1.25; lElbow.x = -1.7; rShoulder.x = 0.6; rElbow.x = -0.25;
+        lShoulder.z = 0.45; rShoulder.z = -0.2;
+      } else {
+        mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
+        lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
+        rShoulder.x = 0.65; rShoulder.z = 0.65; rElbow.x = -1.85;
+        torsoRot.x = -0.35; headRot.x = -0.45;
+      }
 
       if (this.superAura) {
         this.superAura.visible = true;
         this.superAura.rotation.z += 0.15;
       }
       if (this.auraLight) this.auraLight.intensity = 3.5;
+    }
+    else if (state === 'super_attack') {
+      if (superType === 'kamehameha') {
+        lShoulder.x = -1.85; rShoulder.x = -1.85; lShoulder.z = -0.12; rShoulder.z = 0.12;
+        lElbow.x = -0.08; rElbow.x = -0.08; torsoRot.x = -0.38; mPos.x = facing * 0.42;
+        lHip.x = -0.65; rHip.x = -0.65; lKnee.x = 0.55; rKnee.x = 0.55; lerpSpeed = 0.78;
+      } else if (superType === 'amaterasu') {
+        const release = Math.min(1, actionTime / 0.28);
+        lShoulder.x = -0.45; lElbow.x = -1.7;
+        rShoulder.x = -0.35 - release * 1.15; rElbow.x = -0.35;
+        torsoRot.y = -facing * (0.25 + release * 0.2); headRot.x = -0.28; headRot.y = facing * 0.2;
+        mPos.x = facing * release * 0.12; lerpSpeed = 0.72;
+      } else {
+        lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
+        lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
+      }
+    }
+    else if (state === 'super_recovery') {
+      if (superType === 'kamehameha') {
+        pelvisY = 1.08; torsoRot.x = 0.42; mPos.y = -0.22; headRot.x = 0.3;
+        lShoulder.x = -0.15; rShoulder.x = -0.15; lElbow.x = -0.85; rElbow.x = -0.85;
+        lHip.x = -0.28; rHip.x = -0.28; lKnee.x = 0.58; rKnee.x = 0.58; lerpSpeed = 0.24;
+      } else if (superType === 'amaterasu') {
+        pelvisY = 1.38; torsoRot.x = 0.12; torsoRot.y = -facing * 0.12; headRot.x = 0.12;
+        lShoulder.x = -0.65; lElbow.x = -1.45;
+        rShoulder.x = -0.75; rElbow.x = -1.55; lerpSpeed = 0.3;
+      } else {
+        pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
+        lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;
+      }
     }
 
     // Apply Lerping to Motion Group

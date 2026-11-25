@@ -33,11 +33,11 @@ class GameScene3D {
     this.camera.position.set(0, 3.2, 13.5);
 
     // 3. WebGL Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
     this.container.appendChild(this.renderer.domElement);
@@ -49,6 +49,8 @@ class GameScene3D {
     // 4. Particles, 3D Projectiles & Diyas array (Initialize before building arena!)
     this.particles = [];
     this.projectiles3D = [];
+    this.statusEffects = [];
+    this.impactEffects = [];
     this.diyas = [];
 
     // 5. Lighting & Stage
@@ -67,8 +69,8 @@ class GameScene3D {
     this.mainLight = new THREE.DirectionalLight(0xfff5e6, 0.95);
     this.mainLight.position.set(4, 16, 9);
     this.mainLight.castShadow = true;
-    this.mainLight.shadow.mapSize.width = 2048;
-    this.mainLight.shadow.mapSize.height = 2048;
+    this.mainLight.shadow.mapSize.width = 1024;
+    this.mainLight.shadow.mapSize.height = 1024;
     this.mainLight.shadow.camera.near = 1;
     this.mainLight.shadow.camera.far = 35;
     this.mainLight.shadow.camera.left = -14;
@@ -82,6 +84,11 @@ class GameScene3D {
     const rimLight = new THREE.DirectionalLight(0x9b59b6, 0.35);
     rimLight.position.set(-6, 9, -9);
     this.scene.add(rimLight);
+
+    this.superLight = new THREE.PointLight(0xffffff, 0, 16);
+    this.superLight.position.set(0, 3, 1);
+    this.scene.add(this.superLight);
+    this.superLightTargetIntensity = 0;
   }
 
   // ===================================================================
@@ -386,18 +393,25 @@ class GameScene3D {
     const midX = (p1Pos.x + p2Pos.x) / 2;
     const midY = (p1Pos.y + p2Pos.y) / 2;
     const dist = Math.abs(p1Pos.x - p2Pos.x);
+    const cinematic = typeof isCinematic === 'object' ? isCinematic : null;
 
     // Camera zooms in when close, pulls back when far
     const targetZ = Math.max(10.5, Math.min(16.5, 9.5 + dist * 0.45));
     const targetY = Math.max(2.8, 2.5 + midY * 0.4);
 
     if (isCinematic) {
-      this.targetCameraPos.set(midX, targetY - 0.2, targetZ - 3.5);
+      const zoom = cinematic && cinematic.zoom > 0 ? Math.max(1, cinematic.zoom) : 1;
+      const releaseZoom = cinematic && cinematic.phase === 'release' ? 0.25 : 0;
+      let focusX = midX;
+      if (cinematic && cinematic.projectile && cinematic.projectile.mesh) {
+        focusX = midX * 0.8 + cinematic.projectile.mesh.position.x * 0.2;
+      }
+      this.targetCameraPos.set(focusX, targetY - 0.2, targetZ - 3.5 - (zoom - 1) * 1.5 - releaseZoom);
+      this.targetLookAt.set(focusX, midY + 1.6, 0);
     } else {
       this.targetCameraPos.set(midX * 0.55, targetY, targetZ);
+      this.targetLookAt.set(midX, midY + 1.6, 0);
     }
-
-    this.targetLookAt.set(midX, midY + 1.6, 0);
 
     // Smooth lerp
     this.camera.position.lerp(this.targetCameraPos, 0.08);
@@ -419,11 +433,26 @@ class GameScene3D {
     });
   }
 
+  setSuperLighting(color, intensity, position) {
+    this.superLight.color.set(color);
+    this.superLightTargetIntensity = Math.max(0, intensity);
+    if (position) this.superLight.position.set(position.x, position.y + 1.4, 1.5);
+  }
+
+  updateSuperLighting(delta) {
+    const blend = Math.min(1, delta * 8);
+    this.superLight.intensity += (this.superLightTargetIntensity - this.superLight.intensity) * blend;
+  }
+
   triggerShake(intensity = 0.5) {
     this.cameraShake = Math.max(this.cameraShake, intensity);
   }
 
   spawn3DHitSparks(pos, color = 0xffa502, count = 15) {
+    if (this.particles.length >= 32) {
+      const oldest = this.particles.shift();
+      this.disposeEffect(oldest.system);
+    }
     const sparkGeo = new THREE.BufferGeometry();
     const positions = new Float32Array(count * 3);
     const velocities = [];
@@ -456,15 +485,129 @@ class GameScene3D {
     this.particles.push({ system: pSystem, velocities: velocities, life: 0.35, maxLife: 0.35 });
   }
 
-  updateProjectiles(fighters) {
-    const delta = 0.016;
+  spawnImpactFlash(pos, color = 0xff3838, label = 'IMPACT!') {
+    if (!pos) return;
+
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 8, 28), ringMaterial);
+    ring.position.copy(pos);
+    ring.rotation.x = Math.PI / 2;
+    ring.lookAt(this.camera.position);
+    this.scene.add(ring);
+
+    let labelElement = null;
+    if (typeof document !== 'undefined' && document.createElement) {
+      labelElement = document.createElement('div');
+      labelElement.textContent = label;
+      labelElement.style.cssText = 'position:fixed;z-index:30;pointer-events:none;font-family:Impact,Arial Black,sans-serif;font-size:24px;font-weight:900;color:#fff;text-shadow:0 2px 0 #222,0 0 12px #' + color.toString(16).padStart(6, '0') + ';transform:translate(-50%, -100%);';
+      document.body.appendChild(labelElement);
+    }
+
+    this.impactEffects.push({ ring, labelElement, life: 0.42, maxLife: 0.42 });
+  }
+
+  applyBlackFlames(target, settings) {
+    this.statusEffects = this.statusEffects.filter(effect => {
+      if (effect.target !== target) return true;
+      this.disposeEffect(effect.group); return false;
+    });
+    const group = new THREE.Group();
+    const dark = new THREE.MeshBasicMaterial({ color: 0x100b16, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
+    const ember = new THREE.MeshBasicMaterial({ color: 0xff315f, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const violet = new THREE.MeshBasicMaterial({ color: 0xb245ff, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI * 2 / 10;
+      const height = 0.72 + (i % 3) * 0.22;
+      const x = Math.cos(angle) * 0.42;
+      const z = Math.sin(angle) * 0.24;
+      const core = new THREE.Mesh(new THREE.ConeGeometry(0.2, height, 9), dark);
+      core.position.set(x, 0.34 + height * 0.48, z);
+      core.rotation.z = Math.cos(angle) * 0.24;
+      group.add(core);
+      if (i % 2 === 0) {
+        const edge = new THREE.Mesh(new THREE.ConeGeometry(0.13, height * 0.86, 8), i % 4 === 0 ? ember : violet);
+        edge.position.set(x + 0.015, 0.34 + height * 0.48, z + 0.04);
+        edge.rotation.z = core.rotation.z;
+        group.add(edge);
+      }
+    }
+    const groundRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 8, 28), ember);
+    groundRing.rotation.x = Math.PI / 2;
+    groundRing.position.y = 0.08;
+    group.add(groundRing);
+    const smokeMat = new THREE.MeshBasicMaterial({ color: 0x241b2c, transparent: true, opacity: 0.32, depthWrite: false });
+    const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), smokeMat);
+    smoke.position.y = 1.3; smoke.scale.set(1.1, 1.4, 0.7); group.add(smoke);
+    this.scene.add(group);
+    this.statusEffects.push({ target, group, time: settings.duration, maxTime: settings.duration, tick: settings.interval, interval: settings.interval, damage: settings.damage, pulse: 0 });
+  }
+
+  updateStatusEffects(fighters, delta = 1 / 60) {
+    for (let i = this.statusEffects.length - 1; i >= 0; i--) {
+      const effect = this.statusEffects[i];
+      if (!fighters.includes(effect.target) || effect.target.isDead || effect.time <= 0) {
+        this.disposeEffect(effect.group); this.statusEffects.splice(i, 1); continue;
+      }
+      effect.time -= delta; effect.tick -= delta; effect.pulse += delta;
+      effect.group.position.set(effect.target.pos.x, effect.target.pos.y, 0.2);
+      effect.group.rotation.y += delta * 0.8;
+      effect.group.children.forEach((flame, index) => {
+        flame.scale.y = 0.78 + Math.sin(effect.pulse * 10 + index) * 0.28;
+        flame.rotation.z += delta * (index % 2 ? 0.8 : -0.8);
+      });
+      const fade = Math.min(1, effect.time / 0.45);
+      effect.group.children.forEach(mesh => { if (mesh.material) mesh.material.opacity = (mesh.material.color.getHex() === 0x241b2c ? 0.32 : 0.9) * fade; });
+      if (effect.tick <= 0) {
+        effect.tick += effect.interval;
+        effect.target.takeDamage(effect.damage, null, false, false);
+        this.spawn3DHitSparks(new THREE.Vector3(effect.target.pos.x, effect.target.pos.y + 1, 0.22), 0x6e315e, 7);
+      }
+    }
+  }
+
+  clearStatusEffects() {
+    this.statusEffects.forEach(effect => this.disposeEffect(effect.group));
+    this.statusEffects.length = 0;
+  }
+
+  updateProjectiles(fighters, delta = 1 / 60) {
+
+    if (this.impactEffects) {
+      for (let i = this.impactEffects.length - 1; i >= 0; i--) {
+        const flash = this.impactEffects[i];
+        flash.life -= delta;
+        const fade = Math.max(0, flash.life / flash.maxLife);
+        flash.ring.scale.setScalar(1 + (1 - fade) * 1.8);
+        if (flash.ring.material) flash.ring.material.opacity = fade;
+
+        if (flash.labelElement && this.camera) {
+          const screenPos = flash.ring.position.clone().project(this.camera);
+          flash.labelElement.style.left = `${(screenPos.x * 0.5 + 0.5) * window.innerWidth}px`;
+          flash.labelElement.style.top = `${(-screenPos.y * 0.5 + 0.5) * window.innerHeight}px`;
+          flash.labelElement.style.opacity = String(fade);
+        }
+
+        if (flash.life <= 0) {
+          this.disposeEffect(flash.ring);
+          if (flash.labelElement && flash.labelElement.remove) flash.labelElement.remove();
+          this.impactEffects.splice(i, 1);
+        }
+      }
+    }
 
     // Update Particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= delta;
       if (p.life <= 0) {
-        this.scene.remove(p.system);
+        this.disposeEffect(p.system);
         this.particles.splice(i, 1);
         continue;
       }
@@ -486,27 +629,58 @@ class GameScene3D {
     for (let i = this.projectiles3D.length - 1; i >= 0; i--) {
       const proj = this.projectiles3D[i];
       proj.mesh.position.addScaledVector(proj.vel, delta);
+      if (proj.spin) { proj.mesh.rotation.y += proj.spin * delta; proj.mesh.rotation.z += proj.spin * delta * 0.45; }
+      proj.trailTimer = (proj.trailTimer || 0) - delta;
+      if (proj.trailTimer <= 0) {
+        proj.trailTimer = 0.075;
+        if (proj.color) this.spawn3DHitSparks(proj.mesh.position.clone(), proj.color, proj.hitRadius > 1 ? 4 : 2);
+      }
       proj.life -= delta;
 
       // Hit checks
       const target = fighters.find(f => f !== proj.owner);
       if (target && !target.isDead) {
-        const d = proj.mesh.position.distanceTo(new THREE.Vector3(target.pos.x, target.pos.y + 1.4, 0));
-        if (d < 1.3) {
-          target.takeDamage(proj.damage, proj.owner, true);
-          this.spawn3DHitSparks(proj.mesh.position, 0xff3838, 30);
+        const impactPoint = new THREE.Vector3(
+          proj.mesh.position.x + (proj.collisionOffset ? proj.collisionOffset.x : 0),
+          proj.mesh.position.y + (proj.collisionOffset ? proj.collisionOffset.y : 0),
+          proj.mesh.position.z + (proj.collisionOffset ? proj.collisionOffset.z : 0)
+        );
+        const d = impactPoint.distanceTo(new THREE.Vector3(target.pos.x, target.pos.y + 1.4, 0));
+        if (d < (proj.hitRadius || 1.3)) {
+          const blocked = target.isBlocking && proj.blockable !== false;
+          target.takeDamage(blocked ? Math.round(proj.damage * 1.28) : proj.damage, proj.owner, false);
+          if (!blocked && proj.reaction && !target.isDead && target.applySuperReaction) target.applySuperReaction(proj.owner, proj.reaction);
+          this.spawn3DHitSparks(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 15 : 30);
+          this.spawnImpactFlash(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 'BLOCK!' : (proj.hitLabel || 'IMPACT!'));
           this.triggerShake(0.65);
-          this.scene.remove(proj.mesh);
+          this.disposeEffect(proj.mesh);
           this.projectiles3D.splice(i, 1);
           continue;
         }
       }
 
       if (proj.life <= 0) {
-        this.scene.remove(proj.mesh);
+        this.disposeEffect(proj.mesh);
         this.projectiles3D.splice(i, 1);
       }
     }
+  }
+
+  disposeEffect(object) {
+    if (!object) return;
+    this.scene.remove(object);
+    const geometries = new Set();
+    const materials = new Set();
+    object.traverse(child => {
+      if (child.geometry) geometries.add(child.geometry);
+      if (Array.isArray(child.material)) child.material.forEach(material => materials.add(material));
+      else if (child.material) materials.add(child.material);
+    });
+    geometries.forEach(geometry => geometry.dispose());
+    materials.forEach(material => {
+      if (material.map) material.map.dispose();
+      material.dispose();
+    });
   }
 
   onResize() {

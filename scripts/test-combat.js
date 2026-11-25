@@ -1,0 +1,182 @@
+// Fast, dependency-free combat smoke tests for the procedural controller.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+class Vector3 {
+  constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+  set(x, y, z) { this.x=x; this.y=y; this.z=z; return this; }
+  copy(vector) { this.x=vector.x; this.y=vector.y; this.z=vector.z; return this; }
+  clone() { return new Vector3(this.x, this.y, this.z); }
+  addScaledVector(vector, scale) { this.x += vector.x * scale; this.y += vector.y * scale; this.z += vector.z * scale; return this; }
+  distanceTo(vector) { return Math.hypot(this.x - vector.x, this.y - vector.y, this.z - vector.z); }
+}
+class Color { constructor(value) { this.value = value; } getHex() { return 0x55aaff; } }
+class Geometry { constructor(...args) { this.args = args; } dispose() {} }
+class Material { constructor(options = {}) { Object.assign(this, options); this.color = new Color(options.color); } dispose() {} }
+class Group {
+  constructor() { this.children = []; this.position = new Vector3(); this.rotation = { x:0, y:0, z:0 }; this.scale = { x:1, y:1, z:1, set(x,y,z) { this.x=x; this.y=y; this.z=z; }, setScalar(v) { this.x=v; this.y=v; this.z=v; } }; this.userData = {}; }
+  add(child) { this.children.push(child); }
+  traverse(callback) { callback(this); this.children.forEach(callback); }
+}
+class Mesh extends Group { constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; } }
+const effects = { hits: 0, blocks: 0, shake: 0, flames: 0 };
+const scene = {
+  scene: { add() {}, remove() {} }, projectiles3D: [], particles: [],
+  remove() {},
+  triggerShake() { effects.shake++; },
+  spawn3DHitSparks() { effects.hits++; },
+  spawnImpactFlash() { effects.hits++; },
+  applyBlackFlames() { effects.flames++; },
+  setSuperLighting() {}, updateSuperLighting() {}, disposeEffect() {}
+};
+let fakeNow = 0;
+const window = {};
+const context = {
+  window, performance: { now: () => fakeNow }, THREE: {
+    Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, AdditiveBlending: 2,
+    ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, TorusGeometry: Geometry
+  },
+  HumanoidFighter3D: class { constructor() { this.root = { position: { set() {} } }; } updateAnimation() {} destroy() {} },
+  document: { getElementById() { return { classList: { add() {}, remove() {} }, set textContent(value) {}, setTimeout() {} }; } },
+  setTimeout() {}, Math, console
+};
+vm.createContext(context);
+const root = path.join(__dirname, '..');
+vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/fighter.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/scene3d.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/super-attacks.js'), 'utf8'), context);
+const Fighter = window.Fighter3D;
+const Manager = window.SuperAttackManager;
+const Scene3D = window.GameScene3D;
+function fighter(x, p1 = true) {
+  return new Fighter(scene, { name: 'Test Fighter', superMove: { type: 'test' } }, x, p1);
+}
+function step(actor, opponent, count, delta = 0.05) {
+  for (let i = 0; i < count; i++) actor.update(opponent, delta);
+}
+
+// Jump prep, single launch, aerial attack, and landing lockout.
+{
+  const a = fighter(0), b = fighter(1.1, false);
+  a.jump(); assert.equal(a.state, 'jump_prepare'); assert.equal(a.isGrounded, true);
+  step(a, b, 2); assert.equal(a.state, 'jump'); assert.equal(a.isGrounded, false);
+  const y = a.pos.y; a.jump(); assert.equal(a.pos.y, y); // no double jump
+  a.punch(); assert.equal(a.state, 'air_punch');
+  step(a, b, 3); assert.equal(b.health < 220, true);
+  a.pos.y = 0.01; a.vel.y = -1; a.state = 'jump'; a.stateTimer = 0;
+  a.update(b, 0.05); assert.equal(a.state, 'landing_recovery');
+  a.punch(); assert.equal(a.state, 'landing_recovery');
+}
+
+// Sweep lands a low trip only on a grounded target, with a distinct guarded response.
+{
+  const a = fighter(0), b = fighter(1.5, false);
+  a.crouch(true); a.pendingMove = { moveType: 'sweep', name: 'Sweep', damage: 20, range: 2.45 };
+  a.kick(); assert.equal(a.state, 'sweep'); step(a, b, 7);
+  assert.equal(b.state, 'swept_fall'); assert.equal(b.health < 220, true);
+  step(b, a, 24); assert.ok(['getup', 'idle'].includes(b.state), `expected recovery, got ${b.state}`);
+  const c = fighter(1.5, false); c.pos.y = 0.7; c.isGrounded = false; c.state = 'jump';
+  const before = c.health; a.state = 'sweep'; a.stateTimer = 0.4; a.actionTime = 0.3; a.hasHitOpponent = false;
+  a.checkAttackCollision(c); assert.equal(c.health, before);
+  const d = fighter(1.5, false); d.isBlocking = true;
+  a.state = 'sweep'; a.actionTime = 0.3; a.hasHitOpponent = false;
+  a.checkAttackCollision(d); assert.equal(d.state, 'low_block'); assert.equal(d.isGrounded, true);
+}
+
+// Super lifecycle drains meter once, releases through its handler, and recovers.
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game); let releases = 0;
+  manager.register('test', { release() { releases++; } });
+  const owner = { config: { superMove: { type: 'test', name: 'Test', cinematic: { charge: 0.1, flight: 0.1, recovery: 0.1 } } }, superMeter: 100, state: 'idle', actionTime: 0, vel: { x: 1 }, isDead: false };
+  const target = { isDead: false };
+  assert.equal(manager.start(owner, target), true); assert.equal(owner.superMeter, 0);
+  manager.update(0.1); assert.equal(releases, 1);
+  manager.update(0.2); assert.equal(manager.active, null); assert.equal(game.superCinematic.active, false);
+  assert.equal(owner.state, 'super_recovery');
+}
+
+// Amaterasu applies one burn to an unguarded target and no burn through guard.
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game); const owner = fighter(0); owner.pos.x = 0;
+  const target = fighter(3, false); target.pos.x = 3;
+  manager.releaseAmaterasu({ owner, opponent: target, definition: { range: 8, damage: 24, tickDamage: 6, tickInterval: 0.5, duration: 2 } });
+  assert.equal(target.health, 196); assert.equal(effects.flames, 1);
+  const guarded = fighter(3, false); guarded.pos.x = 3; guarded.isBlocking = true;
+  manager.releaseAmaterasu({ owner, opponent: guarded, definition: { range: 8, damage: 24, blockDamage: 8 } });
+  assert.equal(guarded.health, 212); assert.equal(effects.flames, 1);
+}
+
+// Kamehameha charge is visible and releases a traveling, blockable three-layer beam.
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const goku = new Fighter(scene, { name: 'Goku', superMove: { type:'kamehameha', name:'KAMEHAMEHA', damage:78, auraColor:'#278cff', width:1.35, range:20, duration:1.12, speed:18, blockable:true, cinematic:{ charge:0.1, flight:0.2, recovery:0.2 } } }, 0);
+  const target = fighter(3, false); goku.superMeter=100;
+  assert.equal(manager.start(goku,target),true);
+  const chargeScale = manager.active.effect.scale.x;
+  manager.update(0.05); assert.ok(manager.active.effect.scale.x > chargeScale);
+  manager.update(0.05);
+  const beam = scene.projectiles3D.at(-1);
+  assert.equal(beam.damage,78); assert.equal(beam.blockable,true); assert.equal(beam.hitRadius,1.35);
+  assert.equal(beam.mesh.children.length,3); assert.ok(beam.vel.x > 0);
+  assert.equal(beam.mesh.position.x,goku.pos.x+goku.facing*0.75);
+  assert.equal(beam.mesh.children[0].position.x,goku.facing*2.6);
+  assert.equal(beam.collisionOffset.x,goku.facing*2.6);
+  const beforeHit = target.health;
+  Scene3D.prototype.updateProjectiles.call(scene,[goku,target],0.02);
+  assert.equal(target.health,beforeHit-78); assert.equal(scene.projectiles3D.length,0);
+  manager.update(0.4); assert.equal(manager.active,null); assert.equal(goku.state,'super_recovery');
+
+  const blockedOwner = new Fighter(scene,{ name:'Goku', superMove:{ type:'kamehameha', damage:78, speed:18, duration:1.12, width:1.35, blockable:true } },0);
+  const blockedTarget = fighter(3,false); blockedTarget.isBlocking=true;
+  blockedOwner.executeSuperAttack(blockedTarget);
+  Scene3D.prototype.updateProjectiles.call(scene,[blockedOwner,blockedTarget],0.02);
+  assert.ok(blockedTarget.health < 220); assert.equal(blockedTarget.state,'block');
+  assert.equal(scene.projectiles3D.length,0);
+}
+
+// Amaterasu's targeting phase draws a visible line from the caster to the target.
+{
+  const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
+  const manager = new Manager(game);
+  const itachi = fighter(0); itachi.config.superMove = { type:'amaterasu', cinematic:{ charge:1 } }; itachi.superMeter=100;
+  const target = fighter(4,false);
+  assert.equal(manager.start(itachi,target),true);
+  manager.update(0.2);
+  const effect = manager.active.effect;
+  assert.ok(effect.children.length >= 4);
+  assert.ok(effect.userData.rayOuter.scale.y > 0);
+  assert.ok(effect.userData.rayCore.material.opacity > 0);
+  manager.finish(true);
+}
+
+// The black-flame status ticks at its configured interval and removes its meshes on expiry.
+{
+  const vfx = Object.create(Scene3D.prototype); vfx.scene = scene.scene; vfx.statusEffects = [];
+  let cleaned = 0; vfx.disposeEffect = () => cleaned++; vfx.spawn3DHitSparks = () => {};
+  const target = fighter(2, false); const before = target.health;
+  vfx.applyBlackFlames(target, { duration:1.1, interval:0.5, damage:6 });
+  vfx.updateStatusEffects([target],0.51); assert.equal(target.health,before-6);
+  vfx.updateStatusEffects([target],0.51); assert.equal(target.health,before-12);
+  vfx.updateStatusEffects([target],0.09); vfx.updateStatusEffects([target],0.01);
+  assert.equal(vfx.statusEffects.length,0); assert.equal(cleaned,1);
+}
+
+// Cinematic zoom is ability-configurable and returns to the normal arena framing.
+{
+  const cameraScene = Object.create(Scene3D.prototype);
+  cameraScene.camera = { position: { x:0, y:0, z:13.5, lerp(target, alpha) { this.x += (target.x-this.x)*alpha; this.y += (target.y-this.y)*alpha; this.z += (target.z-this.z)*alpha; } }, lookAt() {} };
+  cameraScene.targetCameraPos = new Vector3();
+  cameraScene.targetLookAt = new Vector3();
+  cameraScene.cameraShake = 0; cameraScene.diyas = [];
+  cameraScene.updateCamera({x:-3.5,y:0},{x:3.5,y:0},{active:true,phase:'release',zoom:1.5});
+  const cinematicZ = cameraScene.targetCameraPos.z;
+  cameraScene.updateCamera({x:-3.5,y:0},{x:3.5,y:0},false);
+  assert.ok(cameraScene.targetCameraPos.z > cinematicZ);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup.');

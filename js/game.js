@@ -48,6 +48,7 @@ class GameApp3D {
       fighter: null,
       timer: 0
     };
+    this.superManager = new SuperAttackManager(this);
 
     this.initUI();
     this.initLoop();
@@ -152,6 +153,8 @@ class GameApp3D {
   }
 
   startFight() {
+    if (this.superManager && this.superManager.active) this.superManager.finish(true);
+    this.scene3D.clearStatusEffects();
     this.isPaused = false;
     document.getElementById('screenTitle').classList.add('hidden');
     document.getElementById('screenSelect').classList.add('hidden');
@@ -203,25 +206,11 @@ class GameApp3D {
   }
 
   triggerSuperCinematic(fighter) {
-    this.superCinematic.active = true;
-    this.superCinematic.fighter = fighter;
-    this.superCinematic.timer = 1.0;
-
-    const banner = document.getElementById('superBanner');
-    const moveTitle = document.getElementById('superMoveTitle');
-    const moveShout = document.getElementById('superMoveShout');
-
-    moveTitle.textContent = `⚡ ${fighter.config.superMove.name} ⚡`;
-    moveShout.textContent = `"${fighter.config.superMove.shout}"`;
-    banner.classList.remove('hidden');
-
-    setTimeout(() => {
-      banner.classList.add('hidden');
-      this.superCinematic.active = false;
-    }, 1100);
+    return this.superManager.start(fighter, fighter === this.p1 ? this.p2 : this.p1);
   }
 
   onFighterKilled(loser) {
+    if (this.superManager && this.superManager.active) this.superManager.finish(true);
     this.state = 'KO';
     this.loser = loser;
     this.winner = loser === this.p1 ? this.p2 : this.p1;
@@ -315,6 +304,35 @@ class GameApp3D {
     }
   }
 
+  updateCinematicDefense(delta) {
+    const run = this.superManager.active;
+    if (!run) return;
+    const defender = run.opponent;
+    const input = defender === this.p1 ? window.inputController.p1 : (this.gameMode === 'local2p' ? window.inputController.p2 : null);
+    if (!input) { if (this.ai && defender === this.p2) this.ai.update(delta); return; }
+    const back = (input.left && defender.facing === 1) || (input.right && defender.facing === -1);
+    defender.isBlocking = !!input.block || (back && !input.down);
+    if (input.left) defender.moveLeft(); else if (input.right) defender.moveRight(); else defender.stopMoving();
+    if (input.up) defender.jump();
+    defender.crouch(input.down);
+    if (input.punch) { defender.pendingMove = defender.isGrounded && input.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; defender.punch(); input.punch=false; }
+    if (input.kick) { defender.pendingMove = defender.isGrounded && input.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!defender.isGrounded ? { airType: input.down ? 'air_dive_kick' : 'air_kick' } : null); defender.kick(); input.kick=false; }
+  }
+
+  separateFighters() {
+    if (!this.p1 || !this.p2 || !this.p1.isGrounded || !this.p2.isGrounded ||
+        this.p1.isDead || this.p2.isDead || this.p1.state === 'swept_ground' || this.p2.state === 'swept_ground') return;
+    const minDistance = 1.05;
+    const distance = this.p2.pos.x - this.p1.pos.x;
+    if (Math.abs(distance) >= minDistance) return;
+    const direction = distance === 0 ? 1 : Math.sign(distance);
+    const correction = (minDistance - Math.abs(distance)) * 0.5;
+    this.p1.pos.x = Math.max(-9.5, Math.min(9.5, this.p1.pos.x - direction * correction));
+    this.p2.pos.x = Math.max(-9.5, Math.min(9.5, this.p2.pos.x + direction * correction));
+    this.p1.updateModelTransform();
+    this.p2.updateModelTransform();
+  }
+
   // --- MAIN LOOP ---
   update() {
     const delta = Math.min(this.clock.getDelta(), 0.05);
@@ -335,6 +353,7 @@ class GameApp3D {
 
         // P1 Controls
         const p1In = window.inputController.p1;
+        this.p1.isBlocking = !!p1In.block || (this.p1.facing === 1 && p1In.left && !p1In.down) || (this.p1.facing === -1 && p1In.right && !p1In.down);
         if (p1In.left) this.p1.moveLeft();
         else if (p1In.right) this.p1.moveRight();
         else this.p1.stopMoving();
@@ -342,15 +361,15 @@ class GameApp3D {
         if (p1In.up) this.p1.jump();
         this.p1.crouch(p1In.down);
 
-        if (p1In.punch) { this.p1.punch(); p1In.punch = false; }
-        if (p1In.kick) { this.p1.kick(); p1In.kick = false; }
+        if (p1In.punch) { this.p1.pendingMove = this.p1.isGrounded && p1In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p1.punch(); p1In.punch = false; }
+        if (p1In.kick) { this.p1.pendingMove = this.p1.isGrounded && p1In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p1.isGrounded ? { airType: p1In.down ? 'air_dive_kick' : ((p1In.left && this.p1.facing === -1 || p1In.right && this.p1.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p1.kick(); p1In.kick = false; }
         if (p1In.grab) { this.p1.grab(); p1In.grab = false; }
         if (p1In.super) { this.p1.triggerSuper(); p1In.super = false; }
-        this.p1.isBlocking = p1In.block || (this.p1.facing === 1 && p1In.left) || (this.p1.facing === -1 && p1In.right);
 
         // P2 Controls / AI
         if (this.gameMode === 'local2p') {
           const p2In = window.inputController.p2;
+          this.p2.isBlocking = !!p2In.block || (this.p2.facing === 1 && p2In.left && !p2In.down) || (this.p2.facing === -1 && p2In.right && !p2In.down);
           if (p2In.left) this.p2.moveLeft();
           else if (p2In.right) this.p2.moveRight();
           else this.p2.stopMoving();
@@ -358,22 +377,23 @@ class GameApp3D {
           if (p2In.up) this.p2.jump();
           this.p2.crouch(p2In.down);
 
-          if (p2In.punch) { this.p2.punch(); p2In.punch = false; }
-          if (p2In.kick) { this.p2.kick(); p2In.kick = false; }
+          if (p2In.punch) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p2.punch(); p2In.punch = false; }
+          if (p2In.kick) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p2.isGrounded ? { airType: p2In.down ? 'air_dive_kick' : ((p2In.left && this.p2.facing === -1 || p2In.right && this.p2.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p2.kick(); p2In.kick = false; }
           if (p2In.grab) { this.p2.grab(); p2In.grab = false; }
           if (p2In.super) { this.p2.triggerSuper(); p2In.super = false; }
-          this.p2.isBlocking = p2In.block;
         } else if (this.ai) {
           this.ai.update(delta);
         }
 
-        this.p1.update(this.p2, delta);
-        this.p2.update(this.p1, delta);
+      } else this.updateCinematicDefense(delta);
 
-        this.scene3D.updateProjectiles([this.p1, this.p2]);
-      }
-
-      this.scene3D.updateCamera(this.p1.pos, this.p2.pos, this.superCinematic.active);
+      this.p1.update(this.p2, delta);
+      this.p2.update(this.p1, delta);
+      this.separateFighters();
+      this.superManager.update(delta);
+      this.scene3D.updateProjectiles([this.p1, this.p2], delta);
+      this.scene3D.updateStatusEffects([this.p1, this.p2], delta);
+      this.scene3D.updateCamera(this.p1.pos, this.p2.pos, this.superManager.cameraState() || false, delta);
       this.updateHUD();
       this.updateSpeechBubbles();
       this.updateCombo();
@@ -382,6 +402,8 @@ class GameApp3D {
       if (this.p1 && this.p2) {
         this.p1.update(this.p2, delta);
         this.p2.update(this.p1, delta);
+        this.scene3D.updateProjectiles([this.p1, this.p2], delta);
+        this.scene3D.updateStatusEffects([this.p1, this.p2], delta);
         this.scene3D.updateCamera(this.p1.pos, this.p2.pos, true);
         this.updateSpeechBubbles();
       }

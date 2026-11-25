@@ -330,34 +330,49 @@ class GameRenderer {
     const s = fighter.config.superMove;
 
     ctx.save();
-    // Dark overlay with speed stripes
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.018);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
     ctx.fillRect(0, 0, this.stageWidth, this.stageHeight);
 
-    // Colored banner slice across the middle
+    ctx.globalAlpha = 0.32;
+    ctx.strokeStyle = fighter.config.themeColor || '#ffdd59';
+    ctx.lineWidth = 5;
+    for (let i = -12; i < 36; i++) {
+      const y = i * 32 + (performance.now() * 0.18) % 32;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.stageWidth * (0.22 + (i % 5) * 0.06), y + 150);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
     ctx.fillStyle = fighter.config.themeColor || '#e84118';
     ctx.beginPath();
-    ctx.moveTo(0, 220);
-    ctx.lineTo(this.stageWidth, 200);
-    ctx.lineTo(this.stageWidth, 420);
-    ctx.lineTo(0, 440);
+    ctx.moveTo(-40, 205);
+    ctx.lineTo(this.stageWidth + 40, 175);
+    ctx.lineTo(this.stageWidth + 40, 405);
+    ctx.lineTo(-40, 445);
     ctx.fill();
 
-    // Border highlights
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(0, 220);
-    ctx.lineTo(this.stageWidth, 200);
-    ctx.moveTo(0, 440);
-    ctx.lineTo(this.stageWidth, 420);
+    ctx.moveTo(-40, 205);
+    ctx.lineTo(this.stageWidth + 40, 175);
+    ctx.moveTo(-40, 445);
+    ctx.lineTo(this.stageWidth + 40, 405);
     ctx.stroke();
 
-    // Fighter Name & Super Move Shout
+    ctx.save();
+    ctx.translate(this.stageWidth / 2, 300);
+    ctx.scale(1 + pulse * 0.025, 1 + pulse * 0.025);
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 52px Impact, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`⚡ ${s.name} ⚡`, this.stageWidth / 2, 290);
+    ctx.shadowColor = fighter.config.themeColor || '#ffffff';
+    ctx.shadowBlur = 18 + pulse * 22;
+    ctx.fillText(`⚡ ${s.name} ⚡`, 0, 0);
+    ctx.restore();
 
     ctx.font = 'bold 26px "Trebuchet MS", sans-serif';
     ctx.fillStyle = '#ffeaa7';

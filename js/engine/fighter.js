@@ -45,6 +45,13 @@ class Fighter3D {
     this.state = 'idle';
     this.stateTimer = 0;
     this.hasHitOpponent = false;
+    this.actionTime = 0;
+    this.currentMove = null;
+    this.pendingMove = null;
+    this.bufferedAction = null;
+    this.bufferTimer = 0;
+    this.lastAirAction = null;
+    this.lastAirActionTime = -1;
 
     // Comic Speech Bubble State
     this.bubbleText = '';
@@ -90,10 +97,11 @@ class Fighter3D {
 
   jump() {
     if (this.isGrounded && this.canMove()) {
-      this.vel.y = this.jumpForce;
-      this.isGrounded = false;
-      this.state = 'jump';
-      if (window.soundEngine) window.soundEngine.playJump();
+      this.state = 'jump_prepare';
+      this.stateTimer = 0.1;
+      this.actionTime = 0;
+      this.isCrouching = false;
+      this.vel.x *= 0.55;
     }
   }
 
@@ -109,7 +117,11 @@ class Fighter3D {
   }
 
   punch() {
-    if (!this.canAttack()) return;
+    if (!this.canAttack()) { this.bufferAttack('punch'); return; }
+    if (!this.isGrounded) return this.startAirAttack('air_punch');
+    this.currentMove = this.pendingMove || null; this.pendingMove = null;
+    if (this.currentMove && this.currentMove.moveType === 'sweep') return this.startSweep();
+    this.actionTime = 0;
 
     if (this.isCrouching) {
       this.state = 'uppercut';
@@ -128,7 +140,14 @@ class Fighter3D {
   }
 
   kick() {
-    if (!this.canAttack()) return;
+    if (!this.canAttack()) { this.bufferAttack('kick'); return; }
+    if (!this.isGrounded) {
+      const move = this.pendingMove; this.pendingMove = null;
+      return this.startAirAttack(move && move.airType || 'air_kick', move);
+    }
+    this.currentMove = this.pendingMove || null; this.pendingMove = null;
+    if (this.currentMove && this.currentMove.moveType === 'sweep') return this.startSweep();
+    this.actionTime = 0;
 
     if (this.isCrouching) {
       this.state = 'kick_2';
@@ -143,6 +162,32 @@ class Fighter3D {
     if (window.soundEngine) window.soundEngine.playWhoosh();
   }
 
+  startSweep() {
+    this.state = 'sweep'; this.stateTimer = 0.72; this.actionTime = 0;
+    this.hasHitOpponent = false; this.isCrouching = false;
+    if (window.soundEngine) window.soundEngine.playWhoosh();
+  }
+
+  startAirAttack(state, move = null) {
+    if (this.isGrounded || this.isDead) return;
+    const now = performance.now() / 1000;
+    if (this.lastAirAction && !state.includes('combo') && this.lastAirAction !== state && now - this.lastAirActionTime < 0.52) {
+      state = state.includes('kick') ? 'air_combo_kick' : 'air_combo_punch';
+    }
+    this.lastAirAction = state; this.lastAirActionTime = now;
+    this.state = state; this.currentMove = move; this.stateTimer = 0.48;
+    this.actionTime = 0; this.hasHitOpponent = false;
+    if (window.soundEngine) window.soundEngine.playWhoosh();
+  }
+
+  bufferAttack(action) {
+    if (this.isAttackState()) { this.bufferedAction = action; this.bufferTimer = 0.2; }
+  }
+
+  isAttackState() {
+    return ['punch_1','punch_2','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','grab_throw'].includes(this.state);
+  }
+
   grab() {
     if (!this.canAttack()) return;
     this.state = 'grab';
@@ -153,54 +198,71 @@ class Fighter3D {
 
   triggerSuper() {
     if (this.superMeter < 100 || !this.canAttack() || this.isDead) return;
+    if (window.gameInstance) window.gameInstance.triggerSuperCinematic(this);
+  }
 
-    this.superMeter = 0;
-    this.state = 'super_charge';
-    this.stateTimer = 0.85;
-    this.vel.x = 0;
-
-    this.sayBubble(this.config.superMove.shout, 2.8);
-
-    if (window.soundEngine) window.soundEngine.playSuperCharge();
-    if (this.scene3D) this.scene3D.triggerShake(0.65);
-
-    if (window.gameInstance) {
-      window.gameInstance.triggerSuperCinematic(this);
+  getHandsCenter() {
+    const joints = this.model && this.model.joints;
+    const leftElbow = joints && joints.leftElbow;
+    const rightElbow = joints && joints.rightElbow;
+    if (leftElbow && rightElbow && leftElbow.localToWorld && rightElbow.localToWorld) {
+      const left = leftElbow.localToWorld(new THREE.Vector3(0, -0.52, 0.02));
+      const right = rightElbow.localToWorld(new THREE.Vector3(0, -0.52, 0.02));
+      return new THREE.Vector3((left.x + right.x) / 2, (left.y + right.y) / 2, (left.z + right.z) / 2);
     }
+    return new THREE.Vector3(this.pos.x + this.facing * 0.75, this.pos.y + 1.4, 0.35);
   }
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    const spawnX = this.pos.x + this.facing * 1.2;
-    const spawnY = this.pos.y + 1.4;
-    const damage = 85;
-
-    // Launch heavy 3D projectile attack
-    const projGeo = new THREE.SphereGeometry(0.55, 12, 12);
-    const projMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(s.auraColor) });
-    const projMesh = new THREE.Mesh(projGeo, projMat);
-    projMesh.position.set(spawnX, spawnY, 0);
-    this.scene3D.scene.add(projMesh);
-
-    this.scene3D.projectiles3D.push({
-      mesh: projMesh,
-      vel: new THREE.Vector3(this.facing * s.speed, 0, 0),
-      owner: this,
-      damage: damage,
-      life: 2.5
-    });
-
-    if (this.scene3D) {
-      this.scene3D.spawn3DHitSparks(new THREE.Vector3(spawnX, spawnY, 0), 0xffa502, 25);
+    if (s.type === 'amaterasu') return;
+    const handOrigin = this.getHandsCenter();
+    const spawnX = handOrigin.x;
+    const spawnY = handOrigin.y;
+    const beam = s.type === 'kamehameha';
+    const beamLength = beam ? 5.2 : 0;
+    const projectile = new THREE.Group();
+    const aura = new THREE.Color(s.auraColor || '#ffd43b');
+    if (s.type === 'projectile_swarm') {
+      projectile.add(new THREE.Mesh(new THREE.SphereGeometry(0.7, 20, 16), new THREE.MeshBasicMaterial({ color: aura, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 28), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      ring.rotation.x = 0.75; projectile.add(ring);
+    } else if (s.type === 'ground_slam') {
+      const wave = new THREE.Mesh(new THREE.SphereGeometry(0.9, 18, 12), new THREE.MeshBasicMaterial({ color: aura, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
+      wave.scale.set(1.25, 0.22, 0.65); projectile.add(wave);
+    } else {
+      const colors = beam ? [0x006dff, 0x00aaff, 0xe9fcff] : [aura.getHex()];
+      colors.forEach((color, index) => {
+        const radius = beam ? [0.72, 0.46, 0.22][index] : 0.45;
+        const geometry = beam ? new THREE.CylinderGeometry(radius * 0.82, radius, beamLength, 24, 1, true) : new THREE.SphereGeometry(radius, 18, 14);
+        const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: index === 0 ? 0.7 : 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+        const layer = new THREE.Mesh(geometry, material);
+        if (beam) {
+          layer.rotation.z = this.facing === 1 ? -Math.PI / 2 : Math.PI / 2;
+          layer.position.x = this.facing * (beamLength / 2);
+        }
+        projectile.add(layer);
+      });
     }
+    projectile.position.set(spawnX, spawnY, handOrigin.z);
+    this.scene3D.scene.add(projectile);
+    const speed = s.speed || 18;
+    const projectileLife = s.range ? Math.min(s.duration || 1.15, s.range / speed) : (s.duration || 1.15);
+    this.scene3D.projectiles3D.push({ mesh: projectile, vel: new THREE.Vector3(this.facing * speed, 0, 0), owner: this,
+      damage: s.damage || 78, life: projectileLife, hitRadius: beam ? (s.width || 1.25) : (s.type === 'ground_slam' ? 1.6 : 1.25),
+      blockable: s.blockable !== false, color: new THREE.Color(s.auraColor || '#45aaff').getHex(),
+      collisionOffset: beam ? new THREE.Vector3(this.facing * beamLength / 2, 0, 0) : null,
+      reaction: s.reaction || 'solar_launch', hitLabel: s.impactLabel || (beam ? 'KAMEHAMEHA!' : 'SUPER HIT!') });
+    this.scene3D.spawn3DHitSparks(new THREE.Vector3(spawnX, s.type === 'ground_slam' ? 0.28 : spawnY, handOrigin.z), beam ? 0x52dfff : aura.getHex(), beam ? 36 : 25);
+    this.scene3D.triggerShake(beam ? 0.75 : 0.5);
   }
 
   canMove() {
-    return !['punch_1', 'punch_2', 'uppercut', 'kick_1', 'kick_2', 'grab', 'hit', 'knockdown', 'super_charge', 'victory_dance'].includes(this.state) && !this.isDead;
+    return !['jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
-    return !['hit', 'knockdown', 'super_charge', 'victory_dance'].includes(this.state) && !this.isDead;
+    return !this.isAttackState() && !['jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   // --- AIRBORNE FLYING LAUNCH (FIGHTKARO UPPERCUT PHYSICS) ---
@@ -221,10 +283,14 @@ class Fighter3D {
     if (this.isBlocking && !isSuper) {
       this.health = Math.max(0, this.health - (amount * 0.25));
       this.superMeter = Math.min(100, this.superMeter + 8);
+      this.state = this.isCrouching ? 'low_block' : 'block';
+      this.stateTimer = 0.18; this.actionTime = 0;
+      this.vel.x = -this.facing * 0.35;
       if (this.scene3D) {
         this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.pos.x, this.pos.y + 1.4, 0), 0x00d2d3, 10);
       }
       if (window.soundEngine) window.soundEngine.playBlock();
+      if (this.health <= 0) this.die();
       return;
     }
 
@@ -276,6 +342,8 @@ class Fighter3D {
   }
 
   update(opponent, delta) {
+    if (this.isBlocking && this.isGrounded && this.canMove()) this.state = this.isCrouching ? 'low_block' : 'block';
+    else if (!this.isBlocking && (this.state === 'block' || this.state === 'low_block')) this.state = 'idle';
     if (this.canMove()) {
       this.facing = opponent.pos.x > this.pos.x ? 1 : -1;
     }
@@ -299,11 +367,18 @@ class Fighter3D {
           } else {
             this.vel.y = 0;
             this.isGrounded = true;
+            this.state = 'getup'; this.stateTimer = 0.48; this.actionTime = 0;
           }
+        } else if (this.state === 'swept_fall') {
+          this.vel.y = 0; this.isGrounded = true; this.vel.x *= 0.2;
+          this.state = 'swept_ground'; this.stateTimer = 0.42; this.actionTime = 0;
         } else {
           this.vel.y = 0;
           this.isGrounded = true;
-          if (this.state === 'jump') this.state = 'idle';
+          if (this.state.startsWith('air_') || this.state === 'jump') {
+            this.state = 'landing_recovery'; this.stateTimer = 0.2; this.actionTime = 0;
+            this.currentMove = null; this.bufferedAction = null;
+          }
         }
       }
     }
@@ -332,16 +407,37 @@ class Fighter3D {
         this.state = 'idle';
       }
 
-      if (['punch_1', 'punch_2', 'uppercut', 'kick_1', 'kick_2', 'grab'].includes(this.state) && !this.hasHitOpponent) {
-        this.checkAttackCollision(opponent);
+      if (this.state === 'jump_prepare' && this.stateTimer <= 0) {
+        this.vel.y = this.jumpForce; this.isGrounded = false; this.state = 'jump'; this.actionTime = 0;
+        if (window.soundEngine) window.soundEngine.playJump();
       }
 
+      const windows = { punch_1:[0.12,0.22], punch_2:[0.15,0.27], uppercut:[0.15,0.28], kick_1:[0.16,0.31], kick_2:[0.16,0.3], sweep:[0.22,0.4], air_punch:[0.08,0.25], air_kick:[0.1,0.3], air_forward_kick:[0.12,0.32], air_dive_kick:[0.08,0.3], air_combo_kick:[0.13,0.34], air_combo_punch:[0.1,0.32], grab:[0.15,0.32] };
+      const active = windows[this.state];
+      if (active && this.actionTime >= active[0] && this.actionTime <= active[1] && !this.hasHitOpponent) this.checkAttackCollision(opponent);
+
       if (this.stateTimer <= 0 && !this.isDead && this.state !== 'victory_dance') {
-        this.state = 'idle';
+        if (this.state === 'knockdown') { if (this.isGrounded) { this.state='getup'; this.stateTimer=0.48; this.actionTime=0; } }
+        else if (this.state === 'swept_fall') { /* gravity completes the fall */ }
+        else if (this.state === 'swept_ground') { this.state='getup'; this.stateTimer=0.42; this.actionTime=0; }
+        else if (this.state === 'getup') { this.state='idle'; this.currentMove=null; }
+        else if (this.state.startsWith('air_')) { this.state = this.isGrounded ? 'landing_recovery' : 'jump'; this.stateTimer = this.isGrounded ? 0.18 : 0; this.actionTime=0; this.currentMove=null; }
+        else if (this.state === 'jump') this.stateTimer=0;
+        else if (this.state === 'landing_recovery') { this.state='idle'; this.currentMove=null; }
+        else { this.state = 'idle'; this.currentMove=null; }
       }
     }
 
-    this.model.updateAnimation(this.state, this.facing, delta);
+    if (this.bufferedAction) {
+      this.bufferTimer -= delta;
+      if (this.bufferTimer <= 0 || this.isDead) this.bufferedAction = null;
+      else if (this.canAttack()) {
+        const action = this.bufferedAction; this.bufferedAction = null;
+        if (this.isGrounded) this[action](); else this.startAirAttack(action === 'punch' ? 'air_punch' : 'air_kick');
+      }
+    }
+    this.actionTime += delta;
+    this.model.updateAnimation(this.state, this.facing, delta, this.actionTime, this.config.superMove && this.config.superMove.type);
     this.updateModelTransform();
 
     if (this.comboTimer > 0) {
@@ -356,11 +452,22 @@ class Fighter3D {
 
     const isPunch = this.state.startsWith('punch') || this.state === 'uppercut';
     const isGrab = this.state === 'grab';
-    const range = isGrab ? 1.6 : (isPunch ? 1.85 : 2.2);
+    const aerial = this.state.startsWith('air_');
+    const sweep = this.state === 'sweep';
+    if (sweep && (!opponent.isGrounded || opponent.pos.y > 0.12)) return;
+    if (aerial && (this.isGrounded || this.pos.y < 0.25)) return;
+    const ranges = { air_punch:1.65, air_kick:1.95, air_forward_kick:2.45, air_dive_kick:2.05, air_combo_kick:2.3, air_combo_punch:1.9 };
+    const range = isGrab ? 1.6 : (ranges[this.state] || (sweep ? 2.45 : (isPunch ? 1.85 : 2.2)));
 
     const inFront = (this.facing === 1 && opponent.pos.x > this.pos.x) || (this.facing === -1 && opponent.pos.x < this.pos.x);
 
-    if (inFront && dist < range && heightDiff < 1.4) {
+    const opponentBottom = opponent.pos.y;
+    const opponentTop = opponent.pos.y + (opponent.isCrouching ? 1.05 : (opponent.isGrounded ? 2.55 : 2.25));
+    const attackBottom = sweep ? this.pos.y + 0.04 : (aerial && this.state === 'air_dive_kick' ? this.pos.y - 0.42 : this.pos.y + 0.45);
+    const attackTop = sweep ? this.pos.y + 0.82 : (aerial && this.state === 'air_dive_kick' ? this.pos.y + 1.0 : this.pos.y + 2.15);
+    const lowOverlap = attackBottom < opponentTop && attackTop > opponentBottom;
+    const verticalReach = aerial ? ({ air_punch:1.35, air_kick:1.55, air_forward_kick:1.5, air_dive_kick:1.9, air_combo_kick:1.75, air_combo_punch:1.5 }[this.state] || 1.5) : 1.4;
+    if (inFront && dist < range && heightDiff < verticalReach && lowOverlap) {
       this.hasHitOpponent = true;
       let damage = 10;
       let isUppercut = false;
@@ -372,9 +479,24 @@ class Fighter3D {
       }
       if (this.state === 'kick_1') damage = 18;
       if (this.state === 'kick_2') damage = 15;
+      if (sweep) damage = 20;
+      if (aerial) damage = ({ air_punch:12, air_kick:16, air_forward_kick:20, air_dive_kick:18, air_combo_kick:24, air_combo_punch:18 }[this.state] || 14);
       if (this.state === 'grab') damage = 25;
 
-      opponent.takeDamage(damage, this, false, isUppercut);
+      if (sweep && !opponent.isBlocking) {
+        opponent.takeDamage(damage, this, false, false);
+        if (!opponent.isDead) {
+          opponent.state='swept_fall'; opponent.stateTimer=0.95; opponent.actionTime=0;
+          opponent.vel.x=-this.facing*3.5; opponent.vel.y=2.9; opponent.isGrounded=false;
+          opponent.isCrouching=false;
+        }
+      } else {
+        opponent.takeDamage(damage, this, false, isUppercut);
+        if (sweep && opponent.isBlocking && !opponent.isDead) {
+          opponent.state = 'low_block'; opponent.stateTimer = 0.24; opponent.actionTime = 0;
+          opponent.vel.x = -this.facing * 0.6;
+        }
+      }
 
       const hitPos = new THREE.Vector3((this.pos.x + opponent.pos.x) / 2, this.pos.y + 1.4, 0);
       if (this.scene3D) {
