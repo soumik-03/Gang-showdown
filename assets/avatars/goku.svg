@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 100 100">
+  <!-- Goku: Saiyan Warrior -->
+  <circle cx="50" cy="50" r="45" fill="#f39c12" stroke="#2c3e50" stroke-width="4"/>
+  <!-- Spiky Saiyan Hair Back -->
+  <polygon points="50,6 38,22 62,22" fill="#1b1718"/>
+  <polygon points="30,12 24,28 44,25" fill="#1b1718"/>
+  <polygon points="70,12 56,25 76,28" fill="#1b1718"/>
+  <polygon points="16,24 14,40 32,32" fill="#1b1718"/>
+  <polygon points="84,24 68,32 86,40" fill="#1b1718"/>
+  <!-- Face -->
+  <path d="M 28 35 Q 50 28 72 35 L 68 62 Q 50 78 32 62 Z" fill="#f5c6a5" stroke="#2c3e50" stroke-width="2"/>
+  <!-- Front Bangs -->
+  <polygon points="34,32 40,46 45,34" fill="#1b1718"/>
+  <polygon points="46,33 52,48 58,34" fill="#1b1718"/>
+  <polygon points="59,33 65,45 68,34" fill="#1b1718"/>
+  <!-- Determined Eyebrows -->
+  <path d="M 32 46 L 46 49" stroke="#1b1718" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 68 46 L 54 49" stroke="#1b1718" stroke-width="3" stroke-linecap="round"/>
+  <!-- Eyes -->
+  <circle cx="39" cy="52" r="4.5" fill="#ffffff" stroke="#1b1718" stroke-width="1.5"/>
+  <circle cx="40" cy="52" r="2.2" fill="#258fff"/>
+  <circle cx="61" cy="52" r="4.5" fill="#ffffff" stroke="#1b1718" stroke-width="1.5"/>
+  <circle cx="60" cy="52" r="2.2" fill="#258fff"/>
+  <!-- Confident Grin -->
+  <path d="M 43 65 Q 50 70 57 65" stroke="#2c3e50" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- Gi Collar -->
+  <polygon points="26,76 50,68 74,76 68,95 32,95" fill="#ef7f22"/>
+  <polygon points="42,75 50,86 58,75" fill="#2368d8"/>
+</svg>
