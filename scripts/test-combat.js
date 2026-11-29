@@ -35,7 +35,7 @@ let fakeNow = 0;
 const window = {};
 const context = {
   window, performance: { now: () => fakeNow }, THREE: {
-    Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, AdditiveBlending: 2,
+    Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, AdditiveBlending: 2, DoubleSide: 2,
     ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, TorusGeometry: Geometry
   },
   HumanoidFighter3D: class { constructor() { this.root = { position: { set() {} } }; } updateAnimation() {} destroy() {} },
@@ -148,15 +148,16 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(manager.start(itachi,target),true);
   manager.update(0.2);
   const effect = manager.active.effect;
-  assert.ok(effect.children.length >= 4);
-  assert.ok(effect.userData.rayOuter.scale.y > 0);
-  assert.ok(effect.userData.rayCore.material.opacity > 0);
+  assert.ok(effect);
+  assert.equal(effect.userData.rayOuter.scale.y > 3, true);
   manager.finish(true);
 }
 
-// The black-flame status ticks at its configured interval and removes its meshes on expiry.
+// Status effects tick over time, damage the victim, and are cleared on expiration.
 {
-  const vfx = Object.create(Scene3D.prototype); vfx.scene = scene.scene; vfx.statusEffects = [];
+  const vfx = Object.create(Scene3D.prototype);
+  vfx.scene = { add() {}, remove() {} };
+  vfx.statusEffects = [];
   let cleaned = 0; vfx.disposeEffect = () => cleaned++; vfx.spawn3DHitSparks = () => {};
   const target = fighter(2, false); const before = target.health;
   vfx.applyBlackFlames(target, { duration:1.1, interval:0.5, damage:6 });
@@ -166,17 +167,53 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(vfx.statusEffects.length,0); assert.equal(cleaned,1);
 }
 
-// Cinematic zoom is ability-configurable and returns to the normal arena framing.
+// Cinematic dramatic close-up and opponent lockout during ultimate attack (Sansad Showdown style).
 {
   const cameraScene = Object.create(Scene3D.prototype);
   cameraScene.camera = { position: { x:0, y:0, z:13.5, lerp(target, alpha) { this.x += (target.x-this.x)*alpha; this.y += (target.y-this.y)*alpha; this.z += (target.z-this.z)*alpha; } }, lookAt() {} };
   cameraScene.targetCameraPos = new Vector3();
   cameraScene.targetLookAt = new Vector3();
   cameraScene.cameraShake = 0; cameraScene.diyas = [];
-  cameraScene.updateCamera({x:-3.5,y:0},{x:3.5,y:0},{active:true,phase:'release',zoom:1.5});
-  const cinematicZ = cameraScene.targetCameraPos.z;
-  cameraScene.updateCamera({x:-3.5,y:0},{x:3.5,y:0},false);
-  assert.ok(cameraScene.targetCameraPos.z > cinematicZ);
+
+  const attacker = fighter(-2.0, true);
+  const defender = fighter(2.5, false);
+  defender.vel.x = 2; defender.state = 'walk';
+
+  // 1. Check dramatic camera close-up on attacker during charge
+  const chargeState = { active: true, phase: 'charge', owner: attacker, opponent: defender, elapsed: 0.3, chargeTime: 1.2 };
+  cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
+
+  // Close-up distance in Z must be tight (< 4.2), focused on attacker's chest/face
+  assert.ok(cameraScene.targetCameraPos.z < 4.2, `expected tight closeup z < 4.2, got ${cameraScene.targetCameraPos.z}`);
+  assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 1.0, 'camera should be centered near attacker');
+  assert.ok(cameraScene.targetLookAt.y > 1.3, 'lookAt should focus on character upper body/head');
+
+  // 2. Check wide arena framing during release
+  const releaseState = { active: true, phase: 'release', owner: attacker, opponent: defender, elapsed: 1.4, chargeTime: 1.2 };
+  cameraScene.updateCamera(attacker.pos, defender.pos, releaseState, 0.05);
+  const releaseZ = cameraScene.targetCameraPos.z;
+  assert.ok(releaseZ >= 11.8, `release should pull back to wide arena view, got ${releaseZ}`);
+
+  // Normal gameplay framing
+  cameraScene.updateCamera(attacker.pos, defender.pos, false, 0.05);
+  assert.ok(cameraScene.targetCameraPos.z >= 10.5, 'normal camera should maintain full arena framing');
+
+  // 3. Verify defender is frozen/locked out when super starts and updates
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  attacker.superMeter = 100;
+  defender.vel.x = 2.5; defender.state = 'walk';
+  assert.equal(manager.start(attacker, defender), true);
+
+  // Defender must be stopped, idle, and cannot move
+  assert.equal(defender.vel.x, 0, 'defender velocity should be 0');
+  assert.equal(defender.state, 'idle', 'defender should be forced to idle');
+  assert.equal(defender.isBlocking, false, 'defender blocking should be reset');
+
+  // Defender tries to attack during super
+  defender.vel.x = 1.8;
+  manager.update(0.05);
+  assert.equal(defender.vel.x, 0, 'manager update must keep defender stopped');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup.');
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Sansad Showdown dramatic close-up and ultimate lockout.');

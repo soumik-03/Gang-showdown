@@ -305,18 +305,38 @@ class GameApp3D {
   }
 
   updateCinematicDefense(delta) {
+    // Ultimate Attack Lockout: Players cannot fight, attack, move, or block during the cinematic
     const run = this.superManager.active;
     if (!run) return;
     const defender = run.opponent;
-    const input = defender === this.p1 ? window.inputController.p1 : (this.gameMode === 'local2p' ? window.inputController.p2 : null);
-    if (!input) { if (this.ai && defender === this.p2) this.ai.update(delta); return; }
-    const back = (input.left && defender.facing === 1) || (input.right && defender.facing === -1);
-    defender.isBlocking = !!input.block || (back && !input.down);
-    if (input.left) defender.moveLeft(); else if (input.right) defender.moveRight(); else defender.stopMoving();
-    if (input.up) defender.jump();
-    defender.crouch(input.down);
-    if (input.punch) { defender.pendingMove = defender.isGrounded && input.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; defender.punch(); input.punch=false; }
-    if (input.kick) { defender.pendingMove = defender.isGrounded && input.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!defender.isGrounded ? { airType: input.down ? 'air_dive_kick' : 'air_kick' } : null); defender.kick(); input.kick=false; }
+
+    // Discard any queued button presses
+    if (window.inputController) {
+      if (window.inputController.p1) {
+        const p1 = window.inputController.p1;
+        p1.punch = false; p1.kick = false; p1.grab = false; p1.super = false;
+        p1.up = false; p1.down = false; p1.left = false; p1.right = false; p1.block = false;
+      }
+      if (window.inputController.p2) {
+        const p2 = window.inputController.p2;
+        p2.punch = false; p2.kick = false; p2.grab = false; p2.super = false;
+        p2.up = false; p2.down = false; p2.left = false; p2.right = false; p2.block = false;
+      }
+    }
+
+    // Freeze defender in place completely - no moves or fighting allowed!
+    if (defender) {
+      if (typeof defender.stopMoving === 'function') defender.stopMoving();
+      if (defender.vel) defender.vel.x = 0;
+      defender.isBlocking = false;
+      defender.bufferedAction = null;
+      defender.pendingMove = null;
+      if (defender.state === 'walk' || defender.state === 'crouch' || (typeof defender.isAttackState === 'function' && defender.isAttackState())) {
+        defender.state = 'idle';
+        defender.stateTimer = 0;
+        defender.actionTime = 0;
+      }
+    }
   }
 
   separateFighters() {
@@ -404,7 +424,7 @@ class GameApp3D {
         this.p2.update(this.p1, delta);
         this.scene3D.updateProjectiles([this.p1, this.p2], delta);
         this.scene3D.updateStatusEffects([this.p1, this.p2], delta);
-        this.scene3D.updateCamera(this.p1.pos, this.p2.pos, true);
+        this.scene3D.updateCamera(this.p1.pos, this.p2.pos, true, delta);
         this.updateSpeechBubbles();
       }
       if (this.stateTimer <= 0) {
@@ -415,7 +435,7 @@ class GameApp3D {
       if (this.p1 && this.p2) {
         this.p1.update(this.p2, delta);
         this.p2.update(this.p1, delta);
-        this.scene3D.updateCamera(this.p1.pos, this.p2.pos, false);
+        this.scene3D.updateCamera(this.p1.pos, this.p2.pos, false, delta);
       }
     }
 

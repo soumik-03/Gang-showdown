@@ -198,6 +198,45 @@ class SuperAttackManager {
     this.active = { owner, opponent, definition, handler: this.handlers.get(definition.type), sequence, elapsed: 0, released: false };
     owner.superMeter = Math.max(0, owner.superMeter - meterCost); owner.state = 'super_charge'; owner.stateTimer = 0;
     owner.actionTime = 0; owner.vel.x = 0; owner.currentMove = null;
+
+    // Immediately freeze and lockout opponent - cannot fight or use any moves!
+    if (opponent) {
+      if (typeof opponent.stopMoving === 'function') opponent.stopMoving();
+      if (opponent.vel) opponent.vel.x = 0;
+      opponent.isBlocking = false;
+      opponent.bufferedAction = null;
+      opponent.pendingMove = null;
+      if (opponent.state === 'walk' || opponent.state === 'crouch' || (typeof opponent.isAttackState === 'function' && opponent.isAttackState())) {
+        opponent.state = 'idle';
+        opponent.stateTimer = 0;
+        opponent.actionTime = 0;
+      }
+      if (typeof opponent.sayBubble === 'function' && !opponent.bubbleText) {
+        const surpriseQuotes = [
+          "BAAP RE! 😱",
+          "HAYE RABBA! ⚡",
+          "NANI?! 💥",
+          "OH BHAI! 🛑",
+          "WHAT POWER?! 🌪️"
+        ];
+        opponent.sayBubble(surpriseQuotes[Math.floor(Math.random() * surpriseQuotes.length)], 1.4);
+      }
+    }
+
+    // Clear input triggers
+    if (typeof window !== 'undefined' && window.inputController) {
+      if (window.inputController.p1) {
+        const p1 = window.inputController.p1;
+        p1.punch = false; p1.kick = false; p1.grab = false; p1.super = false;
+        p1.up = false; p1.down = false; p1.left = false; p1.right = false; p1.block = false;
+      }
+      if (window.inputController.p2) {
+        const p2 = window.inputController.p2;
+        p2.punch = false; p2.kick = false; p2.grab = false; p2.super = false;
+        p2.up = false; p2.down = false; p2.left = false; p2.right = false; p2.block = false;
+      }
+    }
+
     this.game.superCinematic.active = true; this.game.superCinematic.fighter = owner;
     this.game.superCinematic.timer = sequence.charge + sequence.flight + sequence.recovery;
     const banner = document.getElementById('superBanner');
@@ -206,7 +245,15 @@ class SuperAttackManager {
     if (title) title.textContent = `⚡ ${definition.name || 'SUPER'} ⚡`;
     if (shout) shout.textContent = `"${definition.shout || ''}"`;
     if (banner) { banner.classList.remove('hidden'); setTimeout(() => banner.classList.add('hidden'), 1300); }
-    if (window.soundEngine) {
+
+    const bars = document.getElementById('cinematicBars');
+    if (bars) {
+      bars.classList.remove('hidden');
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => bars.classList.add('active'));
+      else bars.classList.add('active');
+    }
+
+    if (typeof window !== 'undefined' && window.soundEngine) {
       if (definition.type === 'kamehameha') window.soundEngine.playKamehamehaCharge();
       else if (definition.type === 'amaterasu') window.soundEngine.playAmaterasu();
       else window.soundEngine.playSuperCharge();
@@ -224,6 +271,21 @@ class SuperAttackManager {
     const run = this.active;
     if (!run) { this.game.scene3D.updateSuperLighting(delta); return; }
     if (!run.released && run.owner.state !== 'super_charge') { this.finish(true); return; }
+
+    // Keep opponent completely locked out throughout the ultimate attack
+    if (run.opponent) {
+      if (typeof run.opponent.stopMoving === 'function') run.opponent.stopMoving();
+      if (run.opponent.vel) run.opponent.vel.x = 0;
+      run.opponent.isBlocking = false;
+      run.opponent.bufferedAction = null;
+      run.opponent.pendingMove = null;
+      if (run.opponent.state === 'walk' || run.opponent.state === 'crouch' || (typeof run.opponent.isAttackState === 'function' && run.opponent.isAttackState())) {
+        run.opponent.state = 'idle';
+        run.opponent.stateTimer = 0;
+        run.opponent.actionTime = 0;
+      }
+    }
+
     run.elapsed += delta;
     this.game.superCinematic.timer = Math.max(0, run.sequence.charge + run.sequence.flight + run.sequence.recovery - run.elapsed);
     const charge = Math.min(1, run.elapsed / run.sequence.charge);
@@ -265,8 +327,19 @@ class SuperAttackManager {
 
   cameraState() {
     if (!this.active) return false;
-    const projectile = this.active.owner.scene3D.projectiles3D.find(item => item.owner === this.active.owner);
-    return { active: true, owner: this.active.owner, projectile, phase: this.active.released ? 'release' : 'charge', zoom: this.active.sequence.zoom };
+    const projectile = (this.active.owner.scene3D && this.active.owner.scene3D.projectiles3D)
+      ? this.active.owner.scene3D.projectiles3D.find(item => item.owner === this.active.owner)
+      : null;
+    return {
+      active: true,
+      owner: this.active.owner,
+      opponent: this.active.opponent,
+      projectile,
+      phase: this.active.released ? 'release' : 'charge',
+      zoom: this.active.sequence.zoom,
+      elapsed: this.active.elapsed,
+      chargeTime: this.active.sequence.charge
+    };
   }
 
   finish(interrupted = false) {
@@ -284,6 +357,11 @@ class SuperAttackManager {
     this.game.scene3D.setSuperLighting('#ffffff', 0, run.owner.pos);
     const banner = document.getElementById('superBanner');
     if (banner) banner.classList.add('hidden');
+    const bars = document.getElementById('cinematicBars');
+    if (bars) {
+      bars.classList.remove('active');
+      setTimeout(() => bars.classList.add('hidden'), 320);
+    }
     this.active = null;
   }
 }

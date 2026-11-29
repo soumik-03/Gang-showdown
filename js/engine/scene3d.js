@@ -62,8 +62,8 @@ class GameScene3D {
 
   setupLighting() {
     // Ambient Light (Warm festive twilight glow)
-    const ambient = new THREE.AmbientLight(0xffecd2, 0.45);
-    this.scene.add(ambient);
+    this.ambientLight = new THREE.AmbientLight(0xffecd2, 0.45);
+    this.scene.add(this.ambientLight);
 
     // Key Overhead Light (Casts crisp directional human shadows)
     this.mainLight = new THREE.DirectionalLight(0xfff5e6, 0.95);
@@ -388,34 +388,74 @@ class GameScene3D {
   }
 
   // --- DYNAMIC CAMERA TRACKING & CINEMATIC FRAMING ---
-  updateCamera(p1Pos, p2Pos, isCinematic = false) {
+  updateCamera(p1Pos, p2Pos, isCinematic = false, delta = 1 / 60) {
     // Center point between the two fighters
     const midX = (p1Pos.x + p2Pos.x) / 2;
     const midY = (p1Pos.y + p2Pos.y) / 2;
     const dist = Math.abs(p1Pos.x - p2Pos.x);
     const cinematic = typeof isCinematic === 'object' ? isCinematic : null;
 
-    // Camera zooms in when close, pulls back when far
+    // Normal arena camera parameters
     const targetZ = Math.max(10.5, Math.min(16.5, 9.5 + dist * 0.45));
     const targetY = Math.max(2.8, 2.5 + midY * 0.4);
 
-    if (isCinematic) {
-      const zoom = cinematic && cinematic.zoom > 0 ? Math.max(1, cinematic.zoom) : 1;
-      const releaseZoom = cinematic && cinematic.phase === 'release' ? 0.25 : 0;
-      let focusX = midX;
-      if (cinematic && cinematic.projectile && cinematic.projectile.mesh) {
-        focusX = midX * 0.8 + cinematic.projectile.mesh.position.x * 0.2;
+    let lerpSpeed = 0.08;
+
+    if (cinematic && cinematic.active) {
+      const owner = cinematic.owner;
+      const opponent = cinematic.opponent;
+      const ownerPos = owner ? owner.pos : p1Pos;
+      const opponentPos = opponent ? opponent.pos : p2Pos;
+      const facing = owner ? owner.facing : 1;
+
+      if (cinematic.phase === 'charge') {
+        // --- SANSAD SHOWDOWN DRAMATIC CLOSE-UP ON ATTACKER ---
+        // Tight, dynamic 3/4 framing on the charging fighter's chest and face
+        const progress = Math.min(1, (cinematic.elapsed || 0) / (cinematic.chargeTime || 1.15));
+
+        // Camera zooms in close: distance in Z pushes smoothly from 3.85 in to 3.20
+        const camDistZ = 3.85 - progress * 0.65;
+        const camX = ownerPos.x + facing * 0.62;
+        const camY = ownerPos.y + 1.48 + progress * 0.08;
+
+        this.targetCameraPos.set(camX, camY, camDistZ);
+        this.targetLookAt.set(ownerPos.x + facing * 0.12, ownerPos.y + 1.45, 0.05);
+
+        // Snappy, dramatic cut-in zoom speed
+        lerpSpeed = 0.22;
+      } else {
+        // --- RELEASE PHASE: PULL-BACK WIDE ARENA SHOT ---
+        // Showcase beam / projectile trajectory and impact on the frozen opponent
+        let focusX = (ownerPos.x + opponentPos.x) / 2;
+        if (cinematic.projectile && cinematic.projectile.mesh) {
+          focusX = ownerPos.x * 0.2 + cinematic.projectile.mesh.position.x * 0.8;
+        }
+        const releaseZ = Math.max(11.8, 9.2 + Math.abs(ownerPos.x - opponentPos.x) * 0.42);
+        this.targetCameraPos.set(focusX * 0.65, targetY + 0.15, releaseZ);
+        this.targetLookAt.set(focusX, midY + 1.45, 0);
+
+        lerpSpeed = 0.14;
       }
-      this.targetCameraPos.set(focusX, targetY - 0.2, targetZ - 3.5 - (zoom - 1) * 1.5 - releaseZoom);
-      this.targetLookAt.set(focusX, midY + 1.6, 0);
+    } else if (isCinematic === true) {
+      // KO dramatic framing
+      this.targetCameraPos.set(midX * 0.55, targetY - 0.25, targetZ - 4.2);
+      this.targetLookAt.set(midX, midY + 1.5, 0);
+      lerpSpeed = 0.1;
     } else {
+      // Standard gameplay camera tracking
       this.targetCameraPos.set(midX * 0.55, targetY, targetZ);
       this.targetLookAt.set(midX, midY + 1.6, 0);
+      lerpSpeed = 0.08;
     }
 
-    // Smooth lerp
-    this.camera.position.lerp(this.targetCameraPos, 0.08);
-    this.camera.lookAt(this.targetLookAt);
+    // Smooth lerp for both camera position and target look-at
+    this.camera.position.lerp(this.targetCameraPos, lerpSpeed);
+    if (!this.currentLookAt) {
+      this.currentLookAt = this.targetLookAt.clone ? this.targetLookAt.clone() : Object.assign({}, this.targetLookAt);
+    } else if (this.currentLookAt.lerp) {
+      this.currentLookAt.lerp(this.targetLookAt, lerpSpeed);
+    }
+    if (this.camera.lookAt) this.camera.lookAt(this.currentLookAt);
 
     // Apply Camera Shake
     if (this.cameraShake > 0) {
@@ -427,10 +467,12 @@ class GameScene3D {
 
     // Subtle flicker on perimeter diya flames
     const time = Date.now() * 0.008;
-    this.diyas.forEach((flame, idx) => {
-      const flicker = 1.0 + Math.sin(time + idx * 1.5) * 0.15;
-      flame.scale.set(0.8 * flicker, 1.4 * flicker, 0.8 * flicker);
-    });
+    if (this.diyas && Array.isArray(this.diyas)) {
+      this.diyas.forEach((flame, idx) => {
+        const flicker = 1.0 + Math.sin(time + idx * 1.5) * 0.15;
+        flame.scale.set(0.8 * flicker, 1.4 * flicker, 0.8 * flicker);
+      });
+    }
   }
 
   setSuperLighting(color, intensity, position) {
@@ -439,9 +481,20 @@ class GameScene3D {
     if (position) this.superLight.position.set(position.x, position.y + 1.4, 1.5);
   }
 
-  updateSuperLighting(delta) {
+  updateSuperLighting(delta = 1 / 60) {
     const blend = Math.min(1, delta * 8);
     this.superLight.intensity += (this.superLightTargetIntensity - this.superLight.intensity) * blend;
+
+    // Sansad Showdown dramatic dark background during ultimate attack
+    const isSuperActive = this.superLightTargetIntensity > 0;
+    const targetAmbient = isSuperActive ? 0.12 : 0.45;
+    const targetMain = isSuperActive ? 0.22 : 0.95;
+    if (this.ambientLight) {
+      this.ambientLight.intensity += (targetAmbient - this.ambientLight.intensity) * blend;
+    }
+    if (this.mainLight) {
+      this.mainLight.intensity += (targetMain - this.mainLight.intensity) * blend;
+    }
   }
 
   triggerShake(intensity = 0.5) {
