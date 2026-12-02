@@ -216,11 +216,14 @@ class Fighter3D {
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
     if (s.type === 'amaterasu') return;
-    const handOrigin = this.getHandsCenter();
+    const isMegaBlaster = s.type === 'mega_blaster';
+    const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
+      ? this.model.getBlasterMuzzleWorld() : null;
+    const handOrigin = blasterMuzzle || this.getHandsCenter();
     const spawnX = handOrigin.x;
     const spawnY = handOrigin.y;
-    const beam = s.type === 'kamehameha';
-    const beamLength = beam ? 5.2 : 0;
+    const beam = s.type === 'kamehameha' || isMegaBlaster;
+    const beamLength = isMegaBlaster ? 5.6 : (beam ? 5.2 : 0);
     const projectile = new THREE.Group();
     const aura = new THREE.Color(s.auraColor || '#ffd43b');
     if (s.type === 'projectile_swarm') {
@@ -231,11 +234,15 @@ class Fighter3D {
       const wave = new THREE.Mesh(new THREE.SphereGeometry(0.9, 18, 12), new THREE.MeshBasicMaterial({ color: aura, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false }));
       wave.scale.set(1.25, 0.22, 0.65); projectile.add(wave);
     } else {
-      const colors = beam ? [0x006dff, 0x00aaff, 0xe9fcff] : [aura.getHex()];
+      const colors = isMegaBlaster
+        ? [0xff2e93, 0x00f2fe, 0xffffff]
+        : (beam ? [0x006dff, 0x00aaff, 0xe9fcff] : [aura.getHex()]);
       colors.forEach((color, index) => {
-        const radius = beam ? [0.72, 0.46, 0.22][index] : 0.45;
+        const radius = isMegaBlaster
+          ? [0.85, 0.54, 0.26][index]
+          : (beam ? [0.72, 0.46, 0.22][index] : 0.45);
         const geometry = beam ? new THREE.CylinderGeometry(radius * 0.82, radius, beamLength, 24, 1, true) : new THREE.SphereGeometry(radius, 18, 14);
-        const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: index === 0 ? 0.7 : 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+        const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: index === 0 ? 0.72 : 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
         const layer = new THREE.Mesh(geometry, material);
         if (beam) {
           layer.rotation.z = this.facing === 1 ? -Math.PI / 2 : Math.PI / 2;
@@ -253,8 +260,34 @@ class Fighter3D {
       blockable: s.blockable !== false, color: new THREE.Color(s.auraColor || '#45aaff').getHex(),
       collisionOffset: beam ? new THREE.Vector3(this.facing * beamLength / 2, 0, 0) : null,
       reaction: s.reaction || 'solar_launch', hitLabel: s.impactLabel || (beam ? 'KAMEHAMEHA!' : 'SUPER HIT!') });
-    this.scene3D.spawn3DHitSparks(new THREE.Vector3(spawnX, s.type === 'ground_slam' ? 0.28 : spawnY, handOrigin.z), beam ? 0x52dfff : aura.getHex(), beam ? 36 : 25);
-    this.scene3D.triggerShake(beam ? 0.75 : 0.5);
+    this.scene3D.spawn3DHitSparks(new THREE.Vector3(spawnX, s.type === 'ground_slam' ? 0.28 : spawnY, handOrigin.z), isMegaBlaster ? 0xff47a3 : (beam ? 0x52dfff : aura.getHex()), beam ? 36 : 25);
+    this.scene3D.triggerShake(isMegaBlaster ? 0.85 : (beam ? 0.75 : 0.5));
+  }
+
+  applySuperReaction(attacker, reaction) {
+    const pushDir = attacker ? (this.pos.x >= attacker.pos.x ? 1 : -1) : -this.facing;
+    if (reaction === 'mega_blast') {
+      this.vel.x = pushDir * 12.5;
+      this.vel.y = 7.4;
+      this.isGrounded = false;
+      this.isCrouching = false;
+      this.state = 'knockdown';
+      this.stateTimer = this.isDead ? 999 : 1.25;
+      this.actionTime = 0;
+      if (!this.isDead && typeof this.sayBubble === 'function') {
+        this.sayBubble('WHOAAA!! 🚀💥', 1.8);
+      }
+      return;
+    }
+    if (reaction === 'solar_launch') {
+      this.vel.x = pushDir * 8.5;
+      this.vel.y = 5.4;
+      this.isGrounded = false;
+      this.isCrouching = false;
+      this.state = 'knockdown';
+      this.stateTimer = this.isDead ? 999 : 0.95;
+      this.actionTime = 0;
+    }
   }
 
   canMove() {
@@ -367,7 +400,9 @@ class Fighter3D {
           } else {
             this.vel.y = 0;
             this.isGrounded = true;
-            this.state = 'getup'; this.stateTimer = 0.48; this.actionTime = 0;
+            if (!this.isDead) {
+              this.state = 'getup'; this.stateTimer = 0.48; this.actionTime = 0;
+            }
           }
         } else if (this.state === 'swept_fall') {
           this.vel.y = 0; this.isGrounded = true; this.vel.x *= 0.2;

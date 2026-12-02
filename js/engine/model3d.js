@@ -149,6 +149,175 @@ class HumanoidFighter3D {
     this.superAura.position.y = 0.2;
     this.superAura.visible = false;
     this.motionGroup.add(this.superAura);
+
+    if (this.charId === 'detective' || (this.config.superMove && this.config.superMove.type === 'mega_blaster')) {
+      this.buildMegaBlaster();
+    }
+  }
+
+  buildMegaBlaster() {
+    if (!this.joints || !this.joints.rightElbow) return;
+
+    // Stylized SFW anime/manga neon sticker-bomb weapon skin
+    let skinTex = null;
+    if (typeof document !== 'undefined' && document.createElement) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 512, 256);
+      bgGrad.addColorStop(0, '#1f0b38');
+      bgGrad.addColorStop(0.5, '#6a11cb');
+      bgGrad.addColorStop(1, '#ff2e93');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Manga halftone dots
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      for (let x = 12; x < 512; x += 22) {
+        for (let y = 12; y < 256; y += 22) {
+          ctx.beginPath();
+          ctx.arc(x, y, 4 + ((x + y) % 3), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Dynamic manga speed stripes
+      ctx.fillStyle = '#00f2fe';
+      ctx.beginPath();
+      ctx.moveTo(0, 190); ctx.lineTo(512, 120); ctx.lineTo(512, 148); ctx.lineTo(0, 218);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffdd59';
+      ctx.beginPath();
+      ctx.moveTo(0, 224); ctx.lineTo(512, 156); ctx.lineTo(512, 170); ctx.lineTo(0, 238);
+      ctx.fill();
+
+      // Anime emblem badges (stars, hearts, starbursts, katakana)
+      const drawBadge = (cx, cy, r, fill, text) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const rad = i % 2 === 0 ? r : r * 0.65;
+          const a = (i / 16) * Math.PI * 2;
+          if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (text) {
+          ctx.fillStyle = '#111';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 0, 2);
+        }
+        ctx.restore();
+      };
+
+      drawBadge(125, 88, 52, '#ff77c8', 'MEGA!');
+      drawBadge(295, 78, 44, '#00f2fe', 'MAX');
+      drawBadge(425, 92, 38, '#ffdd59', '★');
+
+      // Cute anime spark eyes sticker (SFW arcade motif)
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(185, 130, 120, 74, 18) : ctx.rect(185, 130, 120, 74);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ff2e93';
+      ctx.beginPath(); ctx.arc(222, 165, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(268, 165, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(226, 160, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(272, 160, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(245, 182, 9, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+
+      skinTex = new THREE.CanvasTexture(canvas);
+    }
+
+    const blaster = new THREE.Group();
+    // Anchor at hand center in rightElbow space; barrel points along -Y (world +Z when aimed forward)
+    blaster.position.set(0, -0.52, 0.08);
+
+    const chassisMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: skinTex,
+      roughness: 0.35,
+      metalness: 0.35
+    });
+    const darkMetal = this.mat(0x1e272e, 0.4, 0.75);
+    const neonPink = new THREE.MeshBasicMaterial({ color: 0xff2e93 });
+    const neonCyan = new THREE.MeshBasicMaterial({ color: 0x00f2fe });
+
+    // Pistol/Cannon Grip
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.34), darkMetal);
+    grip.position.set(0, 0.02, 0.02);
+    blaster.add(grip);
+
+    // Oversized Anime Mega Blaster Body
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.05, 0.42), chassisMat);
+    body.position.set(0, -0.35, 0.26);
+    body.castShadow = true;
+    blaster.add(body);
+
+    // Top Cyber Rail & Scope Sight
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.85, 0.14), darkMetal);
+    topRail.position.set(0, -0.32, 0.52);
+    blaster.add(topRail);
+
+    // Glowing Side Energy Coils
+    [-0.21, 0.21].forEach((sideX) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.88, 0.1), neonCyan);
+      strip.position.set(sideX, -0.36, 0.34);
+      blaster.add(strip);
+      const heartCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), neonPink);
+      heartCore.position.set(sideX * 1.05, -0.15, 0.24);
+      blaster.add(heartCore);
+    });
+
+    // Flared Plasma Muzzle & Core
+    const barrelRing = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.24, 16), darkMetal);
+    barrelRing.position.set(0, -0.94, 0.26);
+    blaster.add(barrelRing);
+
+    const muzzleGlow = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 24), neonPink);
+    muzzleGlow.rotation.x = Math.PI / 2;
+    muzzleGlow.position.set(0, -1.06, 0.26);
+    blaster.add(muzzleGlow);
+
+    const muzzleCore = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), neonCyan);
+    muzzleCore.position.set(0, -1.05, 0.26);
+    blaster.add(muzzleCore);
+
+    const muzzleAnchor = new THREE.Group();
+    muzzleAnchor.position.set(0, -1.14, 0.26);
+    blaster.add(muzzleAnchor);
+
+    blaster.visible = false;
+    this.joints.rightElbow.add(blaster);
+    this.megaBlaster = blaster;
+    this.blasterMuzzle = muzzleAnchor;
+  }
+
+  getBlasterMuzzleWorld() {
+    if (this.blasterMuzzle && typeof this.blasterMuzzle.getWorldPosition === 'function' && typeof THREE !== 'undefined') {
+      if (typeof this.blasterMuzzle.updateWorldMatrix === 'function') {
+        this.blasterMuzzle.updateWorldMatrix(true, false);
+      }
+      return this.blasterMuzzle.getWorldPosition(new THREE.Vector3());
+    }
+    return null;
   }
 
   // ===================================================================
@@ -527,6 +696,7 @@ class HumanoidFighter3D {
     if (this.blockShield) this.blockShield.visible = false;
     if (this.attackSpark) this.attackSpark.visible = false;
     if (this.superAura) this.superAura.visible = false;
+    if (this.megaBlaster) this.megaBlaster.visible = false;
 
     // Base facing orientation: 3/4 perspective angle towards camera and opponent (FightKaro style)
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
@@ -990,6 +1160,14 @@ class HumanoidFighter3D {
         mPos.y = 0.02; torsoRot.y = -facing * 0.35; headRot.x = -0.2; headRot.y = facing * 0.18;
         lShoulder.x = -1.25; lElbow.x = -1.7; rShoulder.x = 0.6; rElbow.x = -0.25;
         lShoulder.z = 0.45; rShoulder.z = -0.2;
+      } else if (superType === 'mega_blaster') {
+        pelvisY = 1.45; mPos.y = 0.04 + Math.sin(this.animTime * 14) * 0.015;
+        torsoRot.x = -0.06; torsoRot.y = -facing * 0.14; headRot.x = -0.06; headRot.y = facing * 0.1;
+        rShoulder.x = -0.95; rShoulder.z = 0.18; rElbow.x = -0.78;
+        lShoulder.x = -0.85; lShoulder.z = -0.35; lElbow.x = -0.95;
+        lHip.x = -0.18; rHip.x = 0.15; lKnee.x = 0.22; rKnee.x = 0.12;
+        if (this.megaBlaster) this.megaBlaster.visible = true;
+        lerpSpeed = 0.45;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -1014,6 +1192,15 @@ class HumanoidFighter3D {
         rShoulder.x = -0.35 - release * 1.15; rElbow.x = -0.35;
         torsoRot.y = -facing * (0.25 + release * 0.2); headRot.x = -0.28; headRot.y = facing * 0.2;
         mPos.x = facing * release * 0.12; lerpSpeed = 0.72;
+      } else if (superType === 'mega_blaster') {
+        const recoil = Math.max(0, 1 - actionTime * 4);
+        torsoRot.x = -0.22 * recoil; torsoRot.y = -facing * 0.08;
+        mPos.x = -facing * (0.28 * recoil);
+        rShoulder.x = -1.36 - 0.18 * recoil; rShoulder.z = 0.08; rElbow.x = -0.22;
+        lShoulder.x = -1.25 - 0.15 * recoil; lShoulder.z = -0.28; lElbow.x = -0.35;
+        lHip.x = -0.35; rHip.x = 0.28; lKnee.x = 0.42; rKnee.x = 0.18;
+        if (this.megaBlaster) this.megaBlaster.visible = true;
+        lerpSpeed = 0.78;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -1028,6 +1215,12 @@ class HumanoidFighter3D {
         pelvisY = 1.38; torsoRot.x = 0.12; torsoRot.y = -facing * 0.12; headRot.x = 0.12;
         lShoulder.x = -0.65; lElbow.x = -1.45;
         rShoulder.x = -0.75; rElbow.x = -1.55; lerpSpeed = 0.3;
+      } else if (superType === 'mega_blaster') {
+        pelvisY = 1.42; torsoRot.x = 0.1; headRot.x = 0.08;
+        rShoulder.x = -0.45; rElbow.x = -0.95;
+        lShoulder.x = -0.35; lElbow.x = -0.85;
+        if (this.megaBlaster) this.megaBlaster.visible = true;
+        lerpSpeed = 0.28;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
         lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;

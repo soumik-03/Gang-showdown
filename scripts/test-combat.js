@@ -227,4 +227,36 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(defender.vel.x, 0, 'manager update must keep defender stopped');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Sansad Showdown dramatic close-up and ultimate lockout.');
+// Inspector Clue Mega Blaster builds charge, fires 3-layer mega beam, and blasts opponent away.
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const detective = new Fighter(scene, {
+    id: 'detective',
+    name: 'Inspector Clue',
+    superMove: {
+      type: 'mega_blaster', name: 'ANIME MEGA BLASTER', damage: 88, auraColor: '#ff47a3',
+      width: 1.45, range: 22, duration: 1.05, speed: 22, blockable: true, reaction: 'mega_blast',
+      cinematic: { charge: 0.1, flight: 0.2, recovery: 0.2 }
+    }
+  }, 0);
+  const target = fighter(3, false);
+  detective.superMeter = 100;
+  assert.equal(manager.start(detective, target), true);
+  assert.ok(manager.active.effect, 'mega blaster charge effect created');
+  manager.update(0.05);
+  manager.update(0.05);
+  const blast = scene.projectiles3D.at(-1);
+  assert.equal(blast.damage, 88);
+  assert.equal(blast.reaction, 'mega_blast');
+  assert.equal(blast.mesh.children.length, 3);
+  const beforeHit = target.health;
+  Scene3D.prototype.updateProjectiles.call(scene, [detective, target], 0.02);
+  assert.equal(target.health, beforeHit - 88);
+  assert.ok(target.vel.x > 10, `mega_blast should blast opponent away, got vel.x=${target.vel.x}`);
+  assert.ok(target.vel.y > 5, `mega_blast should launch opponent airborne, got vel.y=${target.vel.y}`);
+  assert.equal(target.isGrounded, false);
+  assert.equal(target.state, 'knockdown');
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster launch, Sansad Showdown dramatic face close-up and ultimate lockout.');

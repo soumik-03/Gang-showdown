@@ -32,14 +32,21 @@ window.CHARACTERS = [
       roast: "You left more clues than a rookie burglar."
     },
     superMove: {
-      id: "detective_beam",
-      name: "MAGNIFYING SOLAR BEAM",
-      shout: "ELEMENTARY! CASE IS OFFICIALLY CLOSED!",
-      auraColor: "#00d2d3",
-      damage: 85,
-      type: "energy_beam",
-      projectileIcon: "🔍",
-      speed: 16
+      id: "detective_mega_blaster",
+      name: "ANIME MEGA BLASTER",
+      shout: "CASE CLOSED! EAT FULL-POWER MEGA BLAST!!",
+      auraColor: "#ff47a3",
+      damage: 88,
+      type: "mega_blaster",
+      category: "energy_beam",
+      width: 1.45,
+      range: 22,
+      duration: 1.05,
+      speed: 22,
+      blockable: true,
+      reaction: "mega_blast",
+      impactLabel: "BLASTED AWAY!",
+      cinematic: { charge: 1.2, flight: 1.05, recovery: 0.78, zoom: 1.18 }
     }
   },
   {

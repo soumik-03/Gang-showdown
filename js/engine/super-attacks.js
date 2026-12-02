@@ -19,6 +19,12 @@ class SuperAttackManager {
       release: run => this.releaseAmaterasu(run),
       cleanup: run => this.dispose(run.effect)
     });
+    this.register('mega_blaster', {
+      start: run => this.createMegaBlasterCharge(run),
+      update: (run, delta, progress) => this.updateMegaBlasterCharge(run, delta, progress),
+      release: run => { this.createMegaBlasterShockwave(run); run.owner.executeSuperAttack(run.opponent); },
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -81,6 +87,62 @@ class SuperAttackManager {
     const hands = run.owner.getHandsCenter();
     ring.position.set(hands.x + run.owner.facing * 0.35, hands.y, hands.z);
     this.game.scene3D.scene.add(ring); run.shockwave = ring;
+  }
+
+  createMegaBlasterCharge(run) {
+    const group = new THREE.Group();
+    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), new THREE.MeshBasicMaterial({ color: 0xff2e93, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
+    const ringTwo = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.025, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff77c8, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending }));
+    ring.rotation.y = Math.PI / 2;
+    ringTwo.rotation.x = Math.PI / 3;
+    group.add(outer, core, ring, ringTwo);
+
+    const sparks = new THREE.Group();
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.032, 5, 4), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x00f2fe : 0xff2e93, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
+      spark.position.set(Math.cos(angle) * 0.82, Math.sin(angle) * 0.82, (i % 3 - 1) * 0.07);
+      sparks.add(spark);
+    }
+    group.add(sparks);
+    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.sparks = sparks;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateMegaBlasterCharge(run, delta, progress) {
+    const effect = run.effect;
+    if (!effect) return;
+    const muzzle = run.owner.model && typeof run.owner.model.getBlasterMuzzleWorld === 'function'
+      ? run.owner.model.getBlasterMuzzleWorld() : null;
+    const anchor = muzzle || run.owner.getHandsCenter();
+    effect.position.copy(anchor);
+    const releaseTime = Math.max(0, run.elapsed - run.sequence.charge);
+    const scale = run.released ? Math.max(0.05, 1.15 - releaseTime * 3.0) : 0.45 + progress * 0.95 + Math.sin(run.elapsed * 18) * 0.04;
+    effect.scale.setScalar(scale);
+    effect.userData.ring.rotation.x += delta * 4.2;
+    effect.userData.ringTwo.rotation.z -= delta * 5.0;
+    effect.userData.sparks.rotation.z += delta * (4.0 + progress * 5);
+    if (!run.released && Math.random() < delta * 18) {
+      this.game.scene3D.spawn3DHitSparks(effect.position.clone(), Math.random() < 0.5 ? 0xff2e93 : 0x00f2fe, 3);
+    }
+    if (run.shockwave) {
+      run.shockwave.scale.setScalar(1 + (run.elapsed - run.sequence.charge) * 5.2);
+      run.shockwave.material.opacity = Math.max(0, 0.85 - (run.elapsed - run.sequence.charge) * 2.2);
+    }
+  }
+
+  createMegaBlasterShockwave(run) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.065, 8, 32), new THREE.MeshBasicMaterial({ color: 0xff2e93, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const muzzle = run.owner.model && typeof run.owner.model.getBlasterMuzzleWorld === 'function'
+      ? run.owner.model.getBlasterMuzzleWorld() : null;
+    const anchor = muzzle || run.owner.getHandsCenter();
+    ring.position.set(anchor.x + run.owner.facing * 0.3, anchor.y, anchor.z);
+    ring.rotation.y = Math.PI / 2;
+    this.game.scene3D.scene.add(ring);
+    run.shockwave = ring;
   }
 
   createAmaterasuTarget(run) {

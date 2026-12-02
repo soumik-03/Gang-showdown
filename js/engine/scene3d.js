@@ -729,7 +729,7 @@ class GameScene3D {
         if (d < (proj.hitRadius || 1.3)) {
           const blocked = target.isBlocking && proj.blockable !== false;
           target.takeDamage(blocked ? Math.round(proj.damage * 1.28) : proj.damage, proj.owner, false);
-          if (!blocked && proj.reaction && !target.isDead && target.applySuperReaction) target.applySuperReaction(proj.owner, proj.reaction);
+          if (!blocked && proj.reaction && target.applySuperReaction) target.applySuperReaction(proj.owner, proj.reaction);
           this.spawn3DHitSparks(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 15 : 30);
           this.spawnImpactFlash(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 'BLOCK!' : (proj.hitLabel || 'IMPACT!'));
           this.triggerShake(0.65);
