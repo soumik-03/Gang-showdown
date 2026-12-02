@@ -37,9 +37,12 @@ class InputController {
 
   initKeyboard() {
     window.addEventListener('keydown', (e) => {
-      if (e.code) this.keys[e.code] = true;
-      if (e.key) this.keys[e.key.toLowerCase()] = true;
-      this.updateState();
+      const code = e.code;
+      const key = e.key ? e.key.toLowerCase() : '';
+      const wasDown = !!( (code && this.keys[code]) || (key && this.keys[key]) );
+      if (code) this.keys[code] = true;
+      if (key) this.keys[key] = true;
+      this.updateState(!e.repeat && !wasDown, code, key);
 
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         e.preventDefault();
@@ -49,7 +52,7 @@ class InputController {
     window.addEventListener('keyup', (e) => {
       if (e.code) this.keys[e.code] = false;
       if (e.key) this.keys[e.key.toLowerCase()] = false;
-      this.updateState();
+      this.updateState(false);
     });
   }
 
@@ -57,28 +60,37 @@ class InputController {
     return !!(this.keys[code] || (char && this.keys[char.toLowerCase()]));
   }
 
-  updateState() {
+  matchesKey(code, key, codes, chars = []) {
+    return (code && codes.includes(code)) || (key && chars.includes(key));
+  }
+
+  updateState(isFreshPress = false, code = '', key = '') {
     // Player 1: WASD or Arrow keys + (J/Z Punch), (K/X Kick), (I/C Grab), (H/V Block), (Space/L Super)
     this.p1.left = this.isDown('KeyA', 'a') || this.isDown('ArrowLeft');
     this.p1.right = this.isDown('KeyD', 'd') || this.isDown('ArrowRight');
     this.p1.up = this.isDown('KeyW', 'w') || this.isDown('ArrowUp');
     this.p1.down = this.isDown('KeyS', 's') || this.isDown('ArrowDown');
-
-    this.p1.punch = this.isDown('KeyJ', 'j') || this.isDown('KeyZ', 'z') || this.isDown('KeyF', 'f') || this.isDown('KeyU', 'u');
-    this.p1.kick = this.isDown('KeyK', 'k') || this.isDown('KeyX', 'x');
-    this.p1.grab = this.isDown('KeyI', 'i') || this.isDown('KeyC', 'c') || (this.p1.punch && this.p1.kick);
-    this.p1.super = this.isDown('KeyL', 'l') || this.isDown('Space') || this.isDown('KeyQ', 'q') || this.isDown('KeyE', 'e');
     this.p1.block = this.isDown('KeyH', 'h') || this.isDown('KeyV', 'v') || this.isDown('KeyB', 'b');
+
+    if (isFreshPress) {
+      if (this.matchesKey(code, key, ['KeyJ', 'KeyZ', 'KeyF', 'KeyU'], ['j', 'z', 'f', 'u'])) this.p1.punch = true;
+      if (this.matchesKey(code, key, ['KeyK', 'KeyX'], ['k', 'x'])) this.p1.kick = true;
+      if (this.matchesKey(code, key, ['KeyI', 'KeyC'], ['i', 'c']) || (this.p1.punch && this.p1.kick)) this.p1.grab = true;
+      if (this.matchesKey(code, key, ['KeyL', 'Space', 'KeyQ', 'KeyE'], ['l', ' ', 'q', 'e'])) this.p1.super = true;
+    }
 
     // Player 2 (Local 2P Keyboard)
     this.p2.left = this.isDown('Numpad4') || this.isDown('KeyJ', 'j');
     this.p2.right = this.isDown('Numpad6') || this.isDown('KeyL', 'l');
     this.p2.up = this.isDown('Numpad8') || this.isDown('KeyI', 'i');
     this.p2.down = this.isDown('Numpad5') || this.isDown('KeyK', 'k');
-    this.p2.punch = this.isDown('Numpad1');
-    this.p2.kick = this.isDown('Numpad2');
-    this.p2.grab = this.isDown('Numpad3');
-    this.p2.super = this.isDown('Numpad0');
+
+    if (isFreshPress) {
+      if (this.matchesKey(code, key, ['Numpad1'])) this.p2.punch = true;
+      if (this.matchesKey(code, key, ['Numpad2'])) this.p2.kick = true;
+      if (this.matchesKey(code, key, ['Numpad3'])) this.p2.grab = true;
+      if (this.matchesKey(code, key, ['Numpad0'])) this.p2.super = true;
+    }
   }
 
   bindTouchButton(elementId, actionName, player = 'p1') {

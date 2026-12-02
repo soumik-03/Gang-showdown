@@ -694,7 +694,7 @@ class HumanoidFighter3D {
     }
 
     if (this.blockShield) this.blockShield.visible = false;
-    if (this.attackSpark) this.attackSpark.visible = false;
+    if (this.attackSpark) { this.attackSpark.visible = false; this.attackSpark.scale.set(1, 1, 1); }
     if (this.superAura) this.superAura.visible = false;
     if (this.megaBlaster) this.megaBlaster.visible = false;
 
@@ -888,89 +888,111 @@ class HumanoidFighter3D {
       lerpSpeed = 0.5;
     }
     // -----------------------------------------------------------------
-    // 6. LIGHT JAB (Punch J - Lead Arm Snaps Straight Out!)
+    // 6. LIGHT JAB (Punch J - Lead Arm Coils Back, Snaps Out, Retracts!)
     // -----------------------------------------------------------------
     else if (state === 'punch_1' || state === 'jab') {
-      mPos.x = 0.55 * facing;
-      lerpSpeed = 0.7; // Fast snap
+      const phase = Math.min(1, actionTime / 0.28);
+      const windup = Math.max(0, Math.min(1, phase / 0.22));
+      const strike = Math.max(0, Math.min(1, (phase - 0.22) / 0.36));
+      const retract = Math.max(0, (phase - 0.58) / 0.42);
+      const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
+      const chamber = windup * (1 - extension);
+
+      mPos.x = facing * (0.08 + extension * 0.48 - chamber * 0.08);
+      lerpSpeed = 0.78;
 
       if (isFwdLeadL) {
-        lShoulder.x = -1.62; // Straight out horizontally!
-        lElbow.x = -0.05;    // Elbow locks forward into punch!
-        torsoRot.y = 0.45;   // Torso twist
-        rShoulder.x = -0.55;
-        rElbow.x = -1.85;    // Guard face
+        lShoulder.x = -0.55 + chamber * 0.25 - extension * 1.15;
+        lElbow.x = -1.75 - chamber * 0.25 + extension * 1.72;
+        torsoRot.y = -0.18 * chamber + 0.52 * extension;
+        rShoulder.x = -0.65;
+        rElbow.x = -1.85;
       } else {
-        rShoulder.x = -1.62;
-        rElbow.x = -0.05;
-        torsoRot.y = -0.45;
-        lShoulder.x = -0.55;
+        rShoulder.x = -0.55 + chamber * 0.25 - extension * 1.15;
+        rElbow.x = -1.75 - chamber * 0.25 + extension * 1.72;
+        torsoRot.y = 0.18 * chamber - 0.52 * extension;
+        lShoulder.x = -0.65;
         lElbow.x = -1.85;
       }
 
       if (this.attackSpark) {
-        this.attackSpark.visible = true;
+        this.attackSpark.visible = phase > 0.24 && phase < 0.72;
         this.attackSpark.position.set(1.4 * facing, 1.8, 0.1);
         this.attackSpark.rotation.z += 0.3;
       }
     }
     // -----------------------------------------------------------------
-    // 7. HEAVY CROSS (Punch J,J - Rear Power Punch Drives Forward!)
+    // 7. HEAVY CROSS (Punch J,J - Rear Power Punch Drives & Retracts!)
     // -----------------------------------------------------------------
     else if (state === 'punch_2' || state === 'cross') {
-      mPos.x = 0.95 * facing;
-      mPos.y = -0.08;
-      lerpSpeed = 0.55;
+      const phase = Math.min(1, actionTime / 0.35);
+      const windup = Math.max(0, Math.min(1, phase / 0.24));
+      const strike = Math.max(0, Math.min(1, (phase - 0.24) / 0.38));
+      const retract = Math.max(0, (phase - 0.62) / 0.38);
+      const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
+      const chamber = windup * (1 - extension);
+
+      mPos.x = facing * (0.14 + extension * 0.78 - chamber * 0.12);
+      mPos.y = -0.06 * extension;
+      lerpSpeed = 0.72;
 
       if (isFwdLeadL) {
-        rShoulder.x = -1.68; // Rear arm full extension!
-        rElbow.x = -0.05;
-        torsoRot.y = -0.65;  // Deep reverse torso torque
-        lShoulder.x = -0.25;
-        lElbow.x = -1.65;
-        rHip.x = 0.45;       // Back leg drives off floor
+        rShoulder.x = -0.45 + chamber * 0.35 - extension * 1.28;
+        rElbow.x = -1.65 - chamber * 0.3 + extension * 1.62;
+        torsoRot.y = 0.28 * chamber - 0.72 * extension;
+        lShoulder.x = -0.35;
+        lElbow.x = -1.75;
+        rHip.x = 0.45 * extension;
       } else {
-        lShoulder.x = -1.68;
-        lElbow.x = -0.05;
-        torsoRot.y = 0.65;
-        rShoulder.x = -0.25;
-        rElbow.x = -1.65;
-        lHip.x = 0.45;
+        lShoulder.x = -0.45 + chamber * 0.35 - extension * 1.28;
+        lElbow.x = -1.65 - chamber * 0.3 + extension * 1.62;
+        torsoRot.y = -0.28 * chamber + 0.72 * extension;
+        rShoulder.x = -0.35;
+        rElbow.x = -1.75;
+        lHip.x = 0.45 * extension;
       }
 
       if (this.attackSpark) {
-        this.attackSpark.visible = true;
+        this.attackSpark.visible = phase > 0.26 && phase < 0.74;
         this.attackSpark.position.set(1.8 * facing, 1.6, 0.1);
         this.attackSpark.scale.set(1.4, 1.4, 1.4);
       }
     }
     // -----------------------------------------------------------------
-    // 8. RISING UPPERCUT (FightKaro Ground-Dip Uppercut!)
+    // 8. RISING UPPERCUT (Dip -> Skyward Launch -> Return!)
     // -----------------------------------------------------------------
     else if (state === 'uppercut') {
-      mPos.x = 0.5 * facing;
-      mPos.y = 0.85; // Launches off the arena floor!
-      lerpSpeed = 0.55;
+      const phase = Math.min(1, actionTime / 0.35);
+      const windup = Math.max(0, Math.min(1, phase / 0.24));
+      const strike = Math.max(0, Math.min(1, (phase - 0.24) / 0.42));
+      const retract = Math.max(0, (phase - 0.66) / 0.34);
+      const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
+      const chamber = windup * (1 - extension);
+
+      pelvisY = 1.45 - 0.28 * chamber;
+      mPos.x = facing * (0.1 + 0.45 * extension);
+      mPos.y = -0.14 * chamber + 0.85 * extension;
+      lerpSpeed = 0.72;
 
       if (isFwdLeadL) {
-        rShoulder.x = -2.65; // Right arm shoots straight up to sky!
-        rElbow.x = -0.25;
-        torsoRot.x = -0.35;
-        torsoRot.y = -0.4;
-        headRot.x = -0.55;  // Head tracks rising punch
+        rShoulder.x = -0.15 + chamber * 0.45 - extension * 2.52;
+        rElbow.x = -1.75 + extension * 1.48;
+        torsoRot.x = 0.28 * chamber - 0.38 * extension;
+        torsoRot.y = 0.25 * chamber - 0.45 * extension;
+        headRot.x = -0.55 * extension;
       } else {
-        lShoulder.x = -2.65;
-        lElbow.x = -0.25;
-        torsoRot.x = -0.35;
-        torsoRot.y = 0.4;
-        headRot.x = -0.55;
+        lShoulder.x = -0.15 + chamber * 0.45 - extension * 2.52;
+        lElbow.x = -1.75 + extension * 1.48;
+        torsoRot.x = 0.28 * chamber - 0.38 * extension;
+        torsoRot.y = -0.25 * chamber + 0.45 * extension;
+        headRot.x = -0.55 * extension;
       }
 
-      lHip.x = -0.45;
-      rHip.x = 0.35;
+      lHip.x = -0.45 * extension;
+      rHip.x = 0.35 * extension;
 
       if (this.attackSpark) {
-        this.attackSpark.visible = true;
+        this.attackSpark.visible = phase > 0.25 && phase < 0.75;
         this.attackSpark.position.set(0.9 * facing, 2.5, 0.1);
       }
     }
@@ -1049,15 +1071,18 @@ class HumanoidFighter3D {
       }
     }
     // -----------------------------------------------------------------
-    // 11. GRAB & THROW (Both Arms Clutch Forward)
+    // 11. GRAB & THROW (Both Arms Reach & Pull Back!)
     // -----------------------------------------------------------------
     else if (state === 'grab') {
-      mPos.x = 0.85 * facing;
-      lShoulder.x = -1.45;
-      lElbow.x = -0.65;
-      rShoulder.x = -1.45;
-      rElbow.x = -0.65;
-      torsoRot.x = 0.3;
+      const phase = Math.min(1, actionTime / 0.42);
+      const reach = Math.sin(Math.min(1, phase * 1.15) * Math.PI);
+      mPos.x = 0.85 * facing * reach;
+      lShoulder.x = -0.65 - 0.85 * reach;
+      lElbow.x = -1.6 + 0.95 * reach;
+      rShoulder.x = -0.65 - 0.85 * reach;
+      rElbow.x = -1.6 + 0.95 * reach;
+      torsoRot.x = 0.3 * reach;
+      lerpSpeed = 0.65;
     }
     // -----------------------------------------------------------------
     // 12. BLOCK GUARD (Forearms Crossed Across Face)

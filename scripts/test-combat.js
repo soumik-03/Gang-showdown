@@ -259,4 +259,54 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(target.state, 'knockdown');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster launch, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Spamming punch alternates punch_1 -> punch_2 -> punch_1 and animates windup/strike/retract instead of freezing.
+{
+  const a = fighter(0), b = fighter(4, false);
+  a.punch();
+  assert.equal(a.state, 'punch_1');
+  // Spam punch mid-swing (gets buffered)
+  a.punch();
+  assert.equal(a.bufferedAction, 'punch');
+  // Step past punch_1 duration (0.28s) -> buffered punch must chain into punch_2!
+  step(a, b, 6, 0.05);
+  assert.equal(a.state, 'punch_2', `expected punch_2 chain after punch_1, got ${a.state}`);
+  // Buffer another punch during punch_2 -> alternates cleanly back to punch_1
+  a.punch();
+  step(a, b, 8, 0.05);
+  assert.equal(a.state, 'punch_1', `expected punch_1 after punch_2, got ${a.state}`);
+
+  // Load model3d.js in an isolated context and check punch_1 joint angles vary over actionTime
+  const modelCtx = {
+    window: {},
+    THREE: { Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, AdditiveBlending: 2 },
+    Math, console
+  };
+  vm.createContext(modelCtx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/model3d.js'), 'utf8'), modelCtx);
+  const ModelClass = modelCtx.window.HumanoidFighter3D;
+  const mockModel = Object.create(ModelClass.prototype);
+  mockModel.animTime = 0;
+  mockModel.hitFlashTimer = 0;
+  mockModel.modelGroup = new Group();
+  mockModel.motionGroup = new Group();
+  mockModel.pelvis = new Group();
+  const mkJoint = () => ({ rotation: { x: 0, y: 0, z: 0 } });
+  mockModel.joints = {
+    torso: mkJoint(), neck: mkJoint(), head: mkJoint(),
+    leftShoulder: mkJoint(), leftElbow: mkJoint(), rightShoulder: mkJoint(), rightElbow: mkJoint(),
+    leftHip: mkJoint(), leftKnee: mkJoint(), rightHip: mkJoint(), rightKnee: mkJoint()
+  };
+  mockModel.lerpRot = ModelClass.prototype.lerpRot;
+
+  mockModel.updateAnimation('punch_1', 1, 0.02, 0.02);
+  const windupShoulder = mockModel.joints.leftShoulder.rotation.x;
+  mockModel.updateAnimation('punch_1', 1, 0.02, 0.14);
+  const strikeShoulder = mockModel.joints.leftShoulder.rotation.x;
+  mockModel.updateAnimation('punch_1', 1, 0.02, 0.27);
+  const retractShoulder = mockModel.joints.leftShoulder.rotation.x;
+
+  assert.ok(windupShoulder > strikeShoulder + 0.5, `expected strike to extend past windup (${windupShoulder} vs ${strikeShoulder})`);
+  assert.ok(retractShoulder > strikeShoulder + 0.3, `expected retract to pull back from strike (${retractShoulder} vs ${strikeShoulder})`);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster launch, punch combo & non-freezing hand motion, Sansad Showdown dramatic face close-up and ultimate lockout.');

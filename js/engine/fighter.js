@@ -50,6 +50,8 @@ class Fighter3D {
     this.pendingMove = null;
     this.bufferedAction = null;
     this.bufferTimer = 0;
+    this.lastCompletedAttack = null;
+    this.comboChainTimer = 0;
     this.lastAirAction = null;
     this.lastAirActionTime = -1;
 
@@ -126,13 +128,16 @@ class Fighter3D {
     if (this.isCrouching) {
       this.state = 'uppercut';
       this.stateTimer = 0.35;
+      this.lastCompletedAttack = null;
       if (Math.random() < 0.4) this.sayBubble("UPPERCUT! 💥", 1.8);
-    } else if (this.state === 'punch_1') {
+    } else if (this.state === 'punch_1' || (this.lastCompletedAttack === 'punch_1' && this.comboChainTimer > 0)) {
       this.state = 'punch_2';
       this.stateTimer = 0.35;
+      this.lastCompletedAttack = null;
     } else {
       this.state = 'punch_1';
       this.stateTimer = 0.28;
+      this.lastCompletedAttack = null;
     }
 
     this.hasHitOpponent = false;
@@ -181,7 +186,7 @@ class Fighter3D {
   }
 
   bufferAttack(action) {
-    if (this.isAttackState()) { this.bufferedAction = action; this.bufferTimer = 0.2; }
+    if (this.isAttackState()) { this.bufferedAction = action; this.bufferTimer = Math.max(0.24, this.stateTimer + 0.06); }
   }
 
   isAttackState() {
@@ -189,9 +194,10 @@ class Fighter3D {
   }
 
   grab() {
-    if (!this.canAttack()) return;
+    if (!this.canAttack()) { this.bufferAttack('grab'); return; }
     this.state = 'grab';
     this.stateTimer = 0.42;
+    this.actionTime = 0;
     this.hasHitOpponent = false;
     if (window.soundEngine) window.soundEngine.playWhoosh();
   }
@@ -459,8 +465,19 @@ class Fighter3D {
         else if (this.state.startsWith('air_')) { this.state = this.isGrounded ? 'landing_recovery' : 'jump'; this.stateTimer = this.isGrounded ? 0.18 : 0; this.actionTime=0; this.currentMove=null; }
         else if (this.state === 'jump') this.stateTimer=0;
         else if (this.state === 'landing_recovery') { this.state='idle'; this.currentMove=null; }
-        else { this.state = 'idle'; this.currentMove=null; }
+        else {
+          if (['punch_1','punch_2','kick_1'].includes(this.state)) {
+            this.lastCompletedAttack = this.state;
+            this.comboChainTimer = 0.35;
+          }
+          this.state = 'idle'; this.currentMove=null;
+        }
       }
+    }
+
+    if (this.comboChainTimer > 0) {
+      this.comboChainTimer -= delta;
+      if (this.comboChainTimer <= 0) this.lastCompletedAttack = null;
     }
 
     if (this.bufferedAction) {
