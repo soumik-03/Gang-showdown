@@ -5,7 +5,7 @@ const path = require('path');
 
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const userDataDir = path.join(__dirname, '..', '.tmp_chrome_profile');
-const targetUrl = 'file:///' + path.join(__dirname, '..', 'index.html').replace(/\\/g, '/');
+const targetUrl = process.argv[2] || ('file:///' + path.join(__dirname, '..', 'index.html').replace(/\\/g, '/'));
 const port = 9333;
 
 async function run() {
