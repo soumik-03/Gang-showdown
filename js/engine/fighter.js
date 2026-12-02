@@ -265,6 +265,7 @@ class Fighter3D {
       damage: s.damage || 78, life: projectileLife, hitRadius: beam ? (s.width || 1.25) : (s.type === 'ground_slam' ? 1.6 : 1.25),
       blockable: s.blockable !== false, color: new THREE.Color(s.auraColor || '#45aaff').getHex(),
       collisionOffset: beam ? new THREE.Vector3(this.facing * beamLength / 2, 0, 0) : null,
+      isBeam: beam, beamLength, beamOriginX: this.pos.x + this.facing * 0.25, facing: this.facing,
       reaction: s.reaction || 'solar_launch', hitLabel: s.impactLabel || (beam ? 'KAMEHAMEHA!' : 'SUPER HIT!') });
     this.scene3D.spawn3DHitSparks(new THREE.Vector3(spawnX, s.type === 'ground_slam' ? 0.28 : spawnY, handOrigin.z), isMegaBlaster ? 0xff47a3 : (beam ? 0x52dfff : aura.getHex()), beam ? 36 : 25);
     this.scene3D.triggerShake(isMegaBlaster ? 0.85 : (beam ? 0.75 : 0.5));

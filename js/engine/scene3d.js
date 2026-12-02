@@ -720,13 +720,29 @@ class GameScene3D {
       // Hit checks
       const target = fighters.find(f => f !== proj.owner);
       if (target && !target.isDead) {
-        const impactPoint = new THREE.Vector3(
+        const radius = proj.hitRadius || 1.3;
+        let hit = false;
+        let impactPoint = new THREE.Vector3(
           proj.mesh.position.x + (proj.collisionOffset ? proj.collisionOffset.x : 0),
           proj.mesh.position.y + (proj.collisionOffset ? proj.collisionOffset.y : 0),
           proj.mesh.position.z + (proj.collisionOffset ? proj.collisionOffset.z : 0)
         );
-        const d = impactPoint.distanceTo(new THREE.Vector3(target.pos.x, target.pos.y + 1.4, 0));
-        if (d < (proj.hitRadius || 1.3)) {
+        if (proj.isBeam) {
+          const dir = proj.facing || (proj.owner ? proj.owner.facing : 1) || 1;
+          const base = proj.beamOriginX !== undefined ? proj.beamOriginX : proj.mesh.position.x;
+          const tip = proj.mesh.position.x + dir * (proj.beamLength || 5.2);
+          const minX = Math.min(base, tip) - 0.25;
+          const maxX = Math.max(base, tip) + 0.25;
+          const targetMidY = target.pos.y + 1.35;
+          if (target.pos.x >= minX && target.pos.x <= maxX && Math.abs(targetMidY - proj.mesh.position.y) <= radius + 0.85) {
+            hit = true;
+            impactPoint = new THREE.Vector3(target.pos.x, targetMidY, 0.15);
+          }
+        } else {
+          const d = impactPoint.distanceTo(new THREE.Vector3(target.pos.x, target.pos.y + 1.4, 0));
+          hit = d < radius;
+        }
+        if (hit) {
           const blocked = target.isBlocking && proj.blockable !== false;
           target.takeDamage(blocked ? Math.round(proj.damage * 1.28) : proj.damage, proj.owner, false);
           if (!blocked && proj.reaction && target.applySuperReaction) target.applySuperReaction(proj.owner, proj.reaction);

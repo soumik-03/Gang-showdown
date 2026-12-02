@@ -257,6 +257,14 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(target.vel.y > 5, `mega_blast should launch opponent airborne, got vel.y=${target.vel.y}`);
   assert.equal(target.isGrounded, false);
   assert.equal(target.state, 'knockdown');
+
+  // Point-blank Mega Blaster shot (target standing 1.05m in front, closer than blaster muzzle at +1.5m) must still hit!
+  detective.model.getBlasterMuzzleWorld = () => new Vector3(detective.pos.x + 1.5, 2.0, 0.6);
+  const closeTarget = fighter(1.05, false);
+  detective.executeSuperAttack(closeTarget);
+  Scene3D.prototype.updateProjectiles.call(scene, [detective, closeTarget], 0.02);
+  assert.equal(closeTarget.health, 220 - 88, 'point-blank Mega Blaster shot must still connect');
+  assert.ok(closeTarget.vel.x > 10, 'point-blank shot must blast opponent away');
 }
 
 // Spamming punch alternates punch_1 -> punch_2 -> punch_1 and animates windup/strike/retract instead of freezing.
