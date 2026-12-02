@@ -141,7 +141,9 @@ async function run() {
       managerActive: !!window.gameInstance.superManager.active,
       cameraZ: window.gameInstance.scene3D.camera.position.z,
       targetCameraZ: window.gameInstance.scene3D.targetCameraPos.z,
+      targetCameraY: window.gameInstance.scene3D.targetCameraPos.y,
       targetCameraX: window.gameInstance.scene3D.targetCameraPos.x,
+      targetLookAtY: window.gameInstance.scene3D.targetLookAt.y,
       p1X: window.gameInstance.p1.pos.x,
       p2X: window.gameInstance.p2.pos.x,
       p2VelX: window.gameInstance.p2.vel.x,
@@ -181,7 +183,9 @@ async function run() {
   let passed = true;
   if (!cinematicStatus.superActive) { console.error('FAIL: superCinematic should be active'); passed = false; }
   if (cinematicStatus.targetCameraZ > 4.5) { console.error(`FAIL: targetCameraZ should be close-up < 4.5, got ${cinematicStatus.targetCameraZ}`); passed = false; }
-  if (Math.abs(cinematicStatus.targetCameraX - cinematicStatus.p1X) > 1.2) { console.error('FAIL: camera should frame P1'); passed = false; }
+  if (cinematicStatus.targetCameraY < 2.0) { console.error(`FAIL: targetCameraY should frame face (> 2.0), got ${cinematicStatus.targetCameraY}`); passed = false; }
+  if (cinematicStatus.targetLookAtY < 2.0) { console.error(`FAIL: targetLookAtY should frame face (> 2.0), got ${cinematicStatus.targetLookAtY}`); passed = false; }
+  if (Math.abs(cinematicStatus.targetCameraX - cinematicStatus.p1X) > 2.0) { console.error('FAIL: camera should frame P1'); passed = false; }
   if (defenderAfterInput.p2VelX !== 0) { console.error('FAIL: defender vel.x must be 0'); passed = false; }
   if (defenderAfterInput.p2PunchInput !== false) { console.error('FAIL: defender punch input should be cleared'); passed = false; }
   if (!cinematicStatus.barsActive) { console.error('FAIL: cinematic letterbox bars should be active'); passed = false; }

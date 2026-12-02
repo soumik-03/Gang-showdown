@@ -409,20 +409,47 @@ class GameScene3D {
       const facing = owner ? owner.facing : 1;
 
       if (cinematic.phase === 'charge') {
-        // --- SANSAD SHOWDOWN DRAMATIC CLOSE-UP ON ATTACKER ---
-        // Tight, dynamic 3/4 framing on the charging fighter's chest and face
+        // --- SANSAD SHOWDOWN DRAMATIC FACE CLOSE-UP ON ATTACKER ---
+        // Track the actual 3D world head/face joint so the close-up frames the face, not the bottom/hips
         const progress = Math.min(1, (cinematic.elapsed || 0) / (cinematic.chargeTime || 1.15));
+        let faceX = ownerPos.x + facing * 0.12;
+        let faceY = ownerPos.y + 2.65;
+        let faceZ = ownerPos.z || 0;
+        let camDirX = facing * 0.45;
+        let camDirZ = 0.89;
 
-        // Camera zooms in close: distance in Z pushes smoothly from 3.85 in to 3.20
-        const camDistZ = 3.85 - progress * 0.65;
-        const camX = ownerPos.x + facing * 0.62;
-        const camY = ownerPos.y + 1.48 + progress * 0.08;
+        const headJoint = owner && owner.model && owner.model.joints && owner.model.joints.head;
+        if (headJoint && typeof headJoint.localToWorld === 'function' && typeof THREE !== 'undefined') {
+          if (typeof headJoint.updateWorldMatrix === 'function') {
+            headJoint.updateWorldMatrix(true, false);
+          }
+          const faceWorld = headJoint.localToWorld(new THREE.Vector3(0, 0.06, 0.24));
+          faceX = faceWorld.x;
+          faceY = faceWorld.y;
+          faceZ = faceWorld.z;
 
-        this.targetCameraPos.set(camX, camY, camDistZ);
-        this.targetLookAt.set(ownerPos.x + facing * 0.12, ownerPos.y + 1.45, 0.05);
+          const frontProbe = headJoint.localToWorld(new THREE.Vector3(0, 0.06, 1.24));
+          const dx = frontProbe.x - faceWorld.x;
+          const dz = frontProbe.z - faceWorld.z;
+          const dirLen = Math.hypot(dx, dz) || 1;
+          const blendX = (dx / dirLen) * 0.55;
+          const blendZ = (dz / dirLen) * 0.55 + 0.75;
+          const blendLen = Math.hypot(blendX, blendZ) || 1;
+          camDirX = blendX / blendLen;
+          camDirZ = blendZ / blendLen;
+        }
 
-        // Snappy, dramatic cut-in zoom speed
-        lerpSpeed = 0.22;
+        // Tight portrait push-in centered on the face (2.55m -> 2.05m)
+        const camDist = 2.55 - progress * 0.5;
+        const camX = faceX + camDirX * camDist;
+        const camY = faceY - 0.04 + progress * 0.04;
+        const camZ = faceZ + camDirZ * camDist;
+
+        this.targetCameraPos.set(camX, camY, camZ);
+        this.targetLookAt.set(faceX, faceY, faceZ);
+
+        // Snappy, dramatic cut-in zoom speed onto the face
+        lerpSpeed = 0.28;
       } else {
         // --- RELEASE PHASE: PULL-BACK WIDE ARENA SHOT ---
         // Showcase beam / projectile trajectory and impact on the frozen opponent

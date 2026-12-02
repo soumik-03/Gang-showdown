@@ -179,14 +179,25 @@ function step(actor, opponent, count, delta = 0.05) {
   const defender = fighter(2.5, false);
   defender.vel.x = 2; defender.state = 'walk';
 
-  // 1. Check dramatic camera close-up on attacker during charge
+  // 1. Check dramatic face camera close-up on attacker during charge (fallback and joint-tracked)
   const chargeState = { active: true, phase: 'charge', owner: attacker, opponent: defender, elapsed: 0.3, chargeTime: 1.2 };
   cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
 
-  // Close-up distance in Z must be tight (< 4.2), focused on attacker's chest/face
-  assert.ok(cameraScene.targetCameraPos.z < 4.2, `expected tight closeup z < 4.2, got ${cameraScene.targetCameraPos.z}`);
-  assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 1.0, 'camera should be centered near attacker');
-  assert.ok(cameraScene.targetLookAt.y > 1.3, 'lookAt should focus on character upper body/head');
+  // Close-up distance in Z must be tight (< 3.5), focused on attacker's face height (> 2.2), NOT bottom/hips
+  assert.ok(cameraScene.targetCameraPos.z < 3.5, `expected tight face closeup z < 3.5, got ${cameraScene.targetCameraPos.z}`);
+  assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 1.5, 'camera should be framed in front of attacker');
+  assert.ok(cameraScene.targetCameraPos.y > 2.2, `camera Y should target face height (> 2.2), got ${cameraScene.targetCameraPos.y}`);
+  assert.ok(cameraScene.targetLookAt.y > 2.2, `lookAt should focus on character face (> 2.2), got ${cameraScene.targetLookAt.y}`);
+
+  // Also verify head joint world tracking overrides fallback height cleanly
+  attacker.model.joints = {
+    head: {
+      updateWorldMatrix() {},
+      localToWorld(vec) { return new Vector3(attacker.pos.x + 0.1, 2.82, 0.2 + vec.z); }
+    }
+  };
+  cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
+  assert.ok(Math.abs(cameraScene.targetLookAt.y - 2.82) < 0.01, `lookAt should lock onto exact head joint Y, got ${cameraScene.targetLookAt.y}`);
 
   // 2. Check wide arena framing during release
   const releaseState = { active: true, phase: 'release', owner: attacker, opponent: defender, elapsed: 1.4, chargeTime: 1.2 };
