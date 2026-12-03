@@ -409,14 +409,14 @@ class GameScene3D {
       const facing = owner ? owner.facing : 1;
 
       if (cinematic.phase === 'charge') {
-        // --- SANSAD SHOWDOWN DRAMATIC FACE CLOSE-UP ON ATTACKER ---
-        // Track the actual 3D world head/face joint so the close-up frames the face, not the bottom/hips
+        // --- SANSAD SHOWDOWN DRAMATIC FACE + WEAPON CLOSE-UP ON ATTACKER ---
+        // Frame both the attacker's face (head joint) and their ultimate weapon/attack origin
         const progress = Math.min(1, (cinematic.elapsed || 0) / (cinematic.chargeTime || 1.15));
         let faceX = ownerPos.x + facing * 0.12;
         let faceY = ownerPos.y + 2.65;
         let faceZ = ownerPos.z || 0;
-        let camDirX = facing * 0.45;
-        let camDirZ = 0.89;
+        let camDirX = facing * 0.32;
+        let camDirZ = 0.95;
 
         const headJoint = owner && owner.model && owner.model.joints && owner.model.joints.head;
         if (headJoint && typeof headJoint.localToWorld === 'function' && typeof THREE !== 'undefined') {
@@ -432,23 +432,37 @@ class GameScene3D {
           const dx = frontProbe.x - faceWorld.x;
           const dz = frontProbe.z - faceWorld.z;
           const dirLen = Math.hypot(dx, dz) || 1;
-          const blendX = (dx / dirLen) * 0.55;
-          const blendZ = (dz / dirLen) * 0.55 + 0.75;
+          // 3/4 front-side angle so both the face and extended weapon barrel read clearly
+          const blendX = (dx / dirLen) * 0.35;
+          const blendZ = (dz / dirLen) * 0.35 + 0.85;
           const blendLen = Math.hypot(blendX, blendZ) || 1;
           camDirX = blendX / blendLen;
           camDirZ = blendZ / blendLen;
         }
 
-        // Tight portrait push-in centered on the face (2.55m -> 2.05m)
-        const camDist = 2.55 - progress * 0.5;
-        const camX = faceX + camDirX * camDist;
-        const camY = faceY - 0.04 + progress * 0.04;
-        const camZ = faceZ + camDirZ * camDist;
+        // Locate weapon muzzle (e.g. Mega Blaster) or charging hands so the weapon stays in frame
+        let weaponPos = null;
+        const superType = owner && owner.config && owner.config.superMove && owner.config.superMove.type;
+        if (superType === 'mega_blaster' && owner.model && typeof owner.model.getBlasterMuzzleWorld === 'function') {
+          weaponPos = owner.model.getBlasterMuzzleWorld();
+        } else if (owner && typeof owner.getHandsCenter === 'function' && superType !== 'amaterasu') {
+          weaponPos = owner.getHandsCenter();
+        }
+
+        const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
+        const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
+        const lookZ = weaponPos ? (faceZ * 0.72 + weaponPos.z * 0.28) : faceZ;
+
+        // Medium-tight upper-body close-up (3.65m -> 3.20m) framing both face & weapon
+        const camDist = 3.65 - progress * 0.45;
+        const camX = lookX + camDirX * camDist;
+        const camY = lookY - 0.04 + progress * 0.03;
+        const camZ = lookZ + camDirZ * camDist;
 
         this.targetCameraPos.set(camX, camY, camZ);
-        this.targetLookAt.set(faceX, faceY, faceZ);
+        this.targetLookAt.set(lookX, lookY, lookZ);
 
-        // Snappy, dramatic cut-in zoom speed onto the face
+        // Snappy, dramatic cut-in zoom speed onto face + weapon
         lerpSpeed = 0.28;
       } else {
         // --- RELEASE PHASE: PULL-BACK WIDE ARENA SHOT ---

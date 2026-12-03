@@ -183,13 +183,13 @@ function step(actor, opponent, count, delta = 0.05) {
   const chargeState = { active: true, phase: 'charge', owner: attacker, opponent: defender, elapsed: 0.3, chargeTime: 1.2 };
   cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
 
-  // Close-up distance in Z must be tight (< 3.5), focused on attacker's face height (> 2.2), NOT bottom/hips
-  assert.ok(cameraScene.targetCameraPos.z < 3.5, `expected tight face closeup z < 3.5, got ${cameraScene.targetCameraPos.z}`);
-  assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 1.5, 'camera should be framed in front of attacker');
-  assert.ok(cameraScene.targetCameraPos.y > 2.2, `camera Y should target face height (> 2.2), got ${cameraScene.targetCameraPos.y}`);
-  assert.ok(cameraScene.targetLookAt.y > 2.2, `lookAt should focus on character face (> 2.2), got ${cameraScene.targetLookAt.y}`);
+  // Close-up distance in Z must be framed cleanly on face + weapon (< 4.5), focused on upper body/face (> 2.1), NOT bottom/hips
+  assert.ok(cameraScene.targetCameraPos.z < 4.5, `expected face+weapon closeup z < 4.5, got ${cameraScene.targetCameraPos.z}`);
+  assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 2.2, 'camera should be framed in front of attacker');
+  assert.ok(cameraScene.targetCameraPos.y > 2.1, `camera Y should target face/weapon height (> 2.1), got ${cameraScene.targetCameraPos.y}`);
+  assert.ok(cameraScene.targetLookAt.y > 2.1, `lookAt should focus on character face/weapon (> 2.1), got ${cameraScene.targetLookAt.y}`);
 
-  // Also verify head joint world tracking overrides fallback height cleanly
+  // Also verify head joint + weapon tracking blends face & weapon while keeping focus on upper body
   attacker.model.joints = {
     head: {
       updateWorldMatrix() {},
@@ -197,7 +197,7 @@ function step(actor, opponent, count, delta = 0.05) {
     }
   };
   cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
-  assert.ok(Math.abs(cameraScene.targetLookAt.y - 2.82) < 0.01, `lookAt should lock onto exact head joint Y, got ${cameraScene.targetLookAt.y}`);
+  assert.ok(cameraScene.targetLookAt.y >= 2.4 && cameraScene.targetLookAt.y <= 2.85, `lookAt should frame head+weapon height, got ${cameraScene.targetLookAt.y}`);
 
   // 2. Check wide arena framing during release
   const releaseState = { active: true, phase: 'release', owner: attacker, opponent: defender, elapsed: 1.4, chargeTime: 1.2 };

@@ -1188,8 +1188,8 @@ class HumanoidFighter3D {
       } else if (superType === 'mega_blaster') {
         pelvisY = 1.45; mPos.y = 0.04 + Math.sin(this.animTime * 14) * 0.015;
         torsoRot.x = -0.06; torsoRot.y = -facing * 0.14; headRot.x = -0.06; headRot.y = facing * 0.1;
-        rShoulder.x = -0.95; rShoulder.z = 0.18; rElbow.x = -0.78;
-        lShoulder.x = -0.85; lShoulder.z = -0.35; lElbow.x = -0.95;
+        rShoulder.x = -1.18; rShoulder.z = -0.05; rElbow.x = -0.58;
+        lShoulder.x = -1.02; lShoulder.z = -0.25; lElbow.x = -0.78;
         lHip.x = -0.18; rHip.x = 0.15; lKnee.x = 0.22; rKnee.x = 0.12;
         if (this.megaBlaster) this.megaBlaster.visible = true;
         lerpSpeed = 0.45;
