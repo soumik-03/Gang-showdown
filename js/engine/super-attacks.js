@@ -140,7 +140,7 @@ class SuperAttackManager {
       ? run.owner.model.getBlasterMuzzleWorld() : null;
     const anchor = muzzle || run.owner.getHandsCenter();
     ring.position.set(anchor.x + run.owner.facing * 0.3, anchor.y, anchor.z);
-    ring.rotation.y = Math.PI / 2;
+    ring.rotation.y = Math.PI / 3.2;
     this.game.scene3D.scene.add(ring);
     run.shockwave = ring;
   }

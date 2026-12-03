@@ -183,8 +183,8 @@ function step(actor, opponent, count, delta = 0.05) {
   const chargeState = { active: true, phase: 'charge', owner: attacker, opponent: defender, elapsed: 0.3, chargeTime: 1.2 };
   cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
 
-  // Close-up distance in Z must frame face + full weapon (< 5.2), focused on upper body/face (> 2.1), NOT bottom/hips
-  assert.ok(cameraScene.targetCameraPos.z < 5.2, `expected face+weapon closeup z < 5.2, got ${cameraScene.targetCameraPos.z}`);
+  // Close-up distance in Z must frame face + full weapon (< 5.6), focused on upper body/face (> 2.1), NOT bottom/hips
+  assert.ok(cameraScene.targetCameraPos.z < 5.6, `expected face+weapon closeup z < 5.6, got ${cameraScene.targetCameraPos.z}`);
   assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 2.2, 'camera should be framed in front of attacker');
   assert.ok(cameraScene.targetCameraPos.y > 2.1, `camera Y should target face/weapon height (> 2.1), got ${cameraScene.targetCameraPos.y}`);
   assert.ok(cameraScene.targetLookAt.y > 2.1, `lookAt should focus on character face/weapon (> 2.1), got ${cameraScene.targetLookAt.y}`);

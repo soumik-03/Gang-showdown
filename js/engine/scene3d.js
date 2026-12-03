@@ -453,8 +453,8 @@ class GameScene3D {
         const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
         const lookZ = weaponPos ? (faceZ * 0.72 + weaponPos.z * 0.28) : faceZ;
 
-        // Roomier upper-body close-up (4.65m -> 4.20m) so face, full weapon, and attack VFX stay uncropped
-        const camDist = 4.65 - progress * 0.45;
+        // Roomy upper-body close-up (5.15m -> 4.70m) so face, full weapon, and outer charge rings stay uncropped
+        const camDist = 5.15 - progress * 0.45;
         const camX = lookX + camDirX * camDist;
         const camY = lookY - 0.04 + progress * 0.03;
         const camZ = lookZ + camDirZ * camDist;
