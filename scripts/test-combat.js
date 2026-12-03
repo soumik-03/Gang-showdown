@@ -183,8 +183,8 @@ function step(actor, opponent, count, delta = 0.05) {
   const chargeState = { active: true, phase: 'charge', owner: attacker, opponent: defender, elapsed: 0.3, chargeTime: 1.2 };
   cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
 
-  // Close-up distance in Z must be framed cleanly on face + weapon (< 4.5), focused on upper body/face (> 2.1), NOT bottom/hips
-  assert.ok(cameraScene.targetCameraPos.z < 4.5, `expected face+weapon closeup z < 4.5, got ${cameraScene.targetCameraPos.z}`);
+  // Close-up distance in Z must frame face + full weapon (< 5.2), focused on upper body/face (> 2.1), NOT bottom/hips
+  assert.ok(cameraScene.targetCameraPos.z < 5.2, `expected face+weapon closeup z < 5.2, got ${cameraScene.targetCameraPos.z}`);
   assert.ok(Math.abs(cameraScene.targetCameraPos.x - attacker.pos.x) < 2.2, 'camera should be framed in front of attacker');
   assert.ok(cameraScene.targetCameraPos.y > 2.1, `camera Y should target face/weapon height (> 2.1), got ${cameraScene.targetCameraPos.y}`);
   assert.ok(cameraScene.targetLookAt.y > 2.1, `lookAt should focus on character face/weapon (> 2.1), got ${cameraScene.targetLookAt.y}`);
@@ -199,11 +199,11 @@ function step(actor, opponent, count, delta = 0.05) {
   cameraScene.updateCamera(attacker.pos, defender.pos, chargeState, 0.05);
   assert.ok(cameraScene.targetLookAt.y >= 2.4 && cameraScene.targetLookAt.y <= 2.85, `lookAt should frame head+weapon height, got ${cameraScene.targetLookAt.y}`);
 
-  // 2. Check wide arena framing during release
+  // 2. Check mid-arena framing during release (keeps attacker + attack visible)
   const releaseState = { active: true, phase: 'release', owner: attacker, opponent: defender, elapsed: 1.4, chargeTime: 1.2 };
   cameraScene.updateCamera(attacker.pos, defender.pos, releaseState, 0.05);
   const releaseZ = cameraScene.targetCameraPos.z;
-  assert.ok(releaseZ >= 11.8, `release should pull back to wide arena view, got ${releaseZ}`);
+  assert.ok(releaseZ >= 9.0 && releaseZ < 12.5, `release should frame arena attack cleanly, got ${releaseZ}`);
 
   // Normal gameplay framing
   cameraScene.updateCamera(attacker.pos, defender.pos, false, 0.05);

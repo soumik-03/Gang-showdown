@@ -91,10 +91,10 @@ class SuperAttackManager {
 
   createMegaBlasterCharge(run) {
     const group = new THREE.Group();
-    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.36, 18, 14), new THREE.MeshBasicMaterial({ color: 0xff2e93, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
-    const ringTwo = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.025, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff77c8, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending }));
+    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), new THREE.MeshBasicMaterial({ color: 0xff2e93, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 28), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+    const ringTwo = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.022, 6, 28), new THREE.MeshBasicMaterial({ color: 0xff77c8, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending }));
     ring.rotation.y = Math.PI / 2;
     ringTwo.rotation.x = Math.PI / 3;
     group.add(outer, core, ring, ringTwo);
@@ -102,8 +102,8 @@ class SuperAttackManager {
     const sparks = new THREE.Group();
     for (let i = 0; i < 12; i++) {
       const angle = (i / 12) * Math.PI * 2;
-      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.032, 5, 4), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x00f2fe : 0xff2e93, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
-      spark.position.set(Math.cos(angle) * 0.82, Math.sin(angle) * 0.82, (i % 3 - 1) * 0.07);
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.028, 5, 4), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x00f2fe : 0xff2e93, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      spark.position.set(Math.cos(angle) * 0.62, Math.sin(angle) * 0.62, (i % 3 - 1) * 0.06);
       sparks.add(spark);
     }
     group.add(sparks);

@@ -453,8 +453,8 @@ class GameScene3D {
         const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
         const lookZ = weaponPos ? (faceZ * 0.72 + weaponPos.z * 0.28) : faceZ;
 
-        // Medium-tight upper-body close-up (3.65m -> 3.20m) framing both face & weapon
-        const camDist = 3.65 - progress * 0.45;
+        // Roomier upper-body close-up (4.65m -> 4.20m) so face, full weapon, and attack VFX stay uncropped
+        const camDist = 4.65 - progress * 0.45;
         const camX = lookX + camDirX * camDist;
         const camY = lookY - 0.04 + progress * 0.03;
         const camZ = lookZ + camDirZ * camDist;
@@ -465,15 +465,15 @@ class GameScene3D {
         // Snappy, dramatic cut-in zoom speed onto face + weapon
         lerpSpeed = 0.28;
       } else {
-        // --- RELEASE PHASE: PULL-BACK WIDE ARENA SHOT ---
-        // Showcase beam / projectile trajectory and impact on the frozen opponent
+        // --- RELEASE PHASE: MID-ARENA SHOT ---
+        // Show both attacker pose/face and the attack hitting & launching the opponent
         let focusX = (ownerPos.x + opponentPos.x) / 2;
         if (cinematic.projectile && cinematic.projectile.mesh) {
-          focusX = ownerPos.x * 0.2 + cinematic.projectile.mesh.position.x * 0.8;
+          focusX = ownerPos.x * 0.35 + cinematic.projectile.mesh.position.x * 0.65;
         }
-        const releaseZ = Math.max(11.8, 9.2 + Math.abs(ownerPos.x - opponentPos.x) * 0.42);
-        this.targetCameraPos.set(focusX * 0.65, targetY + 0.15, releaseZ);
-        this.targetLookAt.set(focusX, midY + 1.45, 0);
+        const releaseZ = Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
+        this.targetCameraPos.set(focusX * 0.65, targetY + 0.1, releaseZ);
+        this.targetLookAt.set(focusX, midY + 1.55, 0);
 
         lerpSpeed = 0.14;
       }
