@@ -363,6 +363,8 @@ class HumanoidFighter3D {
     const pantsMat = this.mat(clothCol2, 0.65, 0.05);
     const shoeMat = this.mat(shoeCol, 0.45, 0.2);
     const hairMat = this.mat(hairCol, 0.8, 0.05);
+    this.baseHairCol = hairCol;
+    this.hairMat = hairMat;
 
     // 1. Pelvis / Hips (Root of humanoid skeletal hierarchy at Y = 1.45)
     this.pelvis = new THREE.Group();
@@ -697,6 +699,15 @@ class HumanoidFighter3D {
     if (this.attackSpark) { this.attackSpark.visible = false; this.attackSpark.scale.set(1, 1, 1); }
     if (this.superAura) this.superAura.visible = false;
     if (this.megaBlaster) this.megaBlaster.visible = false;
+
+    if (this.charId === 'goku' && this.hairMat && this.hitFlashTimer <= 0) {
+      const isSsj = state === 'super_charge' || state === 'super_attack' || state === 'super_recovery';
+      if (this.hairMat.color) this.hairMat.color.setHex(isSsj ? 0xffdf4d : this.baseHairCol);
+      if (this.hairMat.emissive) {
+        this.hairMat.emissive.setHex(isSsj ? 0xffb700 : 0x000000);
+        this.hairMat.emissiveIntensity = isSsj ? 0.55 : 0;
+      }
+    }
 
     // Base facing orientation: 3/4 perspective angle towards camera and opponent (FightKaro style)
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
@@ -1177,10 +1188,20 @@ class HumanoidFighter3D {
     // -----------------------------------------------------------------
     else if (state === 'super_charge') {
       if (superType === 'kamehameha') {
-        pelvisY = 1.08; mPos.y = -0.08 + Math.sin(this.animTime * 12) * 0.025;
-        torsoRot.x = 0.16; torsoRot.y = -facing * 0.2;
-        lShoulder.x = -0.2; rShoulder.x = -0.2; lShoulder.z = -0.75; rShoulder.z = 0.75;
-        lElbow.x = -0.8; rElbow.x = -0.8; lHip.x = -0.35; rHip.x = -0.35;
+        // Sideways stance with torso coiled away from target, head facing target/camera,
+        // and both hands cupped close together at the back hip charging the sphere
+        pelvisY = 1.06; mPos.y = -0.06 + Math.sin(this.animTime * 16) * 0.022;
+        torsoRot.x = 0.16; torsoRot.y = -facing * 0.62;
+        headRot.y = facing * 0.52; headRot.x = -0.1;
+        if (isFwdLeadL) {
+          rShoulder.x = -0.35; rShoulder.z = -0.15; rElbow.x = -1.25;
+          lShoulder.x = -0.55; lShoulder.z = 0.78; lElbow.x = -1.35;
+        } else {
+          lShoulder.x = -0.35; lShoulder.z = 0.15; lElbow.x = -1.25;
+          rShoulder.x = -0.55; rShoulder.z = -0.78; rElbow.x = -1.35;
+        }
+        lHip.x = -0.58; rHip.x = -0.32; lKnee.x = 0.92; rKnee.x = 0.62;
+        lerpSpeed = 0.48;
       } else if (superType === 'amaterasu') {
         mPos.y = 0.02; torsoRot.y = -facing * 0.35; headRot.x = -0.2; headRot.y = facing * 0.18;
         lShoulder.x = -1.25; lElbow.x = -1.7; rShoulder.x = 0.6; rElbow.x = -0.25;
@@ -1208,9 +1229,13 @@ class HumanoidFighter3D {
     }
     else if (state === 'super_attack') {
       if (superType === 'kamehameha') {
-        lShoulder.x = -1.85; rShoulder.x = -1.85; lShoulder.z = -0.12; rShoulder.z = 0.12;
-        lElbow.x = -0.08; rElbow.x = -0.08; torsoRot.x = -0.38; mPos.x = facing * 0.42;
-        lHip.x = -0.65; rHip.x = -0.65; lKnee.x = 0.55; rKnee.x = 0.55; lerpSpeed = 0.78;
+        // Sideways forward lunge thrusting both palms straight horizontally toward the opponent
+        pelvisY = 1.24; mPos.x = facing * 0.45;
+        torsoRot.x = 0.24; torsoRot.y = -facing * 0.12;
+        headRot.x = -0.2; headRot.y = facing * 0.12;
+        lShoulder.x = -1.56; rShoulder.x = -1.56; lShoulder.z = 0.26; rShoulder.z = -0.26;
+        lElbow.x = -0.05; rElbow.x = -0.05;
+        lHip.x = -0.62; rHip.x = 0.35; lKnee.x = 0.85; rKnee.x = 0.12; lerpSpeed = 0.85;
       } else if (superType === 'amaterasu') {
         const release = Math.min(1, actionTime / 0.28);
         lShoulder.x = -0.45; lElbow.x = -1.7;
@@ -1233,9 +1258,10 @@ class HumanoidFighter3D {
     }
     else if (state === 'super_recovery') {
       if (superType === 'kamehameha') {
-        pelvisY = 1.08; torsoRot.x = 0.42; mPos.y = -0.22; headRot.x = 0.3;
-        lShoulder.x = -0.15; rShoulder.x = -0.15; lElbow.x = -0.85; rElbow.x = -0.85;
-        lHip.x = -0.28; rHip.x = -0.28; lKnee.x = 0.58; rKnee.x = 0.58; lerpSpeed = 0.24;
+        pelvisY = 1.18; torsoRot.x = 0.18; mPos.y = -0.1; headRot.x = -0.05;
+        lShoulder.x = -1.22; rShoulder.x = -1.22; lShoulder.z = 0.18; rShoulder.z = -0.18;
+        lElbow.x = -0.45; rElbow.x = -0.45;
+        lHip.x = -0.38; rHip.x = 0.2; lKnee.x = 0.58; rKnee.x = 0.25; lerpSpeed = 0.24;
       } else if (superType === 'amaterasu') {
         pelvisY = 1.38; torsoRot.x = 0.12; torsoRot.y = -facing * 0.12; headRot.x = 0.12;
         lShoulder.x = -0.65; lElbow.x = -1.45;

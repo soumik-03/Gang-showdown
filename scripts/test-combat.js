@@ -315,6 +315,22 @@ function step(actor, opponent, count, delta = 0.05) {
 
   assert.ok(windupShoulder > strikeShoulder + 0.5, `expected strike to extend past windup (${windupShoulder} vs ${strikeShoulder})`);
   assert.ok(retractShoulder > strikeShoulder + 0.3, `expected retract to pull back from strike (${retractShoulder} vs ${strikeShoulder})`);
+
+  // Verify Goku's sideways Kamehameha pose: gold hair shift, coiled sideways torso during charge, horizontal thrust on release
+  let hairHex = 0x191719;
+  mockModel.charId = 'goku';
+  mockModel.baseHairCol = 0x191719;
+  mockModel.hairMat = { color: { setHex(v) { hairHex = v; } }, emissive: { setHex() {} }, emissiveIntensity: 0 };
+  mockModel.joints.torso.rotation = { x: 0, y: 0, z: 0 };
+  mockModel.joints.head.rotation = { x: 0, y: 0, z: 0 };
+  mockModel.updateAnimation('super_charge', 1, 0.05, 0.2, 'kamehameha');
+  assert.equal(hairHex, 0xffdf4d, 'Goku hair should glow Super Saiyan gold during ultimate charge');
+  assert.ok(mockModel.joints.torso.rotation.y < -0.1, 'Goku torso should twist sideways away from target during charge');
+  assert.ok(mockModel.joints.head.rotation.y > 0.1, 'Goku head should look sideways toward target during charge');
+  mockModel.updateAnimation('super_attack', 1, 0.05, 0.1, 'kamehameha');
+  assert.ok(mockModel.joints.leftShoulder.rotation.x < -1.1, 'Goku arms should thrust horizontally forward on Kamehameha release');
+  mockModel.updateAnimation('idle', 1, 0.05, 0);
+  assert.equal(hairHex, 0x191719, 'Goku hair should return to dark after ultimate');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster launch, punch combo & non-freezing hand motion, Sansad Showdown dramatic face close-up and ultimate lockout.');
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster launch, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');

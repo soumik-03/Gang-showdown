@@ -11,7 +11,7 @@ class SuperAttackManager {
       start: run => this.createKamehamehaCharge(run),
       update: (run, delta, progress) => this.updateCharge(run, delta, progress),
       release: run => { this.createKamehamehaShockwave(run); run.owner.executeSuperAttack(run.opponent); },
-      cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); this.dispose(run.debris); this.dispose(run.beamVisual); }
     });
     this.register('amaterasu', {
       start: run => this.createAmaterasuTarget(run),
@@ -36,24 +36,44 @@ class SuperAttackManager {
 
   createKamehamehaCharge(run) {
     const group = new THREE.Group();
-    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.44, 20, 16), new THREE.MeshBasicMaterial({ color: 0x167aff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 8, 32), new THREE.MeshBasicMaterial({ color: 0x73eaff, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending }));
-    const ringTwo = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.025, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending }));
+    const outer = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), new THREE.MeshBasicMaterial({ color: 0x167aff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.042, 8, 32), new THREE.MeshBasicMaterial({ color: 0x73eaff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
+    const ringTwo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.028, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending }));
+    const ringThree = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.022, 6, 32), new THREE.MeshBasicMaterial({ color: 0x35b6ff, transparent: true, opacity: 0.64, blending: THREE.AdditiveBlending }));
     ring.rotation.y = Math.PI / 2;
     ringTwo.rotation.x = Math.PI / 2.5;
-    group.add(outer, core, ring, ringTwo);
+    ringThree.rotation.y = Math.PI / 4;
+    ringThree.rotation.x = -Math.PI / 5;
+    group.add(outer, core, ring, ringTwo, ringThree);
 
     const sparks = new THREE.Group();
-    for (let i = 0; i < 14; i++) {
-      const angle = i / 14 * Math.PI * 2;
-      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.035 + (i % 3) * 0.012, 6, 5), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xc9fbff : 0x4d9cff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+    for (let i = 0; i < 16; i++) {
+      const angle = i / 16 * Math.PI * 2;
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.035 + (i % 3) * 0.012, 6, 5), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xc9fbff : 0x4d9cff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
       spark.position.set(Math.cos(angle) * 0.95, Math.sin(angle) * 0.95, (i % 4 - 2) * 0.08);
       sparks.add(spark);
     }
     group.add(sparks);
-    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.sparks = sparks;
+    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.ringThree = ringThree; group.userData.sparks = sparks;
     this.game.scene3D.scene.add(group); run.effect = group;
+
+    // Rising arena debris rocks around Goku during power-up charge
+    const debris = new THREE.Group();
+    const ownerX = run.owner.pos ? run.owner.pos.x : 0;
+    const ownerY = run.owner.pos ? run.owner.pos.y : 0;
+    for (let i = 0; i < 8; i++) {
+      const rock = new THREE.Mesh(
+        new THREE.ConeGeometry(0.09 + (i % 3) * 0.035, 0.16 + (i % 2) * 0.06, 5),
+        new THREE.MeshBasicMaterial({ color: 0x5c5368, transparent: true, opacity: 0.85 })
+      );
+      const side = (i % 2 === 0 ? 1 : -1) * (0.65 + (i % 4) * 0.25);
+      rock.position.set(ownerX + side, ownerY + 0.15 + (i % 3) * 0.28, (i % 3 - 1) * 0.45);
+      rock.rotation.x = i * 0.9; rock.rotation.z = i * 1.1;
+      rock.userData.riseSpeed = 0.75 + (i % 3) * 0.35;
+      debris.add(rock);
+    }
+    this.game.scene3D.scene.add(debris); run.debris = debris;
   }
 
   updateCharge(run, delta, progress) {
@@ -63,9 +83,10 @@ class SuperAttackManager {
     const releaseTime = Math.max(0, run.elapsed - run.sequence.charge);
     const scale = run.released ? Math.max(0.05, 1 - releaseTime * 2.8) : 0.68 + progress * 0.9 + Math.sin(run.elapsed * 16) * 0.035;
     effect.scale.setScalar(scale); effect.rotation.y += delta * 2.1;
-    effect.userData.ring.rotation.x += delta * 2.6;
-    effect.userData.ringTwo.rotation.z -= delta * 4.2;
-    effect.userData.sparks.rotation.z += delta * (3.2 + progress * 4);
+    effect.userData.ring.rotation.x += delta * 3.4;
+    effect.userData.ringTwo.rotation.z -= delta * 4.8;
+    if (effect.userData.ringThree) effect.userData.ringThree.rotation.y += delta * 5.2;
+    effect.userData.sparks.rotation.z += delta * (3.6 + progress * 4.5);
     effect.userData.sparks.children.forEach((spark, index) => {
       const pulseScale = 0.995 + Math.sin(run.elapsed * 14 + index) * 0.0015;
       spark.position.set(
@@ -74,19 +95,85 @@ class SuperAttackManager {
         spark.position.z * pulseScale
       );
     });
-    if (!run.released && Math.random() < delta * 16) this.game.scene3D.spawn3DHitSparks(effect.position.clone(), 0x4ddfff, 3);
+    if (run.debris) {
+      run.debris.children.forEach(rock => {
+        rock.position.y += delta * (rock.userData.riseSpeed || 0.9);
+        rock.rotation.x += delta * 1.8; rock.rotation.z += delta * 1.4;
+        if (run.released && rock.material) rock.material.opacity = Math.max(0, rock.material.opacity - delta * 2.5);
+      });
+    }
+    if (!run.released && Math.random() < delta * 18) this.game.scene3D.spawn3DHitSparks(effect.position.clone(), 0x4ddfff, 3);
     if (run.released) effect.children.forEach(child => { if (child.material) child.material.opacity *= Math.max(0.86, 1 - delta * 2.8); });
     if (run.shockwave) {
-      run.shockwave.scale.setScalar(1 + run.elapsed * 4.2);
-      run.shockwave.material.opacity = Math.max(0, 0.75 - (run.elapsed - run.sequence.charge) * 2.1);
+      run.shockwave.scale.setScalar(1 + releaseTime * 4.4);
+      run.shockwave.material.opacity = Math.max(0, 0.85 - releaseTime * 2.1);
+    }
+    if (run.beamVisual) {
+      const beamAnchor = run.owner.getHandsCenter();
+      run.beamVisual.position.copy(beamAnchor);
+      const extend = Math.min(1, releaseTime / 0.14);
+      const fade = releaseTime > run.sequence.flight * 0.72
+        ? Math.max(0, 1 - (releaseTime - run.sequence.flight * 0.72) / (run.sequence.recovery || 0.7))
+        : 1;
+      run.beamVisual.scale.set(extend, fade, fade);
+      if (run.beamVisual.userData.rings) {
+        const dir = run.owner.facing || 1;
+        const span = run.beamVisual.userData.span || 8;
+        run.beamVisual.userData.rings.forEach((ringMesh, idx) => {
+          const offset = ((idx / 6) + releaseTime * 1.65) % 1;
+          ringMesh.position.x = dir * (0.55 + offset * (span - 0.7));
+          ringMesh.rotation.x = releaseTime * 4 + idx;
+          if (ringMesh.material) ringMesh.material.opacity = (0.78 - offset * 0.25) * fade;
+        });
+      }
+      if (run.beamVisual.userData.coreMats) {
+        run.beamVisual.userData.coreMats.forEach((mat, idx) => {
+          mat.opacity = (idx === 0 ? 0.94 : 0.58) * fade;
+        });
+      }
     }
   }
 
   createKamehamehaShockwave(run) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.055, 8, 32), new THREE.MeshBasicMaterial({ color: 0x8cecff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const dir = run.owner.facing || 1;
     const hands = run.owner.getHandsCenter();
-    ring.position.set(hands.x + run.owner.facing * 0.35, hands.y, hands.z);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.065, 8, 32), new THREE.MeshBasicMaterial({ color: 0x8cecff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
+    ring.position.set(hands.x + dir * 0.35, hands.y, hands.z);
+    ring.rotation.y = Math.PI / 2.6;
     this.game.scene3D.scene.add(ring); run.shockwave = ring;
+
+    // Continuous full-span sideways Kamehameha beam stream with traveling helix rings
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : (hands.x + dir * 7);
+    const span = Math.max(7.2, Math.abs(oppX - hands.x) + 2.4);
+    const beamGroup = new THREE.Group();
+    beamGroup.position.copy(hands);
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x1b8cff, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false });
+    const coreCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, span, 18, 1, true), coreMat);
+    const glowCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, span, 18, 1, true), glowMat);
+    coreCyl.rotation.z = dir === 1 ? -Math.PI / 2 : Math.PI / 2;
+    glowCyl.rotation.z = coreCyl.rotation.z;
+    coreCyl.position.x = dir * (span / 2);
+    glowCyl.position.x = dir * (span / 2);
+    beamGroup.add(coreCyl, glowCyl);
+
+    const rings = [];
+    for (let i = 0; i < 6; i++) {
+      const torus = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56 + (i % 2) * 0.14, 0.045, 8, 28),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xcff8ff : 0x3fa9ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      torus.rotation.y = Math.PI / 2 + (i % 2 ? 0.28 : -0.28);
+      torus.position.x = dir * (0.6 + (i / 6) * (span - 0.8));
+      beamGroup.add(torus);
+      rings.push(torus);
+    }
+    beamGroup.userData.span = span;
+    beamGroup.userData.rings = rings;
+    beamGroup.userData.coreMats = [coreMat, glowMat];
+    this.game.scene3D.scene.add(beamGroup);
+    run.beamVisual = beamGroup;
   }
 
   createMegaBlasterCharge(run) {
