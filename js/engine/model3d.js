@@ -1214,6 +1214,29 @@ class HumanoidFighter3D {
         lHip.x = -0.18; rHip.x = 0.15; lKnee.x = 0.22; rKnee.x = 0.12;
         if (this.megaBlaster) this.megaBlaster.visible = true;
         lerpSpeed = 0.45;
+      } else if (superType === 'cyber_popup') {
+        // Cyber Mage furiously speed-typing on holographic laptop/keyboard
+        const typeTap = Math.sin(this.animTime * 28);
+        pelvisY = 1.42; mPos.y = 0.12 + Math.sin(this.animTime * 10) * 0.04;
+        torsoRot.x = 0.18; headRot.x = 0.12;
+        lShoulder.x = -0.95; rShoulder.x = -0.95; lShoulder.z = 0.15; rShoulder.z = -0.15;
+        lElbow.x = -1.15 + typeTap * 0.28; rElbow.x = -1.15 - typeTap * 0.28;
+        lerpSpeed = 0.52;
+      } else if (superType === 'gps_drop') {
+        // Compass Scout dramatically squinting at spinning GPS compass in hand
+        pelvisY = 1.42; torsoRot.y = -facing * 0.18;
+        headRot.z = facing * 0.14; headRot.x = 0.12;
+        rShoulder.x = -1.05; rShoulder.z = -0.15; rElbow.x = -1.25;
+        lShoulder.x = -0.45; lShoulder.z = -0.3; lElbow.x = -1.55;
+        lerpSpeed = 0.45;
+      } else if (superType === 'spicy_slam') {
+        // Pyre Titan clutches fiery chili belly vibrating from extreme heat
+        pelvisY = 1.32; mPos.x = Math.sin(this.animTime * 34) * 0.035;
+        torsoRot.x = 0.22; headRot.x = -0.25;
+        lShoulder.x = -0.82; rShoulder.x = -0.82; lShoulder.z = 0.48; rShoulder.z = -0.48;
+        lElbow.x = -1.35; rElbow.x = -1.35;
+        lHip.x = -0.42; rHip.x = -0.42; lKnee.x = 0.72; rKnee.x = 0.72;
+        lerpSpeed = 0.55;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -1251,6 +1274,28 @@ class HumanoidFighter3D {
         lHip.x = -0.35; rHip.x = 0.28; lKnee.x = 0.42; rKnee.x = 0.18;
         if (this.megaBlaster) this.megaBlaster.visible = true;
         lerpSpeed = 0.78;
+      } else if (superType === 'cyber_popup') {
+        // Flings arms wide casting the 404 pop-up torrent
+        lShoulder.x = -1.62; rShoulder.x = -1.62; lShoulder.z = -0.45; rShoulder.z = 0.45;
+        lElbow.x = -0.15; rElbow.x = -0.15; torsoRot.x = -0.24; mPos.x = facing * 0.18;
+        lerpSpeed = 0.75;
+      } else if (superType === 'gps_drop') {
+        // Points heroically skyward/forward as the giant Map Pin drops from orbit
+        rShoulder.x = -2.35; rElbow.x = -0.12; lShoulder.x = -0.45; lElbow.x = -1.2;
+        torsoRot.x = -0.18; headRot.x = -0.25; mPos.x = facing * 0.22;
+        lerpSpeed = 0.76;
+      } else if (superType === 'spicy_slam') {
+        // High leap then massive tectonic belly-flop smash onto the stage!
+        const slamT = Math.min(1, actionTime / 0.32);
+        if (slamT < 0.55) {
+          mPos.y = Math.sin((slamT / 0.55) * Math.PI) * 1.45;
+          torsoRot.x = -0.35; lShoulder.x = -2.4; rShoulder.x = -2.4;
+        } else {
+          pelvisY = 0.85; mPos.y = -0.32; torsoRot.x = 0.92;
+          lShoulder.x = -0.6; rShoulder.x = -0.6; lShoulder.z = -0.65; rShoulder.z = 0.65;
+          lHip.x = 0.4; rHip.x = 0.4;
+        }
+        lerpSpeed = 0.82;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -1272,6 +1317,14 @@ class HumanoidFighter3D {
         lShoulder.x = -0.35; lElbow.x = -0.85;
         if (this.megaBlaster) this.megaBlaster.visible = true;
         lerpSpeed = 0.28;
+      } else if (superType === 'cyber_popup' || superType === 'gps_drop') {
+        pelvisY = 1.42; torsoRot.x = 0.08;
+        lShoulder.x = -0.45; rShoulder.x = -0.45; lElbow.x = -1.3; rElbow.x = -1.3;
+        lerpSpeed = 0.28;
+      } else if (superType === 'spicy_slam') {
+        pelvisY = 1.15; torsoRot.x = 0.38; mPos.y = -0.14; headRot.x = 0.2;
+        lShoulder.x = -0.3; rShoulder.x = -0.3; lElbow.x = -1.1; rElbow.x = -1.1;
+        lerpSpeed = 0.24;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
         lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;

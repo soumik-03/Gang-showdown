@@ -25,6 +25,24 @@ class SuperAttackManager {
       release: run => { this.createMegaBlasterShockwave(run); run.owner.executeSuperAttack(run.opponent); },
       cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
     });
+    this.register('cyber_popup', {
+      start: run => this.createCyberPopupCharge(run),
+      update: (run, delta, progress) => this.updateCyberPopupCharge(run, delta, progress),
+      release: run => run.owner.executeSuperAttack(run.opponent),
+      cleanup: run => this.dispose(run.effect)
+    });
+    this.register('gps_drop', {
+      start: run => this.createGpsTarget(run),
+      update: (run, delta, progress) => this.updateGpsTarget(run, delta, progress),
+      release: run => this.releaseGpsDrop(run),
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.pinGroup); }
+    });
+    this.register('spicy_slam', {
+      start: run => this.createSpicySlamCharge(run),
+      update: (run, delta, progress) => this.updateSpicySlamCharge(run, delta, progress),
+      release: run => this.releaseSpicySlam(run),
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.geysers); }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -230,6 +248,199 @@ class SuperAttackManager {
     ring.rotation.y = Math.PI / 3.2;
     this.game.scene3D.scene.add(ring);
     run.shockwave = ring;
+  }
+
+  createCyberPopupCharge(run) {
+    const group = new THREE.Group();
+    const spinner = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 8, 24), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+    const geoCtor = THREE.BoxGeometry || THREE.CylinderGeometry;
+    const screen = new THREE.Mesh(new geoCtor(0.66, 0.42, 0.05), new THREE.MeshBasicMaterial({ color: 0x1e3799, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }));
+    screen.position.y = 0.25;
+    group.add(spinner, innerRing, screen);
+    group.userData.spinner = spinner; group.userData.innerRing = innerRing; group.userData.screen = screen;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateCyberPopupCharge(run, delta, progress) {
+    const effect = run.effect;
+    if (!effect) return;
+    const hands = typeof run.owner.getHandsCenter === 'function'
+      ? run.owner.getHandsCenter()
+      : new THREE.Vector3((run.owner.pos ? run.owner.pos.x : 0) + (run.owner.facing || 1) * 0.7, 1.8, 0.3);
+    effect.position.copy(hands);
+    const scale = run.released ? Math.max(0.05, 1.2 - (run.elapsed - run.sequence.charge) * 3.0) : (0.7 + progress * 0.55);
+    effect.scale.setScalar(scale);
+    effect.userData.spinner.rotation.z += delta * (5 + progress * 10);
+    effect.userData.innerRing.rotation.z -= delta * 7;
+    if (!run.released && Math.random() < delta * 16) {
+      this.game.scene3D.spawn3DHitSparks(effect.position.clone(), 0x00f2fe, 3);
+    }
+  }
+
+  createGpsTarget(run) {
+    // 1. Spinning golden compass in Scout's hand
+    const handGroup = new THREE.Group();
+    const compassRim = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+    const compassNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.52, 6), new THREE.MeshBasicMaterial({ color: 0xff3838, transparent: true, opacity: 0.95 }));
+    handGroup.add(compassRim, compassNeedle);
+    handGroup.userData.needle = compassNeedle;
+    this.game.scene3D.scene.add(handGroup);
+    run.effect = handGroup;
+
+    // 2. Giant Red GPS Map Pin hovering over the opponent, ready to drop!
+    const pinGroup = new THREE.Group();
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff2e4c, transparent: true, opacity: 0.95 });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.15, 16), redMat);
+    tip.rotation.x = Math.PI;
+    tip.position.y = 0.65;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), redMat);
+    head.position.y = 1.32;
+    const hole = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), whiteMat);
+    hole.position.set(0, 1.32, 0.44);
+    const groundReticle = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.055, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+    groundReticle.rotation.x = Math.PI / 2;
+    groundReticle.position.y = -3.0;
+    pinGroup.add(tip, head, hole, groundReticle);
+    pinGroup.userData.reticle = groundReticle;
+    pinGroup.userData.dropY = 3.2;
+    this.game.scene3D.scene.add(pinGroup);
+    run.pinGroup = pinGroup;
+  }
+
+  updateGpsTarget(run, delta, progress) {
+    if (run.effect) {
+      const hands = typeof run.owner.getHandsCenter === 'function' ? run.owner.getHandsCenter() : new THREE.Vector3(run.owner.pos.x, 1.8, 0.3);
+      run.effect.position.copy(hands);
+      run.effect.userData.needle.rotation.z += delta * (8 + progress * 14);
+      run.effect.scale.setScalar(run.released ? Math.max(0.1, 1 - (run.elapsed - run.sequence.charge) * 2.5) : 0.85 + progress * 0.35);
+    }
+    if (run.pinGroup && run.opponent) {
+      const oppX = run.opponent.pos ? run.opponent.pos.x : 0;
+      const oppY = run.opponent.pos ? run.opponent.pos.y : 0;
+      if (!run.released) {
+        const hoverY = 3.1 + Math.sin(run.elapsed * 10) * 0.22;
+        run.pinGroup.position.set(oppX, oppY + hoverY, 0.15);
+        run.pinGroup.rotation.y += delta * 2.5;
+        if (run.pinGroup.userData.reticle) {
+          run.pinGroup.userData.reticle.position.y = -hoverY + 0.08;
+          run.pinGroup.userData.reticle.scale.setScalar(1.25 - progress * 0.45);
+        }
+      } else {
+        const dropT = Math.min(1, (run.elapsed - run.sequence.charge) / 0.14);
+        const curY = 3.1 * (1 - dropT) + 0.15 * dropT;
+        run.pinGroup.position.set(oppX, oppY + curY, 0.15);
+        if (run.pinGroup.userData.reticle) {
+          run.pinGroup.userData.reticle.position.y = -curY + 0.08;
+          run.pinGroup.userData.reticle.scale.setScalar(0.8 + dropT * 1.4);
+        }
+      }
+    }
+  }
+
+  releaseGpsDrop(run) {
+    const { definition: move, opponent, owner } = run;
+    const distance = Math.abs((opponent.pos ? opponent.pos.x : 0) - (owner.pos ? owner.pos.x : 0));
+    if (distance > (move.range || 14)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    const dmg = blocked ? (move.blockDamage || 26) : (move.damage || 84);
+    opponent.takeDamage(dmg, owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'gps_bounce');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(opponent.pos.x, opponent.pos.y + 1.1, 0.2);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xffa502, blocked ? 16 : 36);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff2e4c, blocked ? 'BLOCKED!' : (move.impactLabel || 'YOU HAVE ARRIVED!'));
+      this.game.scene3D.triggerShake(blocked ? 0.35 : 0.78);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createSpicySlamCharge(run) {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.055, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = Math.PI / 2;
+    group.add(core, ring);
+    group.userData.core = core; group.userData.ring = ring;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateSpicySlamCharge(run, delta, progress) {
+    if (run.effect) {
+      const ox = run.owner.pos ? run.owner.pos.x : 0;
+      const oy = run.owner.pos ? run.owner.pos.y : 0;
+      run.effect.position.set(ox, oy + 1.4, 0.2);
+      run.effect.scale.setScalar(run.released ? Math.max(0.05, 1.4 - (run.elapsed - run.sequence.charge) * 3) : (0.75 + progress * 0.75 + Math.sin(run.elapsed * 22) * 0.05));
+      run.effect.userData.ring.rotation.z += delta * 6;
+      if (!run.released && Math.random() < delta * 22) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 1.6, 0.25), Math.random() < 0.5 ? 0xff4757 : 0xffa502, 3);
+      }
+    }
+    if (run.geysers) {
+      const eruptT = Math.min(1, (run.elapsed - run.sequence.charge) / 0.18);
+      const fade = Math.max(0, 1 - Math.max(0, run.elapsed - run.sequence.charge - 0.35) / 0.55);
+      run.geysers.children.forEach((pillar, idx) => {
+        if (pillar.userData.isRock) {
+          pillar.position.y += delta * pillar.userData.vy;
+          pillar.userData.vy -= 18 * delta;
+          pillar.rotation.x += delta * 5;
+        } else {
+          pillar.scale.y = Math.max(0.1, eruptT * (1.2 + (idx % 2) * 0.35));
+          if (pillar.material) pillar.material.opacity = 0.88 * fade;
+        }
+      });
+    }
+  }
+
+  releaseSpicySlam(run) {
+    const { definition: move, opponent, owner } = run;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
+    const dir = oppX >= ownerX ? 1 : -1;
+
+    // Erupt glowing molten chili lava geysers & bouncing magma rocks from the arena floor
+    const geysers = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const gx = ownerX + dir * (1.2 + i * 1.45);
+      const col = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 2.2, 10),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffa502 : 0xff3b2f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      col.position.set(gx, 0.9, 0.15);
+      geysers.add(col);
+    }
+    for (let i = 0; i < 6; i++) {
+      const rock = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 6, 5),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff4757 : 0x2f3542 })
+      );
+      rock.position.set(oppX + (Math.random() - 0.5) * 1.6, 0.4, 0.2);
+      rock.userData.isRock = true;
+      rock.userData.vy = 6.5 + Math.random() * 4.5;
+      geysers.add(rock);
+    }
+    this.game.scene3D.scene.add(geysers);
+    run.geysers = geysers;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 11)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 28) : (move.damage || 86), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'spicy_launch');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.0, 0.2);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff4757, blocked ? 18 : 38);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff4757, blocked ? 'BLOCKED!' : (move.impactLabel || 'TOO SPICY!!'));
+      this.game.scene3D.triggerShake(blocked ? 0.35 : 0.88);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
   }
 
   createAmaterasuTarget(run) {

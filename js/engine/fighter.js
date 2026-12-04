@@ -221,8 +221,9 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam') return;
     const isMegaBlaster = s.type === 'mega_blaster';
+    const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
       ? this.model.getBlasterMuzzleWorld() : null;
     const handOrigin = blasterMuzzle || this.getHandsCenter();
@@ -232,7 +233,39 @@ class Fighter3D {
     const beamLength = isMegaBlaster ? 5.6 : (beam ? 5.2 : 0);
     const projectile = new THREE.Group();
     const aura = new THREE.Color(s.auraColor || '#ffd43b');
-    if (s.type === 'projectile_swarm') {
+    if (isCyberPopup) {
+      const popupGeoCtor = THREE.BoxGeometry || THREE.CylinderGeometry;
+      const messages = ['404 BRAIN NOT FOUND!', 'ACCEPT 9,999 COOKIES!', 'UPDATING 99%...'];
+      const colors = [0x00f2fe, 0x3742fa, 0xff4757];
+      for (let i = 0; i < 3; i++) {
+        let cardMat;
+        if (typeof document !== 'undefined' && document.createElement && typeof THREE.CanvasTexture === 'function') {
+          const canvas = document.createElement('canvas');
+          canvas.width = 256; canvas.height = 160;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#dfe4ea'; ctx.fillRect(0, 0, 256, 160);
+          ctx.fillStyle = i === 0 ? '#0c2461' : (i === 1 ? '#3742fa' : '#eb2f06');
+          ctx.fillRect(0, 0, 256, 36);
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 18px monospace';
+          ctx.fillText('SYSTEM ALERT  [X]', 12, 24);
+          ctx.fillStyle = '#1e272e'; ctx.font = 'bold 17px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(messages[i], 128, 92);
+          ctx.fillStyle = '#00a8ff'; ctx.fillRect(88, 114, 80, 28);
+          ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif';
+          ctx.fillText('OK :(', 128, 134);
+          cardMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) });
+        } else {
+          cardMat = new THREE.MeshBasicMaterial({ color: colors[i] });
+        }
+        const card = new THREE.Mesh(new popupGeoCtor(1.05, 0.68, 0.08), cardMat);
+        card.position.set((i - 1) * 0.28, (i === 1 ? 0.32 : -0.18), (i - 1) * 0.25);
+        card.rotation.z = (i - 1) * 0.22;
+        projectile.add(card);
+      }
+      const spinRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.055, 8, 28), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      projectile.add(spinRing);
+    } else if (s.type === 'projectile_swarm') {
       projectile.add(new THREE.Mesh(new THREE.SphereGeometry(0.7, 20, 16), new THREE.MeshBasicMaterial({ color: aura, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 28), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
       ring.rotation.x = 0.75; projectile.add(ring);
@@ -262,8 +295,9 @@ class Fighter3D {
     const speed = s.speed || 18;
     const projectileLife = s.range ? Math.min(s.duration || 1.15, s.range / speed) : (s.duration || 1.15);
     this.scene3D.projectiles3D.push({ mesh: projectile, vel: new THREE.Vector3(this.facing * speed, 0, 0), owner: this,
-      damage: s.damage || 78, life: projectileLife, hitRadius: beam ? (s.width || 1.25) : (s.type === 'ground_slam' ? 1.6 : 1.25),
+      damage: s.damage || 78, life: projectileLife, hitRadius: beam ? (s.width || 1.25) : (isCyberPopup ? 1.5 : (s.type === 'ground_slam' ? 1.6 : 1.25)),
       blockable: s.blockable !== false, color: new THREE.Color(s.auraColor || '#45aaff').getHex(),
+      spin: isCyberPopup ? 6.5 : 0,
       collisionOffset: beam ? new THREE.Vector3(this.facing * beamLength / 2, 0, 0) : null,
       isBeam: beam, beamLength, beamOriginX: this.pos.x + this.facing * 0.25, facing: this.facing,
       reaction: s.reaction || 'solar_launch', hitLabel: s.impactLabel || (beam ? 'KAMEHAMEHA!' : 'SUPER HIT!') });
@@ -273,27 +307,24 @@ class Fighter3D {
 
   applySuperReaction(attacker, reaction) {
     const pushDir = attacker ? (this.pos.x >= attacker.pos.x ? 1 : -1) : -this.facing;
-    if (reaction === 'mega_blast') {
-      this.vel.x = pushDir * 12.5;
-      this.vel.y = 7.4;
-      this.isGrounded = false;
-      this.isCrouching = false;
-      this.state = 'knockdown';
-      this.stateTimer = this.isDead ? 999 : 1.25;
-      this.actionTime = 0;
-      if (!this.isDead && typeof this.sayBubble === 'function') {
-        this.sayBubble('WHOAAA!! 🚀💥', 1.8);
-      }
-      return;
-    }
-    if (reaction === 'solar_launch') {
-      this.vel.x = pushDir * 8.5;
-      this.vel.y = 5.4;
-      this.isGrounded = false;
-      this.isCrouching = false;
-      this.state = 'knockdown';
-      this.stateTimer = this.isDead ? 999 : 0.95;
-      this.actionTime = 0;
+    const launchProfiles = {
+      mega_blast: { vx: 12.5, vy: 7.4, timer: 1.25, bubble: 'WHOAAA!! 🚀💥' },
+      cyber_glitch: { vx: 7.8, vy: 6.2, timer: 1.05, bubble: 'MY RAM IS FULL!! 💻💀' },
+      gps_bounce: { vx: 6.8, vy: 9.6, timer: 1.15, bubble: 'WRONG TURN!! 📍😵' },
+      spicy_launch: { vx: 9.2, vy: 9.0, timer: 1.2, bubble: 'TOO SPICY!! 🌶️😭' },
+      solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
+    };
+    const profile = launchProfiles[reaction];
+    if (!profile) return;
+    this.vel.x = pushDir * profile.vx;
+    this.vel.y = profile.vy;
+    this.isGrounded = false;
+    this.isCrouching = false;
+    this.state = 'knockdown';
+    this.stateTimer = this.isDead ? 999 : profile.timer;
+    this.actionTime = 0;
+    if (profile.bubble && !this.isDead && typeof this.sayBubble === 'function') {
+      this.sayBubble(profile.bubble, 1.8);
     }
   }
 

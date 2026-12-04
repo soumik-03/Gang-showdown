@@ -334,4 +334,56 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(hairHex, 0x191719, 'Goku hair should return to dark after ultimate');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster launch, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Cyber Mage (cyber_popup), Compass Scout (gps_drop), and Pyre Titan (spicy_slam) unique Ultimates.
+{
+  // 1. Cyber Mage 404 Pop-Up Doomsday
+  const game1 = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const m1 = new Manager(game1);
+  const wizard = new Fighter(scene, {
+    id: 'wizard', name: 'Cyber Mage',
+    superMove: { type: 'cyber_popup', damage: 84, speed: 17, duration: 1.1, range: 20, blockable: true, reaction: 'cyber_glitch', cinematic: { charge: 0.1, flight: 0.2, recovery: 0.2 } }
+  }, 0);
+  const t1 = fighter(3, false); wizard.superMeter = 100;
+  assert.equal(m1.start(wizard, t1), true);
+  assert.ok(m1.active.effect, 'cyber popup hologram created');
+  m1.update(0.1);
+  const popProj = scene.projectiles3D.at(-1);
+  assert.equal(popProj.reaction, 'cyber_glitch');
+  assert.equal(popProj.mesh.children.length, 4);
+  for (let s = 0; s < 6; s++) Scene3D.prototype.updateProjectiles.call(scene, [wizard, t1], 0.03);
+  assert.equal(t1.health, 220 - 84);
+  assert.equal(t1.state, 'knockdown');
+  m1.finish(true);
+
+  // 2. Compass Scout GPS Pin Drop
+  const game2 = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const m2 = new Manager(game2);
+  const explorer = new Fighter(scene, {
+    id: 'explorer', name: 'Compass Scout',
+    superMove: { type: 'gps_drop', damage: 84, blockDamage: 26, range: 14, blockable: true, reaction: 'gps_bounce', cinematic: { charge: 0.1, flight: 0.2, recovery: 0.2 } }
+  }, 0);
+  const t2 = fighter(3, false); explorer.superMeter = 100;
+  assert.equal(m2.start(explorer, t2), true);
+  assert.ok(m2.active.pinGroup, 'GPS map pin group created');
+  m2.update(0.1);
+  assert.equal(t2.health, 220 - 84);
+  assert.ok(t2.vel.y > 8, 'GPS drop should bounce victim high');
+  m2.finish(true);
+
+  // 3. Pyre Titan Extra Mirchi Belly-Slam
+  const game3 = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const m3 = new Manager(game3);
+  const golem = new Fighter(scene, {
+    id: 'golem', name: 'Pyre Titan',
+    superMove: { type: 'spicy_slam', damage: 86, blockDamage: 28, range: 11, blockable: true, reaction: 'spicy_launch', cinematic: { charge: 0.1, flight: 0.2, recovery: 0.2 } }
+  }, 0);
+  const t3 = fighter(3, false); golem.superMeter = 100;
+  assert.equal(m3.start(golem, t3), true);
+  m3.update(0.1);
+  assert.ok(m3.active.geysers, 'spicy slam erupts lava geysers');
+  assert.equal(t3.health, 220 - 86);
+  assert.ok(t3.vel.x > 8 && t3.vel.y > 8, 'spicy slam launches victim across arena');
+  m3.finish(true);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');

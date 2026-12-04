@@ -72,14 +72,21 @@ window.CHARACTERS = [
       roast: "Your technique was deprecated in the 90s."
     },
     superMove: {
-      id: "wizard_vortex",
-      name: "CYBER STORM VORTEX",
-      shout: "ERROR 404: DEFENSE NOT FOUND! TORNADO!!",
-      auraColor: "#3742fa",
-      damage: 85,
-      type: "projectile_swarm",
-      projectileIcon: "🔮",
-      speed: 15
+      id: "wizard_cyber_popup",
+      name: "404 POP-UP DOOMSDAY",
+      shout: "ACCEPT 9,999 COOKIES OR REBOOT NOW!!",
+      auraColor: "#00f2fe",
+      damage: 84,
+      type: "cyber_popup",
+      category: "projectile",
+      width: 1.45,
+      range: 20,
+      duration: 1.1,
+      speed: 17,
+      blockable: true,
+      reaction: "cyber_glitch",
+      impactLabel: "404 SKILL ISSUE!",
+      cinematic: { charge: 1.15, flight: 1.05, recovery: 0.72, zoom: 1.12 }
     }
   },
   {
@@ -105,14 +112,19 @@ window.CHARACTERS = [
       roast: "You need a compass just to find your guard."
     },
     superMove: {
-      id: "compass_strike",
-      name: "TRUE NORTH MAGNETIC CRUSH",
-      shout: "HEADING TRUE NORTH! 360 DEGREE IMPACT!!",
+      id: "compass_gps_drop",
+      name: "GPS PIN: YOUR FACE",
+      shout: "RECALCULATING... TURN INTO THIS CRATER!!",
       auraColor: "#ffa502",
-      damage: 85,
-      type: "energy_beam",
-      projectileIcon: "🧭",
-      speed: 16
+      damage: 84,
+      blockDamage: 26,
+      range: 14,
+      type: "gps_drop",
+      category: "air_drop",
+      blockable: true,
+      reaction: "gps_bounce",
+      impactLabel: "YOU HAVE ARRIVED!",
+      cinematic: { charge: 1.1, flight: 0.85, recovery: 0.78, zoom: 1.12 }
     }
   },
   {
@@ -138,14 +150,19 @@ window.CHARACTERS = [
       roast: "Turned to ash before you could even ignite."
     },
     superMove: {
-      id: "golem_slam",
-      name: "VOLCANIC SHIELD SLAM",
-      shout: "MOLTEN ERUPTION! CRUSH TO ASHES!!",
+      id: "golem_spicy_slam",
+      name: "EXTRA MIRCHI BELLY-SLAM",
+      shout: "TOO MUCH GARAM MASALA! TANDOORI ERUPTION!!",
       auraColor: "#ff4757",
-      damage: 85,
-      type: "ground_slam",
-      projectileIcon: "🛡️",
-      speed: 18
+      damage: 86,
+      blockDamage: 28,
+      range: 11,
+      type: "spicy_slam",
+      category: "ground_eruption",
+      blockable: true,
+      reaction: "spicy_launch",
+      impactLabel: "TOO SPICY!!",
+      cinematic: { charge: 1.15, flight: 0.88, recovery: 0.82, zoom: 1.12 }
     }
   },
   {
