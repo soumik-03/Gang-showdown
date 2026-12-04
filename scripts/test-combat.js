@@ -161,6 +161,7 @@ function step(actor, opponent, count, delta = 0.05) {
   let cleaned = 0; vfx.disposeEffect = () => cleaned++; vfx.spawn3DHitSparks = () => {};
   const target = fighter(2, false); const before = target.health;
   vfx.applyBlackFlames(target, { duration:1.1, interval:0.5, damage:6 });
+  assert.ok(vfx.statusEffects[0].particles.length >= 6, 'black flames should spawn animated particles');
   vfx.updateStatusEffects([target],0.51); assert.equal(target.health,before-6);
   vfx.updateStatusEffects([target],0.51); assert.equal(target.health,before-12);
   vfx.updateStatusEffects([target],0.09); vfx.updateStatusEffects([target],0.01);

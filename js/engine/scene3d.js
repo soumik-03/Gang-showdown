@@ -607,40 +607,168 @@ class GameScene3D {
     this.impactEffects.push({ ring, labelElement, life: 0.42, maxLife: 0.42 });
   }
 
+  getBlackFlameTextures() {
+    if (this.blackFlameTextures) return this.blackFlameTextures;
+    if (typeof document === 'undefined' || !document.createElement || typeof THREE.CanvasTexture !== 'function') {
+      return null;
+    }
+
+    const makeFlameTex = (type) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = type === 'smoke' ? 128 : 192;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      if (type === 'smoke') {
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.52, 6, w * 0.5, h * 0.5, w * 0.45);
+        grad.addColorStop(0, 'rgba(14, 10, 22, 0.55)');
+        grad.addColorStop(0.5, 'rgba(28, 18, 42, 0.3)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        // Organic painted flame tongue silhouette using soft glowing gradients
+        ctx.save();
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = type === 'black' ? 'rgba(18, 8, 28, 0.9)' : 'rgba(255, 42, 98, 0.8)';
+
+        const drawTongue = (cx, baseY, tipX, tipY, width, fillStyle) => {
+          ctx.beginPath();
+          ctx.moveTo(cx, baseY);
+          ctx.bezierCurveTo(cx - width, baseY - (baseY - tipY) * 0.25, cx - width * 0.72, tipY + (baseY - tipY) * 0.38, tipX, tipY);
+          ctx.bezierCurveTo(cx + width * 0.72, tipY + (baseY - tipY) * 0.38, cx + width, baseY - (baseY - tipY) * 0.25, cx, baseY);
+          ctx.closePath();
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+        };
+
+        if (type === 'black') {
+          const outerGrad = ctx.createLinearGradient(0, h * 0.9, 0, h * 0.08);
+          outerGrad.addColorStop(0, 'rgba(28, 10, 38, 0.85)');
+          outerGrad.addColorStop(0.45, 'rgba(8, 5, 14, 0.98)');
+          outerGrad.addColorStop(0.85, 'rgba(12, 8, 20, 0.75)');
+          outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          drawTongue(w * 0.5, h * 0.9, w * 0.46, h * 0.1, w * 0.44, outerGrad);
+          drawTongue(w * 0.36, h * 0.86, w * 0.24, h * 0.32, w * 0.22, outerGrad);
+          drawTongue(w * 0.64, h * 0.86, w * 0.76, h * 0.28, w * 0.22, outerGrad);
+
+          // Subtle crimson-violet inner fire rim near base
+          const rimGrad = ctx.createRadialGradient(w * 0.5, h * 0.78, 2, w * 0.5, h * 0.72, w * 0.28);
+          rimGrad.addColorStop(0, 'rgba(255, 52, 110, 0.45)');
+          rimGrad.addColorStop(0.5, 'rgba(120, 28, 175, 0.25)');
+          rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          drawTongue(w * 0.5, h * 0.88, w * 0.5, h * 0.42, w * 0.24, rimGrad);
+        } else {
+          const emberGrad = ctx.createLinearGradient(0, h * 0.9, 0, h * 0.12);
+          emberGrad.addColorStop(0, 'rgba(255, 225, 235, 0.92)');
+          emberGrad.addColorStop(0.35, 'rgba(255, 42, 98, 0.78)');
+          emberGrad.addColorStop(0.75, 'rgba(155, 36, 225, 0.45)');
+          emberGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          drawTongue(w * 0.5, h * 0.9, w * 0.54, h * 0.14, w * 0.36, emberGrad);
+          drawTongue(w * 0.42, h * 0.84, w * 0.32, h * 0.36, w * 0.18, emberGrad);
+        }
+        ctx.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.userData = { shared: true };
+      return tex;
+    };
+
+    this.blackFlameTextures = {
+      black: makeFlameTex('black'),
+      ember: makeFlameTex('ember'),
+      smoke: makeFlameTex('smoke')
+    };
+    return this.blackFlameTextures;
+  }
+
   applyBlackFlames(target, settings) {
     this.statusEffects = this.statusEffects.filter(effect => {
       if (effect.target !== target) return true;
       this.disposeEffect(effect.group); return false;
     });
     const group = new THREE.Group();
-    const dark = new THREE.MeshBasicMaterial({ color: 0x100b16, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
-    const ember = new THREE.MeshBasicMaterial({ color: 0xff315f, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const violet = new THREE.MeshBasicMaterial({ color: 0xb245ff, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    for (let i = 0; i < 10; i++) {
-      const angle = i * Math.PI * 2 / 10;
-      const height = 0.72 + (i % 3) * 0.22;
-      const x = Math.cos(angle) * 0.42;
-      const z = Math.sin(angle) * 0.24;
-      const core = new THREE.Mesh(new THREE.ConeGeometry(0.2, height, 9), dark);
-      core.position.set(x, 0.34 + height * 0.48, z);
-      core.rotation.z = Math.cos(angle) * 0.24;
-      group.add(core);
-      if (i % 2 === 0) {
-        const edge = new THREE.Mesh(new THREE.ConeGeometry(0.13, height * 0.86, 8), i % 4 === 0 ? ember : violet);
-        edge.position.set(x + 0.015, 0.34 + height * 0.48, z + 0.04);
-        edge.rotation.z = core.rotation.z;
-        group.add(edge);
+    const textures = this.getBlackFlameTextures();
+    const canUseSprites = !!(textures && typeof THREE.Sprite === 'function' && typeof THREE.SpriteMaterial === 'function');
+    const particles = [];
+
+    if (canUseSprites) {
+      // Rising roaring black flame tongues + glowing crimson/violet inner fire licks + dark smoke wisps
+      const counts = [
+        { kind: 'black', count: 16 },
+        { kind: 'ember', count: 10 },
+        { kind: 'smoke', count: 6 }
+      ];
+      counts.forEach(({ kind, count }) => {
+        for (let i = 0; i < count; i++) {
+          const mat = new THREE.SpriteMaterial({
+            map: textures[kind],
+            transparent: true,
+            opacity: kind === 'smoke' ? 0.52 : (kind === 'ember' ? 0.82 : 0.94),
+            blending: kind === 'ember' ? THREE.AdditiveBlending : THREE.NormalBlending,
+            depthWrite: false
+          });
+          const sprite = new THREE.Sprite(mat);
+          const baseW = kind === 'smoke' ? (0.8 + (i % 3) * 0.25) : (kind === 'ember' ? (0.42 + (i % 3) * 0.14) : (0.62 + (i % 4) * 0.18));
+          const baseH = kind === 'smoke' ? baseW : (kind === 'ember' ? (0.9 + (i % 3) * 0.28) : (1.18 + (i % 4) * 0.32));
+          sprite.scale.set(baseW, baseH, 1);
+          group.add(sprite);
+          particles.push({
+            mesh: sprite,
+            kind,
+            life: (i / count + Math.random() * 0.25) % 1,
+            maxLife: kind === 'smoke' ? (1.1 + (i % 3) * 0.25) : (0.55 + (i % 4) * 0.14),
+            baseX: ((i % 5) - 2) * 0.22 + (Math.random() - 0.5) * 0.22,
+            baseZ: (Math.random() - 0.5) * 0.48,
+            startY: kind === 'smoke' ? 0.95 : (0.12 + (i % 4) * 0.22),
+            riseHeight: kind === 'smoke' ? 1.75 : (1.45 + (i % 3) * 0.35),
+            swayPhase: i * 1.37 + Math.random() * 2,
+            swayFreq: 6.5 + (i % 4) * 1.8,
+            swayAmp: 0.08 + (i % 3) * 0.05,
+            baseW,
+            baseH,
+            maxOpacity: kind === 'smoke' ? 0.48 : (kind === 'ember' ? 0.82 : 0.96)
+          });
+        }
+      });
+    } else {
+      const dark = new THREE.MeshBasicMaterial({ color: 0x100b16, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
+      const ember = new THREE.MeshBasicMaterial({ color: 0xff315f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      for (let i = 0; i < 6; i++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), i % 2 ? dark : ember);
+        puff.position.set(((i % 3) - 1) * 0.35, 0.4 + (i % 3) * 0.4, 0);
+        group.add(puff);
+        particles.push({
+          mesh: puff, kind: i % 2 ? 'black' : 'ember',
+          life: i / 6, maxLife: 0.7, baseX: puff.position.x, baseZ: 0, startY: 0.3, riseHeight: 1.5,
+          swayPhase: i, swayFreq: 6, swayAmp: 0.1, baseW: 1, baseH: 1.2, maxOpacity: 0.9
+        });
       }
     }
-    const groundRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 8, 28), ember);
+
+    const groundRingMat = new THREE.MeshBasicMaterial({ color: 0xd92658, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
+    const groundRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 28), groundRingMat);
     groundRing.rotation.x = Math.PI / 2;
-    groundRing.position.y = 0.08;
+    groundRing.position.y = 0.06;
     group.add(groundRing);
-    const smokeMat = new THREE.MeshBasicMaterial({ color: 0x241b2c, transparent: true, opacity: 0.32, depthWrite: false });
-    const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), smokeMat);
-    smoke.position.y = 1.3; smoke.scale.set(1.1, 1.4, 0.7); group.add(smoke);
+
     this.scene.add(group);
-    this.statusEffects.push({ target, group, time: settings.duration, maxTime: settings.duration, tick: settings.interval, interval: settings.interval, damage: settings.damage, pulse: 0 });
+    this.statusEffects.push({
+      target,
+      group,
+      particles,
+      groundRing,
+      time: settings.duration,
+      maxTime: settings.duration,
+      tick: settings.interval,
+      interval: settings.interval,
+      damage: settings.damage,
+      pulse: 0,
+      emberTimer: 0
+    });
   }
 
   updateStatusEffects(fighters, delta = 1 / 60) {
@@ -649,19 +777,46 @@ class GameScene3D {
       if (!fighters.includes(effect.target) || effect.target.isDead || effect.time <= 0) {
         this.disposeEffect(effect.group); this.statusEffects.splice(i, 1); continue;
       }
-      effect.time -= delta; effect.tick -= delta; effect.pulse += delta;
-      effect.group.position.set(effect.target.pos.x, effect.target.pos.y, 0.2);
-      effect.group.rotation.y += delta * 0.8;
-      effect.group.children.forEach((flame, index) => {
-        flame.scale.y = 0.78 + Math.sin(effect.pulse * 10 + index) * 0.28;
-        flame.rotation.z += delta * (index % 2 ? 0.8 : -0.8);
-      });
+      effect.time -= delta; effect.tick -= delta; effect.pulse += delta; effect.emberTimer -= delta;
+      effect.group.position.set(effect.target.pos.x, effect.target.pos.y, 0.15);
       const fade = Math.min(1, effect.time / 0.45);
-      effect.group.children.forEach(mesh => { if (mesh.material) mesh.material.opacity = (mesh.material.color.getHex() === 0x241b2c ? 0.32 : 0.9) * fade; });
+
+      if (effect.particles && effect.particles.length) {
+        effect.particles.forEach((p, idx) => {
+          p.life = (p.life + delta / p.maxLife) % 1;
+          const t = p.life;
+          const y = p.startY + t * p.riseHeight;
+          const sway = Math.sin(effect.pulse * p.swayFreq + p.swayPhase) * p.swayAmp * (0.35 + t);
+          p.mesh.position.set(p.baseX + sway, y, p.baseZ);
+
+          if (p.kind === 'smoke') {
+            p.mesh.scale.set(p.baseW * (0.7 + t * 1.1), p.baseH * (0.7 + t * 0.9), 1);
+          } else {
+            const flicker = 0.9 + Math.sin(effect.pulse * 18 + idx * 1.7) * 0.14;
+            p.mesh.scale.set(p.baseW * (1.05 - 0.55 * t) * flicker, p.baseH * (0.72 + 0.68 * t), 1);
+          }
+
+          if (p.mesh.material) {
+            p.mesh.material.opacity = Math.sin(t * Math.PI) * p.maxOpacity * fade;
+          }
+        });
+      }
+
+      if (effect.groundRing) {
+        const ringPulse = 1 + Math.sin(effect.pulse * 12) * 0.08;
+        effect.groundRing.scale.set(ringPulse, ringPulse, 1);
+        if (effect.groundRing.material) effect.groundRing.material.opacity = 0.65 * fade;
+      }
+
+      if (effect.emberTimer <= 0) {
+        effect.emberTimer = 0.085;
+        this.spawn3DHitSparks(new THREE.Vector3(effect.target.pos.x + (Math.random() - 0.5) * 0.6, effect.target.pos.y + 0.6 + Math.random() * 1.1, 0.25), Math.random() < 0.5 ? 0xff315f : 0x2a1438, 4);
+      }
+
       if (effect.tick <= 0) {
         effect.tick += effect.interval;
         effect.target.takeDamage(effect.damage, null, false, false);
-        this.spawn3DHitSparks(new THREE.Vector3(effect.target.pos.x, effect.target.pos.y + 1, 0.22), 0x6e315e, 7);
+        this.spawn3DHitSparks(new THREE.Vector3(effect.target.pos.x, effect.target.pos.y + 1, 0.22), 0xff315f, 8);
       }
     }
   }
@@ -788,7 +943,7 @@ class GameScene3D {
     });
     geometries.forEach(geometry => geometry.dispose());
     materials.forEach(material => {
-      if (material.map) material.map.dispose();
+      if (material.map && !(material.map.userData && material.map.userData.shared)) material.map.dispose();
       material.dispose();
     });
   }
