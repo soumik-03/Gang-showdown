@@ -52,6 +52,80 @@ class SuperAttackManager {
     if (object) this.game.scene3D.disposeEffect(object);
   }
 
+  getDetailTextures() {
+    if (this._detailTextures) return this._detailTextures;
+    if (typeof document === 'undefined' || !document.createElement || typeof THREE.CanvasTexture !== 'function') {
+      return null;
+    }
+
+    // 1. Lava Flame Sprite Texture for Pyre Titan's spicy eruption
+    const lavaCanvas = document.createElement('canvas');
+    lavaCanvas.width = 128; lavaCanvas.height = 192;
+    const lctx = lavaCanvas.getContext('2d');
+    const lgrad = lctx.createLinearGradient(0, 175, 0, 15);
+    lgrad.addColorStop(0, 'rgba(255, 250, 210, 0.98)');
+    lgrad.addColorStop(0.32, 'rgba(255, 165, 2, 0.92)');
+    lgrad.addColorStop(0.7, 'rgba(255, 55, 35, 0.72)');
+    lgrad.addColorStop(1, 'rgba(120, 10, 0, 0)');
+    lctx.shadowBlur = 14; lctx.shadowColor = 'rgba(255, 90, 0, 0.85)';
+    lctx.beginPath();
+    lctx.moveTo(64, 176);
+    lctx.bezierCurveTo(10, 130, 24, 64, 58, 16);
+    lctx.bezierCurveTo(96, 62, 114, 128, 64, 176);
+    lctx.fillStyle = lgrad; lctx.fill();
+    const lavaTex = new THREE.CanvasTexture(lavaCanvas);
+    lavaTex.userData = { shared: true };
+
+    // 2. Mangekyo Sharingan Pinwheel Emblem for Itachi's eye lock
+    const eyeCanvas = document.createElement('canvas');
+    eyeCanvas.width = 128; eyeCanvas.height = 128;
+    const ectx = eyeCanvas.getContext('2d');
+    ectx.beginPath(); ectx.arc(64, 64, 54, 0, Math.PI * 2);
+    ectx.fillStyle = '#cc1032'; ectx.fill();
+    ectx.lineWidth = 6; ectx.strokeStyle = '#140812'; ectx.stroke();
+    ectx.fillStyle = '#0e070e';
+    for (let i = 0; i < 3; i++) {
+      ectx.save(); ectx.translate(64, 64); ectx.rotate((i * Math.PI * 2) / 3);
+      ectx.beginPath();
+      ectx.moveTo(0, -10);
+      ectx.bezierCurveTo(28, -22, 34, -44, 6, -50);
+      ectx.bezierCurveTo(16, -28, 8, -12, 0, -10);
+      ectx.fill();
+      ectx.restore();
+    }
+    ectx.beginPath(); ectx.arc(64, 64, 12, 0, Math.PI * 2); ectx.fillStyle = '#0a050a'; ectx.fill();
+    const eyeTex = new THREE.CanvasTexture(eyeCanvas);
+    eyeTex.userData = { shared: true };
+
+    // 3. Holographic Alert Pop-up Screen for Cyber Mage charge
+    const makePopupTex = (title, body, barCol) => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dfe4ea'; ctx.fillRect(0, 0, 256, 160);
+      ctx.fillStyle = barCol; ctx.fillRect(0, 0, 256, 36);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px monospace'; ctx.fillText(title, 12, 24);
+      ctx.fillStyle = '#1e272e'; ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(body, 128, 95);
+      ctx.fillStyle = '#00a8ff'; ctx.fillRect(88, 115, 80, 28);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif'; ctx.fillText('OKAY', 128, 134);
+      const tex = new THREE.CanvasTexture(c);
+      tex.userData = { shared: true };
+      return tex;
+    };
+
+    this._detailTextures = {
+      lava: lavaTex,
+      sharingan: eyeTex,
+      popups: [
+        makePopupTex('WINDOWS UPDATE', 'INSTALLING 99%...', '#0c2461'),
+        makePopupTex('404 ERROR', 'BRAIN NOT FOUND!', '#3742fa'),
+        makePopupTex('COOKIE ALERT', 'ACCEPT 9,999?', '#eb2f06')
+      ]
+    };
+    return this._detailTextures;
+  }
+
   createKamehamehaCharge(run) {
     const group = new THREE.Group();
     const outer = new THREE.Mesh(new THREE.SphereGeometry(0.42, 20, 16), new THREE.MeshBasicMaterial({ color: 0x167aff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -73,7 +147,21 @@ class SuperAttackManager {
       sparks.add(spark);
     }
     group.add(sparks);
-    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.ringThree = ringThree; group.userData.sparks = sparks;
+
+    // Crackling blue electric lightning bolts snapping around the Kamehameha sphere
+    const bolts = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const bolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.028, 0.85, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0x52dfff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      bolt.rotation.z = (i / 6) * Math.PI * 2;
+      bolt.rotation.x = (i % 3) * 0.7;
+      bolts.add(bolt);
+    }
+    group.add(bolts);
+
+    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.ringThree = ringThree; group.userData.sparks = sparks; group.userData.bolts = bolts;
     this.game.scene3D.scene.add(group); run.effect = group;
 
     // Rising arena debris rocks around Goku during power-up charge
@@ -104,6 +192,13 @@ class SuperAttackManager {
     effect.userData.ring.rotation.x += delta * 3.4;
     effect.userData.ringTwo.rotation.z -= delta * 4.8;
     if (effect.userData.ringThree) effect.userData.ringThree.rotation.y += delta * 5.2;
+    if (effect.userData.bolts) {
+      effect.userData.bolts.rotation.z -= delta * 9.5;
+      effect.userData.bolts.children.forEach((bolt, i) => {
+        bolt.rotation.y += delta * 14 * (i % 2 ? 1 : -1);
+        bolt.scale.y = 0.75 + Math.abs(Math.sin(run.elapsed * 32 + i * 2.1)) * 0.75;
+      });
+    }
     effect.userData.sparks.rotation.z += delta * (3.6 + progress * 4.5);
     effect.userData.sparks.children.forEach((spark, index) => {
       const pulseScale = 0.995 + Math.sin(run.elapsed * 14 + index) * 0.0015;
@@ -170,11 +265,17 @@ class SuperAttackManager {
     const glowMat = new THREE.MeshBasicMaterial({ color: 0x1b8cff, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false });
     const coreCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, span, 18, 1, true), coreMat);
     const glowCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, span, 18, 1, true), glowMat);
+    const muzzleCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.72, 1.15, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x8cecff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
     coreCyl.rotation.z = dir === 1 ? -Math.PI / 2 : Math.PI / 2;
     glowCyl.rotation.z = coreCyl.rotation.z;
+    muzzleCone.rotation.z = coreCyl.rotation.z;
     coreCyl.position.x = dir * (span / 2);
     glowCyl.position.x = dir * (span / 2);
-    beamGroup.add(coreCyl, glowCyl);
+    muzzleCone.position.x = dir * 0.55;
+    beamGroup.add(coreCyl, glowCyl, muzzleCone);
 
     const rings = [];
     for (let i = 0; i < 6; i++) {
@@ -212,7 +313,23 @@ class SuperAttackManager {
       sparks.add(spark);
     }
     group.add(sparks);
-    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.sparks = sparks;
+
+    // Holographic anime targeting crosshair projecting ahead of the Mega Blaster barrel
+    const crosshair = new THREE.Group();
+    const lockRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 6, 24), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }));
+    lockRing.rotation.y = Math.PI / 2;
+    crosshair.add(lockRing);
+    for (let i = 0; i < 4; i++) {
+      const tick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.2, 6), new THREE.MeshBasicMaterial({ color: 0xff2e93, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      const a = (i * Math.PI) / 2;
+      tick.position.set(0, Math.cos(a) * 0.42, Math.sin(a) * 0.42);
+      tick.rotation.x = a;
+      crosshair.add(tick);
+    }
+    crosshair.position.x = (run.owner.facing || 1) * 0.55;
+    group.add(crosshair);
+
+    group.userData.core = core; group.userData.ring = ring; group.userData.ringTwo = ringTwo; group.userData.sparks = sparks; group.userData.crosshair = crosshair;
     this.game.scene3D.scene.add(group);
     run.effect = group;
   }
@@ -230,6 +347,10 @@ class SuperAttackManager {
     effect.userData.ring.rotation.x += delta * 4.2;
     effect.userData.ringTwo.rotation.z -= delta * 5.0;
     effect.userData.sparks.rotation.z += delta * (4.0 + progress * 5);
+    if (effect.userData.crosshair) {
+      effect.userData.crosshair.rotation.x += delta * 4.5;
+      effect.userData.crosshair.scale.setScalar(run.released ? 0.1 : (1.35 - progress * 0.55));
+    }
     if (!run.released && Math.random() < delta * 18) {
       this.game.scene3D.spawn3DHitSparks(effect.position.clone(), Math.random() < 0.5 ? 0xff2e93 : 0x00f2fe, 3);
     }
@@ -255,10 +376,20 @@ class SuperAttackManager {
     const spinner = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 8, 24), new THREE.MeshBasicMaterial({ color: 0x00f2fe, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
     const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
     const geoCtor = THREE.BoxGeometry || THREE.CylinderGeometry;
-    const screen = new THREE.Mesh(new geoCtor(0.66, 0.42, 0.05), new THREE.MeshBasicMaterial({ color: 0x1e3799, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }));
-    screen.position.y = 0.25;
-    group.add(spinner, innerRing, screen);
-    group.userData.spinner = spinner; group.userData.innerRing = innerRing; group.userData.screen = screen;
+    const details = this.getDetailTextures();
+    const screens = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const mat = details && details.popups
+        ? new THREE.MeshBasicMaterial({ map: details.popups[i], transparent: true, opacity: 0.92 })
+        : new THREE.MeshBasicMaterial({ color: i === 0 ? 0x1e3799 : (i === 1 ? 0x3742fa : 0xeb2f06), transparent: true, opacity: 0.84 });
+      const win = new THREE.Mesh(new geoCtor(0.62, 0.4, 0.04), mat);
+      const a = (i / 3) * Math.PI * 2;
+      win.position.set(Math.cos(a) * 0.62, 0.3 + Math.sin(a) * 0.35, 0.18 * (i - 1));
+      win.rotation.z = (i - 1) * 0.14;
+      screens.add(win);
+    }
+    group.add(spinner, innerRing, screens);
+    group.userData.spinner = spinner; group.userData.innerRing = innerRing; group.userData.screens = screens;
     this.game.scene3D.scene.add(group);
     run.effect = group;
   }
@@ -274,38 +405,58 @@ class SuperAttackManager {
     effect.scale.setScalar(scale);
     effect.userData.spinner.rotation.z += delta * (5 + progress * 10);
     effect.userData.innerRing.rotation.z -= delta * 7;
+    if (effect.userData.screens) {
+      effect.userData.screens.children.forEach((win, i) => {
+        win.position.y = 0.28 + Math.sin(run.elapsed * 9 + i * 2) * 0.14;
+      });
+    }
     if (!run.released && Math.random() < delta * 16) {
       this.game.scene3D.spawn3DHitSparks(effect.position.clone(), 0x00f2fe, 3);
     }
   }
 
   createGpsTarget(run) {
-    // 1. Spinning golden compass in Scout's hand
+    // 1. Detailed brass compass + cyan radar pulse in Scout's hand
     const handGroup = new THREE.Group();
-    const compassRim = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.05, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
-    const compassNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.52, 6), new THREE.MeshBasicMaterial({ color: 0xff3838, transparent: true, opacity: 0.95 }));
-    handGroup.add(compassRim, compassNeedle);
-    handGroup.userData.needle = compassNeedle;
+    const compassRim = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.055, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending }));
+    const dialRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.02, 6, 24), new THREE.MeshBasicMaterial({ color: 0x00d2d3, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+    const compassNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.46, 6), new THREE.MeshBasicMaterial({ color: 0xff3838, transparent: true, opacity: 0.95 }));
+    const southNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.36, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+    southNeedle.rotation.z = Math.PI; southNeedle.position.y = -0.18; compassNeedle.position.y = 0.18;
+    handGroup.add(compassRim, dialRing, compassNeedle, southNeedle);
+    handGroup.userData.needle = handGroup;
     this.game.scene3D.scene.add(handGroup);
     run.effect = handGroup;
 
-    // 2. Giant Red GPS Map Pin hovering over the opponent, ready to drop!
+    // 2. Giant Red GPS Map Pin with gold chrome rim + orbital drop beam + concentric sonar rings!
     const pinGroup = new THREE.Group();
-    const redMat = new THREE.MeshBasicMaterial({ color: 0xff2e4c, transparent: true, opacity: 0.95 });
-    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
+    const redMat = new THREE.MeshBasicMaterial({ color: 0xff2e4c, transparent: true, opacity: 0.96 });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd32a, transparent: true, opacity: 0.95 });
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.15, 16), redMat);
     tip.rotation.x = Math.PI;
     tip.position.y = 0.65;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), redMat);
     head.position.y = 1.32;
-    const hole = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), whiteMat);
-    hole.position.set(0, 1.32, 0.44);
-    const groundReticle = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.055, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending }));
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 24), goldMat);
+    bezel.position.set(0, 1.32, 0.46);
+    const hole = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), whiteMat);
+    hole.position.set(0, 1.32, 0.42);
+    const dropLaser = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.42, 7.5, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    dropLaser.position.y = 2.6;
+    const groundReticle = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.055, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
     groundReticle.rotation.x = Math.PI / 2;
     groundReticle.position.y = -3.0;
-    pinGroup.add(tip, head, hole, groundReticle);
+    const sonarRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.035, 8, 32), new THREE.MeshBasicMaterial({ color: 0x00d2d3, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending }));
+    sonarRing.rotation.x = Math.PI / 2;
+    sonarRing.position.y = -3.0;
+    pinGroup.add(tip, head, bezel, hole, dropLaser, groundReticle, sonarRing);
     pinGroup.userData.reticle = groundReticle;
-    pinGroup.userData.dropY = 3.2;
+    pinGroup.userData.sonar = sonarRing;
+    pinGroup.userData.dropLaser = dropLaser;
     this.game.scene3D.scene.add(pinGroup);
     run.pinGroup = pinGroup;
   }
@@ -314,7 +465,7 @@ class SuperAttackManager {
     if (run.effect) {
       const hands = typeof run.owner.getHandsCenter === 'function' ? run.owner.getHandsCenter() : new THREE.Vector3(run.owner.pos.x, 1.8, 0.3);
       run.effect.position.copy(hands);
-      run.effect.userData.needle.rotation.z += delta * (8 + progress * 14);
+      run.effect.rotation.z += delta * (8 + progress * 14);
       run.effect.scale.setScalar(run.released ? Math.max(0.1, 1 - (run.elapsed - run.sequence.charge) * 2.5) : 0.85 + progress * 0.35);
     }
     if (run.pinGroup && run.opponent) {
@@ -328,13 +479,24 @@ class SuperAttackManager {
           run.pinGroup.userData.reticle.position.y = -hoverY + 0.08;
           run.pinGroup.userData.reticle.scale.setScalar(1.25 - progress * 0.45);
         }
+        if (run.pinGroup.userData.sonar) {
+          run.pinGroup.userData.sonar.position.y = -hoverY + 0.06;
+          run.pinGroup.userData.sonar.scale.setScalar(0.75 + ((run.elapsed * 2) % 1) * 0.9);
+        }
       } else {
         const dropT = Math.min(1, (run.elapsed - run.sequence.charge) / 0.14);
         const curY = 3.1 * (1 - dropT) + 0.15 * dropT;
         run.pinGroup.position.set(oppX, oppY + curY, 0.15);
+        if (run.pinGroup.userData.dropLaser && run.pinGroup.userData.dropLaser.material) {
+          run.pinGroup.userData.dropLaser.material.opacity = 0.65 * (1 - Math.max(0, (run.elapsed - run.sequence.charge - 0.15) * 2.2));
+        }
         if (run.pinGroup.userData.reticle) {
           run.pinGroup.userData.reticle.position.y = -curY + 0.08;
-          run.pinGroup.userData.reticle.scale.setScalar(0.8 + dropT * 1.4);
+          run.pinGroup.userData.reticle.scale.setScalar(0.8 + dropT * 1.6);
+        }
+        if (run.pinGroup.userData.sonar) {
+          run.pinGroup.userData.sonar.position.y = -curY + 0.06;
+          run.pinGroup.userData.sonar.scale.setScalar(1.0 + dropT * 2.0);
         }
       }
     }
@@ -384,14 +546,20 @@ class SuperAttackManager {
     if (run.geysers) {
       const eruptT = Math.min(1, (run.elapsed - run.sequence.charge) / 0.18);
       const fade = Math.max(0, 1 - Math.max(0, run.elapsed - run.sequence.charge - 0.35) / 0.55);
-      run.geysers.children.forEach((pillar, idx) => {
-        if (pillar.userData.isRock) {
-          pillar.position.y += delta * pillar.userData.vy;
-          pillar.userData.vy -= 18 * delta;
-          pillar.rotation.x += delta * 5;
-        } else {
-          pillar.scale.y = Math.max(0.1, eruptT * (1.2 + (idx % 2) * 0.35));
-          if (pillar.material) pillar.material.opacity = 0.88 * fade;
+      run.geysers.children.forEach((item, idx) => {
+        if (item.userData.isRock) {
+          item.position.y += delta * item.userData.vy;
+          item.userData.vy -= 18 * delta;
+          item.rotation.x += delta * 5;
+        } else if (item.userData.isPlume) {
+          const rise = (item.userData.phase + (run.elapsed - run.sequence.charge) * 2.4) % 1;
+          item.position.y = 0.25 + rise * 2.15;
+          item.position.x = item.userData.baseX + Math.sin(run.elapsed * 16 + idx) * 0.12;
+          item.scale.set(item.userData.w * (1.05 - 0.4 * rise) * eruptT, item.userData.h * (0.8 + 0.55 * rise) * eruptT, 1);
+          if (item.material) item.material.opacity = Math.sin(rise * Math.PI) * 0.92 * fade;
+        } else if (item.userData.isCrater) {
+          item.scale.setScalar(0.8 + eruptT * 0.55);
+          if (item.material) item.material.opacity = 0.8 * fade;
         }
       });
     }
@@ -403,21 +571,39 @@ class SuperAttackManager {
     const oppX = opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
     const dir = oppX >= ownerX ? 1 : -1;
 
-    // Erupt glowing molten chili lava geysers & bouncing magma rocks from the arena floor
+    // Erupt realistic billowing molten lava plumes, glowing magma craters & bouncing magma boulders!
     const geysers = new THREE.Group();
+    const details = this.getDetailTextures();
+    const canSprite = !!(details && details.lava && typeof THREE.Sprite === 'function' && typeof THREE.SpriteMaterial === 'function');
     for (let i = 0; i < 4; i++) {
       const gx = ownerX + dir * (1.2 + i * 1.45);
-      const col = new THREE.Mesh(
-        new THREE.ConeGeometry(0.45, 2.2, 10),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffa502 : 0xff3b2f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      const crater = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.06, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffa502, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
       );
-      col.position.set(gx, 0.9, 0.15);
-      geysers.add(col);
+      crater.rotation.x = Math.PI / 2; crater.position.set(gx, 0.08, 0.15);
+      crater.userData.isCrater = true;
+      geysers.add(crater);
+
+      for (let j = 0; j < 4; j++) {
+        const w = 0.85 + (j % 2) * 0.25;
+        const h = 1.65 + (j % 3) * 0.35;
+        const plume = canSprite
+          ? new THREE.Sprite(new THREE.SpriteMaterial({ map: details.lava, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }))
+          : new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshBasicMaterial({ color: j % 2 ? 0xffa502 : 0xff3b2f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+        plume.position.set(gx, 0.6, 0.15 + (j % 2 - 0.5) * 0.2);
+        plume.userData.isPlume = true;
+        plume.userData.baseX = gx + (j - 1.5) * 0.12;
+        plume.userData.phase = j / 4;
+        plume.userData.w = w;
+        plume.userData.h = h;
+        geysers.add(plume);
+      }
     }
     for (let i = 0; i < 6; i++) {
       const rock = new THREE.Mesh(
         new THREE.SphereGeometry(0.16, 6, 5),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff4757 : 0x2f3542 })
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff4757 : 0xffa502 })
       );
       rock.position.set(oppX + (Math.random() - 0.5) * 1.6, 0.4, 0.2);
       rock.userData.isRock = true;
@@ -459,8 +645,15 @@ class SuperAttackManager {
       cinders.add(ember);
     }
     group.add(cinders);
-    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xd73d55, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
-    eye.position.set(0, 1.45, 0.3); group.add(eye);
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xd73d55, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
+    eye.position.set(0, 1.45, 0.3);
+    const details = this.getDetailTextures();
+    if (details && details.sharingan && typeof THREE.CircleGeometry === 'function') {
+      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), new THREE.MeshBasicMaterial({ map: details.sharingan, transparent: true, opacity: 0.95 }));
+      iris.position.z = 0.01;
+      eye.add(iris);
+    }
+    group.add(eye);
     const rayOuter = new THREE.Mesh(
       new THREE.CylinderGeometry(0.055, 0.1, 1, 10),
       new THREE.MeshBasicMaterial({ color: 0x6b173d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })

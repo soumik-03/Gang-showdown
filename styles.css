@@ -453,6 +453,28 @@ select {
 .cinematic-bars.active .cinematic-bar-bottom {
   transform: translateY(0);
 }
+.cinematic-speedlines {
+  position: absolute;
+  inset: -25%;
+  opacity: 0;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.14) 0deg 1.5deg,
+    transparent 1.5deg 9deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 36%, black 76%);
+  mask-image: radial-gradient(circle, transparent 36%, black 76%);
+  transition: opacity 0.25s ease;
+  animation: speedline-spin 1.8s linear infinite;
+}
+.cinematic-bars.active .cinematic-speedlines {
+  opacity: 0.72;
+}
+@keyframes speedline-spin {
+  from { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+  to { transform: rotate(360deg) scale(1); }
+}
 
 /* Super Move Cinematic Banner */
 #superBanner {
