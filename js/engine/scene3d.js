@@ -579,6 +579,40 @@ class GameScene3D {
     this.particles.push({ system: pSystem, velocities: velocities, life: 0.35, maxLife: 0.35 });
   }
 
+  spawnGroundDust(x, pushDir = 1, count = 14) {
+    if (this.particles.length >= 32) {
+      const oldest = this.particles.shift();
+      this.disposeEffect(oldest.system);
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = x + (Math.random() - 0.5) * 0.55;
+      positions[i * 3 + 1] = 0.08 + Math.random() * 0.14;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 0.45;
+      velocities.push(
+        new THREE.Vector3(
+          pushDir * (1.5 + Math.random() * 2.8) + (Math.random() - 0.5) * 1.4,
+          1.4 + Math.random() * 1.9,
+          (Math.random() - 0.5) * 1.8
+        )
+      );
+    }
+
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: 0xe6d3b3,
+      size: 0.34,
+      transparent: true,
+      opacity: 0.72
+    });
+    const dustSys = new THREE.Points(dustGeo, dustMat);
+    this.scene.add(dustSys);
+    this.particles.push({ system: dustSys, velocities: velocities, life: 0.42, maxLife: 0.42 });
+  }
+
   spawnImpactFlash(pos, color = 0xff3838, label = 'IMPACT!') {
     if (!pos) return;
 

@@ -153,6 +153,43 @@ class HumanoidFighter3D {
     if (this.charId === 'detective' || (this.config.superMove && this.config.superMove.type === 'mega_blaster')) {
       this.buildMegaBlaster();
     }
+
+    this.buildDizzyStars();
+  }
+
+  buildDizzyStars() {
+    if (!this.head || typeof THREE === 'undefined') return;
+    const starGroup = new THREE.Group();
+    starGroup.position.set(0, 0.72, 0.05);
+    starGroup.visible = false;
+
+    const starMat = new THREE.MeshBasicMaterial({
+      color: 0xffe047,
+      side: THREE.DoubleSide
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const holder = new THREE.Group();
+      const angle = (i / 3) * Math.PI * 2;
+      holder.position.set(Math.cos(angle) * 0.42, (i % 2) * 0.04, Math.sin(angle) * 0.42);
+
+      const topCone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 4), starMat);
+      topCone.position.y = 0.055;
+      const botCone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 4), starMat);
+      botCone.rotation.x = Math.PI;
+      botCone.position.y = -0.055;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), coreMat);
+
+      holder.add(topCone, botCone, dot);
+      starGroup.add(holder);
+    }
+
+    this.dizzyStars = starGroup;
+    if (typeof this.head.add === 'function') this.head.add(starGroup);
   }
 
   buildMegaBlaster() {
@@ -676,7 +713,7 @@ class HumanoidFighter3D {
   // ===================================================================
   // FIGHTKARO-STYLE 3D COMBAT KINEMATICS & ANIMATION LOGIC
   // ===================================================================
-  updateAnimation(state, facing, delta, actionTime = 0, superType = null) {
+  updateAnimation(state, facing, delta, actionTime = 0, superType = null, hitType = 'hit_high', isDead = false) {
     this.animTime += delta;
     this.currentFacing = facing;
 
@@ -699,6 +736,17 @@ class HumanoidFighter3D {
     if (this.attackSpark) { this.attackSpark.visible = false; this.attackSpark.scale.set(1, 1, 1); }
     if (this.superAura) this.superAura.visible = false;
     if (this.megaBlaster) this.megaBlaster.visible = false;
+    if (this.dizzyStars) {
+      const showStars = state === 'knockdown' && !!isDead;
+      this.dizzyStars.visible = showStars;
+      if (showStars) {
+        this.dizzyStars.rotation.y += delta * 4.6;
+        this.dizzyStars.children.forEach((star, idx) => {
+          star.rotation.y += delta * 5.2;
+          star.position.y = Math.sin(this.animTime * 6 + idx * 2.1) * 0.045;
+        });
+      }
+    }
 
     if (this.charId === 'goku' && this.hairMat && this.hitFlashTimer <= 0) {
       const isSsj = state === 'super_charge' || state === 'super_attack' || state === 'super_recovery';
@@ -737,36 +785,43 @@ class HumanoidFighter3D {
     const isFwdLeadL = (facing === 1);
 
     // -----------------------------------------------------------------
-    // 1. IDLE (FightKaro Martial Arts Brawler Guard Stance)
+    // 1. IDLE (Athletic Boxing / Martial Arts Brawler Guard Stance)
     // -----------------------------------------------------------------
     if (state === 'idle') {
-      const breath = Math.sin(this.animTime * 4.8);
-      pelvisY = 1.45 + breath * 0.05;
+      const breath = Math.sin(this.animTime * 4.6);
+      const sway = Math.sin(this.animTime * 2.4);
+      pelvisY = 1.4 + breath * 0.04;
+      mPos.x = sway * 0.035;
 
-      // Fighting stance torso angle & head angled towards screen
-      torsoRot.y = isFwdLeadL ? 0.25 : -0.25;
-      torsoRot.x = 0.05;
-      headRot.y = isFwdLeadL ? -0.22 : 0.22;
+      // Grounded athletic stance: torso angled ~35° toward opponent, head locked on target
+      torsoRot.y = isFwdLeadL ? (0.42 + sway * 0.04) : (-0.42 + sway * 0.04);
+      torsoRot.x = 0.13 + breath * 0.02;
+      headRot.y = isFwdLeadL ? -0.34 : 0.34;
+      headRot.x = 0.06;
 
-      // Both fists up in tight boxing guard, elbows bent ~90°, rhythmic bobbing
+      // Both fists guarding chin/cheek with rhythmic boxing bob & weave
       if (isFwdLeadL) {
-        lShoulder.x = -0.75 + breath * 0.04;
-        lElbow.x = -1.65; // Left guard up protecting chin
-        rShoulder.x = -0.55 - breath * 0.04;
-        rElbow.x = -1.75; // Right fist cocked near jaw
-        lHip.x = -0.22;
-        lKnee.x = 0.38; // Horse stance bent knees
-        rHip.x = 0.22;
-        rKnee.x = 0.28;
+        lShoulder.x = -0.88 + breath * 0.05;
+        lShoulder.z = 0.22;
+        lElbow.x = -1.78 + breath * 0.04; // Lead fist guarding brow/cheek
+        rShoulder.x = -0.76 - breath * 0.04;
+        rShoulder.z = -0.18;
+        rElbow.x = -1.98; // Rear fist tight against jaw
+        lHip.x = -0.34;
+        lKnee.x = 0.54; // Bent athletic knees
+        rHip.x = 0.3;
+        rKnee.x = 0.42;
       } else {
-        rShoulder.x = -0.75 + breath * 0.04;
-        rElbow.x = -1.65;
-        lShoulder.x = -0.55 - breath * 0.04;
-        lElbow.x = -1.75;
-        rHip.x = -0.22;
-        rKnee.x = 0.38;
-        lHip.x = 0.22;
-        lKnee.x = 0.28;
+        rShoulder.x = -0.88 + breath * 0.05;
+        rShoulder.z = -0.22;
+        rElbow.x = -1.78 + breath * 0.04;
+        lShoulder.x = -0.76 - breath * 0.04;
+        lShoulder.z = 0.18;
+        lElbow.x = -1.98;
+        rHip.x = -0.34;
+        rKnee.x = 0.54;
+        lHip.x = 0.3;
+        lKnee.x = 0.42;
       }
     }
     // -----------------------------------------------------------------
@@ -899,7 +954,7 @@ class HumanoidFighter3D {
       lerpSpeed = 0.5;
     }
     // -----------------------------------------------------------------
-    // 6. LIGHT JAB (Punch J - Lead Arm Coils Back, Snaps Out, Retracts!)
+    // 6. STEP-IN LEAD JAB (Lead Leg Steps In, Rear Hand Guards Cheek!)
     // -----------------------------------------------------------------
     else if (state === 'punch_1' || state === 'jab') {
       const phase = Math.min(1, actionTime / 0.28);
@@ -909,31 +964,46 @@ class HumanoidFighter3D {
       const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
       const chamber = windup * (1 - extension);
 
-      mPos.x = facing * (0.08 + extension * 0.48 - chamber * 0.08);
-      lerpSpeed = 0.78;
+      pelvisY = 1.4 - 0.05 * extension;
+      mPos.x = facing * (0.1 + extension * 0.56 - chamber * 0.08);
+      lerpSpeed = 0.8;
 
       if (isFwdLeadL) {
-        lShoulder.x = -0.55 + chamber * 0.25 - extension * 1.15;
-        lElbow.x = -1.75 - chamber * 0.25 + extension * 1.72;
-        torsoRot.y = -0.18 * chamber + 0.52 * extension;
-        rShoulder.x = -0.65;
-        rElbow.x = -1.85;
+        lShoulder.x = -0.62 + chamber * 0.28 - extension * 1.12;
+        lShoulder.z = 0.16;
+        lElbow.x = -1.78 - chamber * 0.2 + extension * 1.72;
+        torsoRot.y = 0.2 * chamber + 0.68 * extension;
+        torsoRot.x = 0.14 * extension;
+        headRot.y = -0.45 * extension;
+        rShoulder.x = -0.84;
+        rShoulder.z = -0.2;
+        rElbow.x = -2.02; // Rear fist tight on cheek!
+        lHip.x = -0.34 - extension * 0.34;
+        lKnee.x = 0.54 + extension * 0.16;
+        rHip.x = 0.3 + extension * 0.28;
       } else {
-        rShoulder.x = -0.55 + chamber * 0.25 - extension * 1.15;
-        rElbow.x = -1.75 - chamber * 0.25 + extension * 1.72;
-        torsoRot.y = 0.18 * chamber - 0.52 * extension;
-        lShoulder.x = -0.65;
-        lElbow.x = -1.85;
+        rShoulder.x = -0.62 + chamber * 0.28 - extension * 1.12;
+        rShoulder.z = -0.16;
+        rElbow.x = -1.78 - chamber * 0.2 + extension * 1.72;
+        torsoRot.y = -0.2 * chamber - 0.68 * extension;
+        torsoRot.x = 0.14 * extension;
+        headRot.y = 0.45 * extension;
+        lShoulder.x = -0.84;
+        lShoulder.z = 0.2;
+        lElbow.x = -2.02;
+        rHip.x = -0.34 - extension * 0.34;
+        rKnee.x = 0.54 + extension * 0.16;
+        lHip.x = 0.3 + extension * 0.28;
       }
 
       if (this.attackSpark) {
         this.attackSpark.visible = phase > 0.24 && phase < 0.72;
-        this.attackSpark.position.set(1.4 * facing, 1.8, 0.1);
+        this.attackSpark.position.set(1.42 * facing, 1.82, 0.12);
         this.attackSpark.rotation.z += 0.3;
       }
     }
     // -----------------------------------------------------------------
-    // 7. HEAVY CROSS (Punch J,J - Rear Power Punch Drives & Retracts!)
+    // 7. DIPPING BODY BLOW HOOK (Drops Center, Whips Bent Arm into Ribs!)
     // -----------------------------------------------------------------
     else if (state === 'punch_2' || state === 'cross') {
       const phase = Math.min(1, actionTime / 0.35);
@@ -943,30 +1013,101 @@ class HumanoidFighter3D {
       const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
       const chamber = windup * (1 - extension);
 
-      mPos.x = facing * (0.14 + extension * 0.78 - chamber * 0.12);
-      mPos.y = -0.06 * extension;
-      lerpSpeed = 0.72;
+      pelvisY = 1.4 - 0.16 * (0.45 * chamber + 0.9 * extension);
+      mPos.x = facing * (0.14 + extension * 0.72 - chamber * 0.12);
+      mPos.y = -0.09 * (0.4 * chamber + extension);
+      lerpSpeed = 0.76;
 
       if (isFwdLeadL) {
-        rShoulder.x = -0.45 + chamber * 0.35 - extension * 1.28;
-        rElbow.x = -1.65 - chamber * 0.3 + extension * 1.62;
-        torsoRot.y = 0.28 * chamber - 0.72 * extension;
-        lShoulder.x = -0.35;
-        lElbow.x = -1.75;
+        // Rear arm drops & whips horizontally with bent elbow into midsection
+        rShoulder.x = -0.32 + chamber * 0.32 - extension * 0.96;
+        rShoulder.z = 0.48 * chamber - 0.58 * extension;
+        rElbow.x = -1.42 - chamber * 0.22 + extension * 0.2; // Keeps bent-elbow hook shape
+        rElbow.y = -0.32 * extension;
+        torsoRot.x = 0.24 * extension;
+        torsoRot.y = 0.42 * chamber - 0.78 * extension;
+        headRot.y = 0.38 * extension;
+        lShoulder.x = -0.94;
+        lShoulder.z = 0.22;
+        lElbow.x = -2.02; // Lead fist protects chin!
+        lHip.x = -0.45 - extension * 0.22;
+        lKnee.x = 0.68 + extension * 0.24;
         rHip.x = 0.45 * extension;
+        rKnee.x = 0.52;
       } else {
-        lShoulder.x = -0.45 + chamber * 0.35 - extension * 1.28;
-        lElbow.x = -1.65 - chamber * 0.3 + extension * 1.62;
-        torsoRot.y = -0.28 * chamber + 0.72 * extension;
-        rShoulder.x = -0.35;
-        rElbow.x = -1.75;
+        lShoulder.x = -0.32 + chamber * 0.32 - extension * 0.96;
+        lShoulder.z = -0.48 * chamber + 0.58 * extension;
+        lElbow.x = -1.42 - chamber * 0.22 + extension * 0.2;
+        lElbow.y = 0.32 * extension;
+        torsoRot.x = 0.24 * extension;
+        torsoRot.y = -0.42 * chamber + 0.78 * extension;
+        headRot.y = -0.38 * extension;
+        rShoulder.x = -0.94;
+        rShoulder.z = -0.22;
+        rElbow.x = -2.02;
+        rHip.x = -0.45 - extension * 0.22;
+        rKnee.x = 0.68 + extension * 0.24;
         lHip.x = 0.45 * extension;
+        lKnee.x = 0.52;
       }
 
       if (this.attackSpark) {
         this.attackSpark.visible = phase > 0.26 && phase < 0.74;
-        this.attackSpark.position.set(1.8 * facing, 1.6, 0.1);
-        this.attackSpark.scale.set(1.4, 1.4, 1.4);
+        this.attackSpark.position.set(1.55 * facing, 1.25, 0.14);
+        this.attackSpark.scale.set(1.3, 1.3, 1.3);
+      }
+    }
+    // -----------------------------------------------------------------
+    // 7b. CRITICAL 3RD HIT — STEP-IN ELBOW / HEAVY HOOK FINISHER
+    // -----------------------------------------------------------------
+    else if (state === 'punch_3') {
+      const phase = Math.min(1, actionTime / 0.4);
+      const windup = Math.max(0, Math.min(1, phase / 0.26));
+      const strike = Math.max(0, Math.min(1, (phase - 0.26) / 0.36));
+      const retract = Math.max(0, (phase - 0.62) / 0.38);
+      const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
+      const chamber = windup * (1 - extension);
+
+      pelvisY = 1.4 - 0.08 * extension;
+      mPos.x = facing * (0.18 + extension * 0.9 - chamber * 0.18);
+      mPos.y = -0.04 * chamber + 0.04 * extension;
+      lerpSpeed = 0.78;
+
+      if (isFwdLeadL) {
+        // Cock shoulder back then slash tight folded elbow horizontally across chin
+        rShoulder.x = -0.38 + chamber * 0.35 - extension * 1.15;
+        rShoulder.z = 0.78 * chamber - 0.85 * extension;
+        rElbow.x = -1.96; // Tightly folded forearm so elbow drives through!
+        rElbow.y = -0.45 * extension;
+        torsoRot.x = 0.12 * chamber - 0.08 * extension;
+        torsoRot.y = 0.56 * chamber - 0.94 * extension;
+        headRot.y = 0.48 * extension;
+        lShoulder.x = -0.78;
+        lShoulder.z = 0.25;
+        lElbow.x = -1.85;
+        lHip.x = -0.36 - extension * 0.44;
+        lKnee.x = 0.58 + extension * 0.24;
+        rHip.x = 0.32 + extension * 0.48;
+      } else {
+        lShoulder.x = -0.38 + chamber * 0.35 - extension * 1.15;
+        lShoulder.z = -0.78 * chamber + 0.85 * extension;
+        lElbow.x = -1.96;
+        lElbow.y = 0.45 * extension;
+        torsoRot.x = 0.12 * chamber - 0.08 * extension;
+        torsoRot.y = -0.56 * chamber + 0.94 * extension;
+        headRot.y = -0.48 * extension;
+        rShoulder.x = -0.78;
+        rShoulder.z = -0.25;
+        rElbow.x = -1.85;
+        rHip.x = -0.36 - extension * 0.44;
+        rKnee.x = 0.58 + extension * 0.24;
+        lHip.x = 0.32 + extension * 0.48;
+      }
+
+      if (this.attackSpark) {
+        this.attackSpark.visible = phase > 0.28 && phase < 0.76;
+        this.attackSpark.position.set(1.65 * facing, 1.85, 0.16);
+        this.attackSpark.scale.set(1.65, 1.65, 1.65);
       }
     }
     // -----------------------------------------------------------------
@@ -1028,6 +1169,12 @@ class HumanoidFighter3D {
         lKnee.x = 0.35 + extension * 0.32;
         torsoRot.z = 0.12 + extension * 0.38;
         torsoRot.y = -0.18 - extension * 0.36;
+        // Counter-balancing arm swing for athletic kick posture
+        lShoulder.x = -0.78;
+        lElbow.x = -1.88;
+        rShoulder.x = -0.25 + extension * 0.78;
+        rShoulder.z = 0.28 * extension;
+        rElbow.x = -1.15;
       } else {
         lHip.x = -0.55 - chamber * 0.45 - extension * 1.45;
         lHip.z = 0.35 + extension * 0.2;
@@ -1036,10 +1183,12 @@ class HumanoidFighter3D {
         rKnee.x = 0.35 + extension * 0.32;
         torsoRot.z = -0.12 - extension * 0.38;
         torsoRot.y = 0.18 + extension * 0.36;
+        rShoulder.x = -0.78;
+        rElbow.x = -1.88;
+        lShoulder.x = -0.25 + extension * 0.78;
+        lShoulder.z = -0.28 * extension;
+        lElbow.x = -1.15;
       }
-
-      lShoulder.x = -0.45 - extension * 0.18;
-      rShoulder.x = -0.45 - extension * 0.18;
 
       if (this.attackSpark) {
         this.attackSpark.visible = phase > 0.2 && phase < 0.7;
@@ -1124,20 +1273,61 @@ class HumanoidFighter3D {
       if (this.blockShield) { this.blockShield.visible = true; this.blockShield.position.x = 0.7 * facing; this.blockShield.position.y = 0.75; }
     }
     // -----------------------------------------------------------------
-    // 13. HIT REACTION (Head Snaps Back, Body Recoils)
+    // 13. CONTEXT-ACCURATE HIT REACTIONS (Head Snap / Body Clutch / Heavy Stagger)
     // -----------------------------------------------------------------
     else if (state === 'hit') {
-      mPos.x = -0.55 * facing;
-      mPos.y = 0.12;
+      const hitDur = hitType === 'hit_heavy' ? 0.36 : (hitType === 'hit_body' ? 0.31 : 0.28);
+      const ht = Math.min(1, Math.max(0, actionTime / hitDur));
+      const snap = Math.sin(Math.min(1, 0.2 + ht / 0.22 * 0.8) * Math.PI / 2) * (1 - Math.max(0, (ht - 0.34) / 0.66));
+      const recoil = Math.max(0.28, snap);
 
-      headRot.x = -0.75; // Head snaps backward!
-      headRot.y = -0.25;
-      torsoRot.x = -0.45;
+      if (hitType === 'hit_body') {
+        // Waist crunch: folds forward clutching stomach/ribs
+        pelvisY = 1.4 - 0.18 * recoil;
+        mPos.x = -0.34 * facing * recoil;
+        mPos.y = -0.06 * recoil;
+        torsoRot.x = 0.76 * recoil;
+        headRot.x = 0.48 * recoil;
+        lShoulder.x = -0.85 * recoil;
+        lShoulder.z = 0.48 * recoil; // Inward hug across ribs
+        lElbow.x = -1.85;
+        rShoulder.x = -0.85 * recoil;
+        rShoulder.z = -0.48 * recoil;
+        rElbow.x = -1.85;
+        lKnee.x = 0.62; rKnee.x = 0.56;
+      } else if (hitType === 'hit_heavy') {
+        // Critical heavy stagger: violently arched back, arms thrown wide off-balance!
+        pelvisY = 1.4 + 0.06 * recoil;
+        mPos.x = -0.84 * facing * recoil;
+        mPos.y = 0.12 * recoil;
+        headRot.x = -0.82 * recoil;
+        headRot.y = (isFwdLeadL ? -0.45 : 0.45) * recoil;
+        torsoRot.x = -0.62 * recoil;
+        torsoRot.y = (isFwdLeadL ? 0.38 : -0.38) * recoil;
+        lShoulder.x = 0.62 * recoil;
+        lShoulder.z = -0.88 * recoil; // Flung wide outward!
+        lElbow.x = -0.42;
+        rShoulder.x = 0.62 * recoil;
+        rShoulder.z = 0.88 * recoil;
+        rElbow.x = -0.42;
+        lHip.x = -0.42 * recoil;
+        lKnee.x = 0.7 * recoil;
+        rHip.x = 0.28 * recoil;
+      } else {
+        // High jab hit: crisp head snap backward & sideways
+        mPos.x = -0.44 * facing * recoil;
+        mPos.y = 0.08 * recoil;
+        headRot.x = -0.84 * recoil;
+        headRot.y = (isFwdLeadL ? -0.62 : 0.62) * recoil;
+        headRot.z = (isFwdLeadL ? 0.26 : -0.26) * recoil;
+        torsoRot.x = -0.34 * recoil;
+        lShoulder.x = -0.35 + 0.42 * recoil;
+        rShoulder.x = -0.35 + 0.42 * recoil;
+        lElbow.x = -1.2;
+        rElbow.x = -1.2;
+      }
 
-      lShoulder.x = 0.45;
-      rShoulder.x = 0.45;
-
-      lerpSpeed = 0.7; // Fast recoil
+      lerpSpeed = 0.78;
       this.flashHitMaterial();
     }
     // -----------------------------------------------------------------

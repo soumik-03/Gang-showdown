@@ -37,6 +37,7 @@ class GameApp3D {
     this.winner = null;
     this.loser = null;
     this.stateTimer = 0;
+    this.hitStopTimer = 0;
 
     // Smooth Health Lag Bars
     this.p1LagHealth = 100;
@@ -353,12 +354,23 @@ class GameApp3D {
     this.p2.updateModelTransform();
   }
 
+  // --- IMPACT HIT-STOP (2-3 FRAME CRUNCH) ---
+  triggerHitStop(duration = 0.048) {
+    this.hitStopTimer = Math.max(this.hitStopTimer || 0, duration);
+  }
+
   // --- MAIN LOOP ---
   update() {
     const delta = Math.min(this.clock.getDelta(), 0.05);
 
     if (this.state === 'FIGHT') {
       if (this.isPaused) {
+        this.scene3D.render();
+        return;
+      }
+      if (this.hitStopTimer > 0 && !this.superCinematic.active) {
+        this.hitStopTimer -= delta;
+        this.scene3D.updateCamera(this.p1.pos, this.p2.pos, this.superManager.cameraState() || false, delta);
         this.scene3D.render();
         return;
       }

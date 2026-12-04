@@ -268,7 +268,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(closeTarget.vel.x > 10, 'point-blank shot must blast opponent away');
 }
 
-// Spamming punch alternates punch_1 -> punch_2 -> punch_1 and animates windup/strike/retract instead of freezing.
+// Spamming punch chains punch_1 -> punch_2 -> punch_3 -> punch_1 and animates realistic swings & context-accurate hit reactions.
 {
   const a = fighter(0), b = fighter(4, false);
   a.punch();
@@ -276,18 +276,37 @@ function step(actor, opponent, count, delta = 0.05) {
   // Spam punch mid-swing (gets buffered)
   a.punch();
   assert.equal(a.bufferedAction, 'punch');
-  // Step past punch_1 duration (0.28s) -> buffered punch must chain into punch_2!
+  // Step past punch_1 duration (0.28s) -> buffered punch must chain into punch_2 (dipping body hook)!
   step(a, b, 6, 0.05);
   assert.equal(a.state, 'punch_2', `expected punch_2 chain after punch_1, got ${a.state}`);
-  // Buffer another punch during punch_2 -> alternates cleanly back to punch_1
+  // Buffer another punch during punch_2 -> must chain into punch_3 (step-in elbow finisher)!
   a.punch();
   step(a, b, 8, 0.05);
-  assert.equal(a.state, 'punch_1', `expected punch_1 after punch_2, got ${a.state}`);
+  assert.equal(a.state, 'punch_3', `expected punch_3 chain after punch_2, got ${a.state}`);
+  // Buffer another punch during punch_3 -> cycles cleanly back to punch_1!
+  a.punch();
+  step(a, b, 9, 0.05);
+  assert.equal(a.state, 'punch_1', `expected punch_1 after punch_3, got ${a.state}`);
+
+  // Verify melee hit collisions assign distinct hitReactionTypes (hit_high, hit_body, hit_heavy)
+  const victim = fighter(1.2, false);
+  const attacker = fighter(0, true);
+  attacker.punch();
+  step(attacker, victim, 4, 0.05);
+  assert.equal(victim.hitReactionType, 'hit_high', 'punch_1 should deal hit_high head snap');
+  victim.state = 'idle'; victim.stateTimer = 0; attacker.hasHitOpponent = false;
+  attacker.state = 'punch_2'; attacker.stateTimer = 0.25; attacker.actionTime = 0.14;
+  step(attacker, victim, 2, 0.04);
+  assert.equal(victim.hitReactionType, 'hit_body', 'punch_2 should deal hit_body waist crunch');
+  victim.state = 'idle'; victim.stateTimer = 0; attacker.hasHitOpponent = false;
+  attacker.state = 'punch_3'; attacker.stateTimer = 0.25; attacker.actionTime = 0.14;
+  step(attacker, victim, 2, 0.04);
+  assert.equal(victim.hitReactionType, 'hit_heavy', 'punch_3 elbow finisher should deal hit_heavy stagger');
 
   // Load model3d.js in an isolated context and check punch_1 joint angles vary over actionTime
   const modelCtx = {
     window: {},
-    THREE: { Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, AdditiveBlending: 2 },
+    THREE: { Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, ConeGeometry: Geometry, SphereGeometry: Geometry, DoubleSide: 2, AdditiveBlending: 2 },
     Math, console
   };
   vm.createContext(modelCtx);
@@ -305,7 +324,12 @@ function step(actor, opponent, count, delta = 0.05) {
     leftShoulder: mkJoint(), leftElbow: mkJoint(), rightShoulder: mkJoint(), rightElbow: mkJoint(),
     leftHip: mkJoint(), leftKnee: mkJoint(), rightHip: mkJoint(), rightKnee: mkJoint()
   };
+  mockModel.head = new Group();
   mockModel.lerpRot = ModelClass.prototype.lerpRot;
+  mockModel.flashHitMaterial = ModelClass.prototype.flashHitMaterial;
+  mockModel.restoreMaterials = ModelClass.prototype.restoreMaterials;
+  mockModel.meshParts = [];
+  ModelClass.prototype.buildDizzyStars.call(mockModel);
 
   mockModel.updateAnimation('punch_1', 1, 0.02, 0.02);
   const windupShoulder = mockModel.joints.leftShoulder.rotation.x;
@@ -316,6 +340,24 @@ function step(actor, opponent, count, delta = 0.05) {
 
   assert.ok(windupShoulder > strikeShoulder + 0.5, `expected strike to extend past windup (${windupShoulder} vs ${strikeShoulder})`);
   assert.ok(retractShoulder > strikeShoulder + 0.3, `expected retract to pull back from strike (${retractShoulder} vs ${strikeShoulder})`);
+
+  // Verify context-accurate hit reactions & dizzy stars
+  mockModel.joints.torso.rotation = { x: 0, y: 0, z: 0 };
+  mockModel.joints.head.rotation = { x: 0, y: 0, z: 0 };
+  mockModel.updateAnimation('hit', 1, 0.05, 0.08, null, 'hit_body');
+  assert.ok(mockModel.joints.torso.rotation.x > 0.25, 'body blow must fold opponent forward at the waist');
+  assert.ok(mockModel.joints.leftShoulder.rotation.z > 0.15, 'body blow must pull opponent arms inward clutching ribs');
+
+  mockModel.joints.torso.rotation = { x: 0, y: 0, z: 0 };
+  mockModel.joints.leftShoulder.rotation = { x: 0, y: 0, z: 0 };
+  mockModel.updateAnimation('hit', 1, 0.05, 0.08, null, 'hit_heavy');
+  assert.ok(mockModel.joints.torso.rotation.x < -0.25, 'heavy 3rd-hit stagger must arch opponent backward');
+  assert.ok(mockModel.joints.leftShoulder.rotation.z < -0.25, 'heavy stagger must fling arms wide off-balance');
+
+  mockModel.updateAnimation('knockdown', 1, 0.05, 0.2, null, 'hit_heavy', true);
+  assert.equal(mockModel.dizzyStars.visible, true, 'KO knockdown should show circling dizzy stars');
+  mockModel.updateAnimation('idle', 1, 0.05, 0, null, 'hit_high', false);
+  assert.equal(mockModel.dizzyStars.visible, false, 'dizzy stars should hide when not KO');
 
   // Verify Goku's sideways Kamehameha pose: gold hair shift, coiled sideways torso during charge, horizontal thrust on release
   let hairHex = 0x191719;
