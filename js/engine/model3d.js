@@ -154,7 +154,116 @@ class HumanoidFighter3D {
       this.buildMegaBlaster();
     }
 
+    if (this.charId === 'itachi') {
+      this.buildSharinganEyes();
+    }
+
     this.buildDizzyStars();
+  }
+
+  buildSharinganEyes() {
+    if (!this.head || typeof THREE === 'undefined') return;
+    const sharinganGroup = new THREE.Group();
+    sharinganGroup.visible = false;
+
+    let sharinganTex = null;
+    if (typeof document !== 'undefined' && document.createElement && typeof THREE.CanvasTexture === 'function') {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+      grad.addColorStop(0, '#ff3556');
+      grad.addColorStop(0.65, '#d60e2f');
+      grad.addColorStop(1, '#4f0310');
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.lineWidth = 6; ctx.strokeStyle = '#12060c'; ctx.stroke();
+      ctx.fillStyle = '#0c050a';
+      for (let i = 0; i < 3; i++) {
+        ctx.save(); ctx.translate(64, 64); ctx.rotate((i * Math.PI * 2) / 3);
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.bezierCurveTo(30, -22, 36, -46, 6, -54);
+        ctx.bezierCurveTo(18, -30, 10, -14, 0, -8);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath(); ctx.arc(64, 64, 13, 0, Math.PI * 2); ctx.fillStyle = '#090409'; ctx.fill();
+      ctx.beginPath(); ctx.arc(64, 64, 5, 0, Math.PI * 2); ctx.fillStyle = '#ff2a4d'; ctx.fill();
+      sharinganTex = new THREE.CanvasTexture(c);
+    }
+
+    const irisGeo = typeof THREE.CircleGeometry === 'function'
+      ? new THREE.CircleGeometry(0.068, 24)
+      : new THREE.SphereGeometry(0.055, 8, 8);
+    const irisMat = new THREE.MeshBasicMaterial({
+      ...(sharinganTex ? { map: sharinganTex } : { color: 0xff1e42 }),
+      transparent: true,
+      opacity: 0.98,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xff2246,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const ringGeo = typeof THREE.RingGeometry === 'function'
+      ? new THREE.RingGeometry(0.056, 0.098, 20)
+      : new THREE.TorusGeometry(0.068, 0.015, 6, 16);
+
+    const makeEye = (side) => {
+      const eyeHolder = new THREE.Group();
+      eyeHolder.position.set(side * 0.078, 0.044, 0.486);
+      eyeHolder.rotation.y = side * 0.14;
+      const iris = new THREE.Mesh(irisGeo, irisMat);
+      const glow = new THREE.Mesh(ringGeo, glowMat);
+      glow.position.z = 0.002;
+      eyeHolder.add(iris, glow);
+      return { eyeHolder, iris, glow };
+    };
+
+    const left = makeEye(-1);
+    const right = makeEye(1);
+    sharinganGroup.add(left.eyeHolder, right.eyeHolder);
+
+    if (typeof THREE.PointLight === 'function') {
+      const eyeLight = new THREE.PointLight(0xff1e42, 0, 5.8);
+      eyeLight.position.set(0, 0.05, 0.72);
+      sharinganGroup.add(eyeLight);
+      this.eyeLight = eyeLight;
+    }
+
+    this.sharinganGroup = sharinganGroup;
+    this.sharinganLeft = left.iris;
+    this.sharinganRight = right.iris;
+    if (typeof this.head.add === 'function') this.head.add(sharinganGroup);
+  }
+
+  getEyeWorldPositions() {
+    const facing = this.currentFacing || (this.isPlayer1 ? 1 : -1);
+    const rootX = this.root && this.root.position ? this.root.position.x : 0;
+    const rootY = this.root && this.root.position ? this.root.position.y : 0;
+    const fallback = () => ({
+      center: new THREE.Vector3(rootX + facing * 0.22, rootY + 2.83, 0.35),
+      left: new THREE.Vector3(rootX + facing * 0.22 - 0.08, rootY + 2.83, 0.38),
+      right: new THREE.Vector3(rootX + facing * 0.22 + 0.08, rootY + 2.83, 0.32)
+    });
+
+    if (!this.head || typeof this.head.localToWorld !== 'function' || typeof THREE === 'undefined') {
+      return fallback();
+    }
+    if (typeof this.head.updateWorldMatrix === 'function') {
+      this.head.updateWorldMatrix(true, false);
+    }
+    return {
+      center: this.head.localToWorld(new THREE.Vector3(0, 0.044, 0.495)),
+      left: this.head.localToWorld(new THREE.Vector3(-0.078, 0.044, 0.495)),
+      right: this.head.localToWorld(new THREE.Vector3(0.078, 0.044, 0.495))
+    };
   }
 
   buildDizzyStars() {
@@ -584,16 +693,21 @@ class HumanoidFighter3D {
     const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xf8f8f4, roughness: 0.35 });
     const eyeDark = new THREE.MeshStandardMaterial({ color: 0x17171d, roughness: 0.32 });
     const mouthMat = new THREE.MeshStandardMaterial({ color: 0x4a2528, roughness: 0.55 });
+    const isItachi = this.charId === 'itachi';
+    const eyeSpread = isItachi ? 0.078 : 0.15;
+    const eyeY = isItachi ? 0.044 : 0.055;
+    this.normalEyes = [];
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), eyeWhite);
-      eye.position.set(side * 0.15, 0.055, 0.415);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.031, 10, 8), eyeDark);
-      pupil.position.set(side * 0.15, 0.052, 0.472);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.045), eyeDark);
-      brow.position.set(side * 0.15, 0.15, 0.418);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(isItachi ? 0.05 : 0.065, 12, 10), eyeWhite);
+      eye.position.set(side * eyeSpread, eyeY, isItachi ? 0.432 : 0.415);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(isItachi ? 0.032 : 0.031, 10, 8), eyeDark);
+      pupil.position.set(side * eyeSpread, isItachi ? 0.044 : 0.052, isItachi ? 0.474 : 0.472);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(isItachi ? 0.12 : 0.16, 0.032, 0.045), eyeDark);
+      brow.position.set(side * eyeSpread, isItachi ? 0.115 : 0.15, isItachi ? 0.435 : 0.418);
       brow.rotation.z = side * -0.08;
       this.head.add(eye, pupil, brow);
       this.meshParts.push(eye, pupil, brow);
+      this.normalEyes.push(eye, pupil);
     }
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), skinMat);
     nose.scale.set(0.78, 1.05, 0.75);
@@ -754,6 +868,31 @@ class HumanoidFighter3D {
       if (this.hairMat.emissive) {
         this.hairMat.emissive.setHex(isSsj ? 0xffb700 : 0x000000);
         this.hairMat.emissiveIntensity = isSsj ? 0.55 : 0;
+      }
+    }
+
+    if (this.charId === 'itachi') {
+      const isSharingan = state === 'super_charge' || state === 'super_attack' || state === 'super_recovery';
+      if (this.sharinganGroup) {
+        this.sharinganGroup.visible = isSharingan;
+        if (isSharingan) {
+          if (this.sharinganLeft) this.sharinganLeft.rotation.z += delta * 5.2;
+          if (this.sharinganRight) this.sharinganRight.rotation.z += delta * 5.2;
+        }
+      }
+      if (this.eyeLight) {
+        this.eyeLight.intensity = !isSharingan ? 0 : (state === 'super_attack' ? 4.8 : (state === 'super_charge' ? 3.4 : 1.4));
+      }
+      if (this.normalEyes) {
+        this.normalEyes.forEach(mesh => { mesh.visible = !isSharingan; });
+      }
+      if (this.auraLight) {
+        if (isSharingan) {
+          this.auraLight.position.set(facing * 0.15, 2.85, 0.85);
+        } else {
+          this.auraLight.position.set(0, 1.6, 0.9);
+          this.auraLight.intensity = 0.65;
+        }
       }
     }
 
@@ -1393,9 +1532,13 @@ class HumanoidFighter3D {
         lHip.x = -0.58; rHip.x = -0.32; lKnee.x = 0.92; rKnee.x = 0.62;
         lerpSpeed = 0.48;
       } else if (superType === 'amaterasu') {
-        mPos.y = 0.02; torsoRot.y = -facing * 0.35; headRot.x = -0.2; headRot.y = facing * 0.18;
-        lShoulder.x = -1.25; lElbow.x = -1.7; rShoulder.x = 0.6; rElbow.x = -0.25;
-        lShoulder.z = 0.45; rShoulder.z = -0.2;
+        // Calm upright shinobi stare: both Sharingan eyes plainly framed toward opponent/camera!
+        pelvisY = 1.44; mPos.y = 0.02;
+        torsoRot.y = -facing * 0.14; torsoRot.x = 0.04;
+        headRot.x = -0.04; headRot.y = facing * 0.1;
+        rShoulder.x = -1.16; rShoulder.z = -0.24; rElbow.x = -1.78;
+        lShoulder.x = 0.28; lShoulder.z = 0.15; lElbow.x = -0.52;
+        lerpSpeed = 0.52;
       } else if (superType === 'mega_blaster') {
         pelvisY = 1.45; mPos.y = 0.04 + Math.sin(this.animTime * 14) * 0.015;
         torsoRot.x = -0.06; torsoRot.y = -facing * 0.14; headRot.x = -0.06; headRot.y = facing * 0.1;
@@ -1435,10 +1578,10 @@ class HumanoidFighter3D {
       }
 
       if (this.superAura) {
-        this.superAura.visible = true;
+        this.superAura.visible = superType !== 'amaterasu';
         this.superAura.rotation.z += 0.15;
       }
-      if (this.auraLight) this.auraLight.intensity = 3.5;
+      if (this.auraLight) this.auraLight.intensity = superType === 'amaterasu' ? 1.1 : 3.5;
     }
     else if (state === 'super_attack') {
       if (superType === 'kamehameha') {
@@ -1450,11 +1593,13 @@ class HumanoidFighter3D {
         lElbow.x = -0.05; rElbow.x = -0.05;
         lHip.x = -0.62; rHip.x = 0.35; lKnee.x = 0.85; rKnee.x = 0.12; lerpSpeed = 0.85;
       } else if (superType === 'amaterasu') {
-        const release = Math.min(1, actionTime / 0.28);
-        lShoulder.x = -0.45; lElbow.x = -1.7;
-        rShoulder.x = -0.35 - release * 1.15; rElbow.x = -0.35;
-        torsoRot.y = -facing * (0.25 + release * 0.2); headRot.x = -0.28; headRot.y = facing * 0.2;
-        mPos.x = facing * release * 0.12; lerpSpeed = 0.72;
+        const release = Math.min(1, actionTime / 0.25);
+        pelvisY = 1.44;
+        lShoulder.x = 0.22; lShoulder.z = 0.18; lElbow.x = -0.58;
+        rShoulder.x = -1.28; rShoulder.z = -0.22; rElbow.x = -1.65; // Shinobi hand near eye/temple channeling Amaterasu
+        torsoRot.y = -facing * 0.12; torsoRot.x = 0.02;
+        headRot.x = -0.02; headRot.y = facing * 0.12;
+        mPos.x = facing * release * 0.1; lerpSpeed = 0.72;
       } else if (superType === 'mega_blaster') {
         const recoil = Math.max(0, 1 - actionTime * 4);
         torsoRot.x = -0.22 * recoil; torsoRot.y = -facing * 0.08;

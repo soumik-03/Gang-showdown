@@ -449,14 +449,14 @@ class GameScene3D {
           weaponPos = owner.getHandsCenter();
         }
 
-        const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
-        const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
+        const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * (superType === 'amaterasu' ? 0.08 : 0.18));
+        const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (superType === 'amaterasu' ? faceY - 0.02 : faceY - 0.14);
         const lookZ = weaponPos ? (faceZ * 0.72 + weaponPos.z * 0.28) : faceZ;
 
-        // Roomy upper-body close-up (5.15m -> 4.70m) so face, full weapon, and outer charge rings stay uncropped
-        const camDist = 5.15 - progress * 0.45;
+        // Roomy upper-body close-up (tighter eye focus for Amaterasu Sharingan transformation)
+        const camDist = superType === 'amaterasu' ? (4.05 - progress * 0.42) : (5.15 - progress * 0.45);
         const camX = lookX + camDirX * camDist;
-        const camY = lookY - 0.04 + progress * 0.03;
+        const camY = lookY - (superType === 'amaterasu' ? 0.0 : 0.04) + progress * 0.03;
         const camZ = lookZ + camDirZ * camDist;
 
         this.targetCameraPos.set(camX, camY, camZ);
@@ -516,10 +516,16 @@ class GameScene3D {
     }
   }
 
-  setSuperLighting(color, intensity, position) {
+  setSuperLighting(color, intensity, position, owner = null) {
     this.superLight.color.set(color);
     this.superLightTargetIntensity = Math.max(0, intensity);
-    if (position) this.superLight.position.set(position.x, position.y + 1.4, 1.5);
+    const superType = owner && owner.config && owner.config.superMove && owner.config.superMove.type;
+    if (superType === 'amaterasu' && owner.model && typeof owner.model.getEyeWorldPositions === 'function') {
+      const eyes = owner.model.getEyeWorldPositions();
+      this.superLight.position.set(eyes.center.x + (owner.facing || 1) * 0.25, eyes.center.y + 0.04, eyes.center.z + 0.65);
+    } else if (position) {
+      this.superLight.position.set(position.x, position.y + 1.4, 1.5);
+    }
   }
 
   updateSuperLighting(delta = 1 / 60) {

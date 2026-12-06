@@ -631,43 +631,38 @@ class SuperAttackManager {
 
   createAmaterasuTarget(run) {
     const group = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.035, 8, 32), new THREE.MeshBasicMaterial({ color: 0x9e344e, transparent: true, opacity: 0.74, blending: THREE.AdditiveBlending }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.038, 8, 32), new THREE.MeshBasicMaterial({ color: 0xbf1b3e, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }));
     ring.rotation.x = Math.PI / 2; group.add(ring);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.022, 6, 36), new THREE.MeshBasicMaterial({ color: 0xff315f, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending }));
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.024, 6, 36), new THREE.MeshBasicMaterial({ color: 0xff2754, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending }));
     halo.rotation.x = Math.PI / 2;
     halo.position.y = 1.35;
     group.add(halo);
     const cinders = new THREE.Group();
-    for (let i = 0; i < 10; i++) {
-      const angle = i / 10 * Math.PI * 2;
-      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.025, 5, 4), new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffb13b : 0xff315f, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
-      ember.position.set(Math.cos(angle) * 0.9, 1.35 + Math.sin(angle) * 0.55, 0.12);
+    for (let i = 0; i < 12; i++) {
+      const angle = i / 12 * Math.PI * 2;
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.032, 5, 4), new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0x16091a : (i % 2 ? 0xff2a55 : 0xff7b47), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+      ember.position.set(Math.cos(angle) * 0.85, 1.2 + Math.sin(angle) * 0.55, 0.14);
       cinders.add(ember);
     }
     group.add(cinders);
-    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xd73d55, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
-    eye.position.set(0, 1.45, 0.3);
-    const details = this.getDetailTextures();
-    if (details && details.sharingan && typeof THREE.CircleGeometry === 'function') {
-      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), new THREE.MeshBasicMaterial({ map: details.sharingan, transparent: true, opacity: 0.95 }));
-      iris.position.z = 0.01;
-      eye.add(iris);
-    }
-    group.add(eye);
-    const rayOuter = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.1, 1, 10),
-      new THREE.MeshBasicMaterial({ color: 0x6b173d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+
+    // Dual crimson gaze beams originating straight out of Itachi's left & right Sharingan eyes
+    const makeRay = (rTop, rBot, color, op) => new THREE.Mesh(
+      new THREE.CylinderGeometry(rTop, rBot, 1, 10),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    const rayCore = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.035, 1, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff315f, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    group.add(rayOuter);
-    group.add(rayCore);
+    const rayOuter = makeRay(0.032, 0.095, 0xa80d32, 0.0);
+    const rayCore = makeRay(0.012, 0.034, 0xff2b55, 0.0);
+    const rayOuter2 = makeRay(0.032, 0.095, 0xa80d32, 0.0);
+    const rayCore2 = makeRay(0.012, 0.034, 0xff2b55, 0.0);
+    group.add(rayOuter, rayCore, rayOuter2, rayCore2);
+
     this.game.scene3D.scene.add(group); run.effect = group;
-    run.effect.userData.eye = eye;
+    run.effect.userData.ring = ring;
     run.effect.userData.rayOuter = rayOuter;
     run.effect.userData.rayCore = rayCore;
+    run.effect.userData.rayOuter2 = rayOuter2;
+    run.effect.userData.rayCore2 = rayCore2;
     run.effect.userData.halo = halo;
     run.effect.userData.cinders = cinders;
   }
@@ -676,23 +671,60 @@ class SuperAttackManager {
     if (!run.effect) return;
     const targetX = run.opponent.pos.x;
     const targetY = run.opponent.pos.y + 1.35;
-    const sourceX = run.owner.pos.x + run.owner.facing * 0.35;
-    const sourceY = run.owner.pos.y + 2.15;
-    run.effect.position.set(targetX, run.opponent.pos.y, 0.15);
-    run.effect.children[0].rotation.z += delta * 1.1;
-    run.effect.scale.setScalar(0.88 + Math.sin(run.elapsed * 12) * 0.06);
-    run.effect.userData.halo.rotation.z -= delta * 1.8;
-    run.effect.userData.cinders.rotation.z += delta * 2.4;
-    run.effect.userData.eye.position.set(sourceX - targetX, sourceY - run.opponent.pos.y, 0.25);
-    run.effect.userData.eye.rotation.z += delta * 1.3;
-    const rayX = (sourceX - targetX) / 2;
-    const rayY = (sourceY - run.opponent.pos.y + targetY - run.opponent.pos.y) / 2;
-    const rayLength = Math.hypot(sourceX - targetX, sourceY - targetY);
-    [run.effect.userData.rayOuter, run.effect.userData.rayCore].forEach(ray => {
-      ray.position.set(rayX, rayY, 0.2);
-      ray.scale.y = rayLength;
-      ray.rotation.z = Math.atan2(targetX - sourceX, targetY - sourceY);
-    });
+    const targetZ = 0.15;
+    const fallbackEyeY = (run.owner.pos ? run.owner.pos.y : 0) + 2.83;
+    const fallbackEyeX = (run.owner.pos ? run.owner.pos.x : 0) + (run.owner.facing || 1) * 0.22;
+    const eyes = (run.owner.model && typeof run.owner.model.getEyeWorldPositions === 'function')
+      ? run.owner.model.getEyeWorldPositions()
+      : {
+          center: new THREE.Vector3(fallbackEyeX, fallbackEyeY, 0.35),
+          left: new THREE.Vector3(fallbackEyeX - 0.08, fallbackEyeY, 0.38),
+          right: new THREE.Vector3(fallbackEyeX + 0.08, fallbackEyeY, 0.32)
+        };
+
+    run.effect.position.set(targetX, run.opponent.pos.y, targetZ);
+    const ringPulse = 0.88 + Math.sin(run.elapsed * 12) * 0.06;
+    if (run.effect.userData.ring) {
+      run.effect.userData.ring.rotation.z += delta * 1.4;
+      run.effect.userData.ring.scale.setScalar(ringPulse);
+    }
+    run.effect.userData.halo.rotation.z -= delta * 2.2;
+    run.effect.userData.halo.scale.setScalar(ringPulse);
+    run.effect.userData.cinders.rotation.z += delta * 2.8;
+
+    const progress = Math.min(1, run.elapsed / (run.sequence.charge || 1));
+    // Phase 1 (<0.28): Sharingan awakens in his eyes; Phase 2 (>=0.28): crimson beams shoot from eyes onto opponent
+    const beamIntensity = run.released ? 1.0 : Math.max(0, Math.min(1, (progress - 0.25) / 0.38));
+
+    const orientRay = (outer, core, eyePos) => {
+      const lx = eyePos.x - targetX;
+      const ly = eyePos.y - run.opponent.pos.y;
+      const lz = (eyePos.z || 0.35) - targetZ;
+      const tx = 0;
+      const ty = targetY - run.opponent.pos.y;
+      const tz = 0;
+      const dx = tx - lx;
+      const dy = ty - ly;
+      const dz = tz - lz;
+      const rayLength = Math.hypot(dx, dy, dz) || 0.1;
+
+      [outer, core].forEach((ray, idx) => {
+        ray.position.set((lx + tx) / 2, (ly + ty) / 2, (lz + tz) / 2);
+        ray.scale.y = rayLength;
+        ray.rotation.z = Math.atan2(dx, dy);
+        ray.rotation.x = Math.atan2(dz, Math.hypot(dx, dy));
+        if (ray.material) {
+          ray.material.opacity = (idx === 0 ? 0.72 : 0.96) * beamIntensity;
+        }
+      });
+    };
+
+    orientRay(run.effect.userData.rayOuter, run.effect.userData.rayCore, eyes.left);
+    orientRay(run.effect.userData.rayOuter2, run.effect.userData.rayCore2, eyes.right);
+
+    if (beamIntensity > 0.35 && Math.random() < delta * 16) {
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(targetX, targetY, 0.22), Math.random() < 0.5 ? 0xff2b55 : 0x1a0b1e, 3);
+    }
   }
 
   createUniversalCharge(run) {
@@ -811,7 +843,7 @@ class SuperAttackManager {
       else if (definition.type === 'amaterasu') window.soundEngine.playAmaterasu();
       else window.soundEngine.playSuperCharge();
     }
-    this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos);
+    this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);
     if (this.active.handler && this.active.handler.start) {
       this.active.handler.start(this.active);
     } else {
@@ -847,7 +879,7 @@ class SuperAttackManager {
     } else {
       this.updateUniversalCharge(run, delta, charge);
     }
-    this.game.scene3D.setSuperLighting(run.definition.auraColor || '#ffd43b', 0.4 + charge * 1.8, run.owner.pos);
+    this.game.scene3D.setSuperLighting(run.definition.auraColor || '#ffd43b', 0.4 + charge * 1.8, run.owner.pos, run.owner);
     if (!run.released && run.elapsed >= run.sequence.charge) {
       if (run.owner.isDead || ['hit','knockdown','swept_fall'].includes(run.owner.state)) { this.finish(true); return; }
       run.released = true; run.owner.state = 'super_attack'; run.owner.actionTime = 0;

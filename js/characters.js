@@ -194,9 +194,9 @@ window.CHARACTERS = [
     quotes: { intro: "Let's end this quickly.", super: "Amaterasu.", win: "It is already over.", roast: "You should have looked away." },
     superMove: {
       id: "itachi_amaterasu", name: "AMATERASU", shout: "AMATERASU.",
-      type: "amaterasu", category: "damage_over_time", auraColor: "#54243c", damage: 24,
+      type: "amaterasu", category: "damage_over_time", auraColor: "#d91b42", damage: 24,
       blockDamage: 8, tickDamage: 6, tickInterval: 0.55, duration: 2.75, range: 8.5, blockable: true,
-      cinematic: { charge: 0.95, flight: 0.28, recovery: 0.92, zoom: 1.12 }
+      cinematic: { charge: 1.12, flight: 0.85, recovery: 0.85, zoom: 1.16 }
     }
   }
 ];

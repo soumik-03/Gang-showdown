@@ -139,17 +139,31 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(scene.projectiles3D.length,0);
 }
 
-// Amaterasu's targeting phase draws a visible line from the caster to the target.
+// Amaterasu transforms Sharingan in-eye and originates dual crimson gaze lines from eye height (not waist/chest).
 {
   const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
   const manager = new Manager(game);
   const itachi = fighter(0); itachi.config.superMove = { type:'amaterasu', cinematic:{ charge:1 } }; itachi.superMeter=100;
+  itachi.model.getEyeWorldPositions = () => ({
+    center: new Vector3(0.22, 2.83, 0.35),
+    left: new Vector3(0.14, 2.83, 0.38),
+    right: new Vector3(0.3, 2.83, 0.32)
+  });
   const target = fighter(4,false);
   assert.equal(manager.start(itachi,target),true);
-  manager.update(0.2);
+  manager.update(0.45);
   const effect = manager.active.effect;
   assert.ok(effect);
+  assert.equal(effect.userData.eye, undefined, 'Sharingan emblem must live inside Itachi eyes, not float outside');
   assert.equal(effect.userData.rayOuter.scale.y > 3, true);
+  assert.equal(effect.userData.rayOuter2.scale.y > 3, true);
+  // Ray midpoint must bridge eye (~2.83) to target torso (~1.35) => ~2.09 (> 1.9), never starting from down below!
+  assert.ok(effect.userData.rayOuter.position.y > 1.9, `expected beam midpoint above waist (> 1.9), got ${effect.userData.rayOuter.position.y}`);
+
+  // setSuperLighting must also anchor superLight near Itachi's eyes rather than waist (y=1.4)
+  const lightScene = { superLight: { color: { set() {} }, position: new Vector3() }, superLightTargetIntensity: 0 };
+  Scene3D.prototype.setSuperLighting.call(lightScene, '#d91b42', 1.8, itachi.pos, itachi);
+  assert.ok(lightScene.superLight.position.y > 2.5, `expected superLight at eye height (> 2.5), got ${lightScene.superLight.position.y}`);
   manager.finish(true);
 }
 
@@ -306,7 +320,11 @@ function step(actor, opponent, count, delta = 0.05) {
   // Load model3d.js in an isolated context and check punch_1 joint angles vary over actionTime
   const modelCtx = {
     window: {},
-    THREE: { Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, ConeGeometry: Geometry, SphereGeometry: Geometry, DoubleSide: 2, AdditiveBlending: 2 },
+    THREE: {
+      Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, ConeGeometry: Geometry, SphereGeometry: Geometry,
+      TorusGeometry: Geometry, RingGeometry: Geometry, CircleGeometry: Geometry, DoubleSide: 2, AdditiveBlending: 2,
+      PointLight: class PointLight { constructor(c, i, d) { this.color = c; this.intensity = i; this.distance = d; this.position = new Vector3(); } }
+    },
     Math, console
   };
   vm.createContext(modelCtx);
@@ -374,6 +392,22 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(mockModel.joints.leftShoulder.rotation.x < -1.1, 'Goku arms should thrust horizontally forward on Kamehameha release');
   mockModel.updateAnimation('idle', 1, 0.05, 0);
   assert.equal(hairHex, 0x191719, 'Goku hair should return to dark after ultimate');
+
+  // Verify Itachi eyes transform to glowing Sharingan only during Amaterasu & superAura (feet ring) stays off
+  mockModel.charId = 'itachi';
+  mockModel.superAura = new Group();
+  mockModel.auraLight = { position: new Vector3(), intensity: 1 };
+  ModelClass.prototype.buildSharinganEyes.call(mockModel);
+  assert.equal(mockModel.sharinganGroup.visible, false, 'Itachi Sharingan eyes should start hidden in resting state');
+  mockModel.updateAnimation('super_charge', 1, 0.05, 0.3, 'amaterasu');
+  assert.equal(mockModel.sharinganGroup.visible, true, 'Itachi eyes must transform to Sharingan during Amaterasu charge');
+  assert.ok(mockModel.eyeLight.intensity > 2.5, 'Crimson eyeLight must shine from Itachi head during Amaterasu');
+  assert.equal(mockModel.superAura.visible, false, 'Lower feet superAura must stay hidden so red light does not come from below');
+  const eyes = ModelClass.prototype.getEyeWorldPositions.call(mockModel);
+  assert.ok(eyes.center.y > 2.6, `expected fallback/real eye height > 2.6, got ${eyes.center.y}`);
+  mockModel.updateAnimation('idle', 1, 0.05, 0);
+  assert.equal(mockModel.sharinganGroup.visible, false, 'Itachi Sharingan should return to normal eyes in idle');
+  assert.equal(mockModel.eyeLight.intensity, 0, 'Crimson eyeLight should turn off in idle');
 }
 
 // Cyber Mage (cyber_popup), Compass Scout (gps_drop), and Pyre Titan (spicy_slam) unique Ultimates.
