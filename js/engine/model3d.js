@@ -49,9 +49,14 @@ class HumanoidFighter3D {
     this.animTime = Math.random() * 10;
     this.currentFacing = isPlayer1 ? 1 : -1;
     this.hitFlashTimer = 0;
+    this.pelvisRestOffset = 0;
+    this.hasCustomGlb = false;
 
-    // Build the 3D Humanoid Body
+    // Build the 3D Humanoid Body (with GLB upgrade when provided)
     this.buildHumanoidBody();
+    if (this.charId === 'goku' && this.config.modelPath && typeof THREE !== 'undefined' && typeof THREE.GLTFLoader === 'function') {
+      this.loadCustomGlb(this.config.modelPath);
+    }
 
     // Aura lighting & Combat VFX
     this.buildAuraLight();
@@ -468,6 +473,109 @@ class HumanoidFighter3D {
   }
 
   // ===================================================================
+  // LOAD ARTICULATED CUSTOM GLB MODEL (E.G. GOKU 3D SCULPT)
+  // ===================================================================
+  loadCustomGlb(modelPath) {
+    if (!modelPath || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
+    const loader = new THREE.GLTFLoader();
+    loader.load(modelPath, (gltf) => {
+      if (!gltf || !gltf.scene || !this.pelvis) return;
+      this.hasCustomGlb = true;
+      this.pelvisRestOffset = 0.29;
+
+      // Remove procedural placeholder meshes + flat faceDisc while keeping joint hierarchy intact
+      this.meshParts.forEach((m) => {
+        if (m && m.parent) m.parent.remove(m);
+      });
+      this.meshParts = [];
+      if (this.faceDisc && this.faceDisc.parent) {
+        this.faceDisc.parent.remove(this.faceDisc);
+        this.faceDisc = null;
+      }
+
+      // Align joint pivots exactly with articulated goku.glb part origins
+      this.pelvis.position.set(0, 1.74, 0);
+      this.torso.position.set(0, 0.134, 0);
+      this.neck.position.set(0, 0.656, 0);
+      this.head.position.set(0, 0, 0);
+      this.joints.leftShoulder.position.set(-0.418, 0.485, 0);
+      this.joints.leftElbow.position.set(-0.1, -0.368, 0);
+      this.joints.rightShoulder.position.set(0.418, 0.485, 0);
+      this.joints.rightElbow.position.set(0.1, -0.368, 0);
+      this.joints.leftHip.position.set(-0.251, -0.251, 0);
+      this.joints.leftKnee.position.set(-0.067, -0.636, 0);
+      this.joints.rightHip.position.set(0.251, -0.251, 0);
+      this.joints.rightKnee.position.set(0.067, -0.636, 0);
+
+      if (this.dizzyStars) {
+        this.dizzyStars.position.set(0, 0.94, 0.05);
+      }
+
+      const jointMap = {
+        pelvis: this.pelvis,
+        torso: this.torso,
+        head: this.head,
+        head_hair: this.head,
+        leftShoulder: this.joints.leftShoulder,
+        leftElbow: this.joints.leftElbow,
+        rightShoulder: this.joints.rightShoulder,
+        rightElbow: this.joints.rightElbow,
+        leftHip: this.joints.leftHip,
+        leftKnee: this.joints.leftKnee,
+        rightHip: this.joints.rightHip,
+        rightKnee: this.joints.rightKnee
+      };
+
+      const attachQueue = [];
+      gltf.scene.traverse((child) => {
+        if (child.isMesh && jointMap[child.name]) {
+          attachQueue.push({ mesh: child, parentJoint: jointMap[child.name], partName: child.name });
+        }
+      });
+
+      attachQueue.forEach(({ mesh, parentJoint, partName }) => {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.position.set(0, 0, 0);
+        mesh.rotation.set(0, 0, 0);
+        mesh.scale.set(1, 1, 1);
+        if (mesh.material) {
+          mesh.material = mesh.material.clone();
+          if (partName === 'head_hair') {
+            this.gokuHairMat = mesh.material;
+          }
+        }
+        parentJoint.add(mesh);
+        this.meshParts.push(mesh);
+      });
+
+      // Add subtle matching joint filler spheres inside elbows, shoulders, hips, and knees
+      // so extreme kicks/punches bend cleanly without exposing hollow caps
+      const skinFiller = this.mat(0xe8af8c, 0.65, 0.04);
+      const giFiller = this.mat(0xec5a10, 0.72, 0.04);
+      [this.joints.leftElbow, this.joints.rightElbow].forEach((j) => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), skinFiller);
+        j.add(cap);
+        this.meshParts.push(cap);
+      });
+      [this.joints.leftShoulder, this.joints.rightShoulder].forEach((j) => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), giFiller);
+        j.add(cap);
+        this.meshParts.push(cap);
+      });
+      [this.joints.leftHip, this.joints.rightHip, this.joints.leftKnee, this.joints.rightKnee].forEach((j) => {
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 8), giFiller);
+        j.add(cap);
+        this.meshParts.push(cap);
+      });
+    }, undefined, (err) => {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('Custom GLB load skipped:', modelPath, err);
+      }
+    });
+  }
+
+  // ===================================================================
   // BUILD FULL 3D HUMANOID BODY & CLOTHING HIERARCHY
   // ===================================================================
   buildHumanoidBody() {
@@ -587,6 +695,8 @@ class HumanoidFighter3D {
         });
         const faceDisc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 32), faceMat);
         faceDisc.position.set(0, 0.05, 0.47);
+        if (this.hasCustomGlb) return;
+        this.faceDisc = faceDisc;
         this.head.add(faceDisc);
       });
     }
@@ -863,12 +973,21 @@ class HumanoidFighter3D {
       }
     }
 
-    if (this.charId === 'goku' && this.hairMat && this.hitFlashTimer <= 0) {
+    if (this.charId === 'goku' && this.hitFlashTimer <= 0) {
       const isSsj = state === 'super_charge' || state === 'super_attack' || state === 'super_recovery';
-      if (this.hairMat.color) this.hairMat.color.setHex(isSsj ? 0xffdf4d : this.baseHairCol);
-      if (this.hairMat.emissive) {
-        this.hairMat.emissive.setHex(isSsj ? 0xffb700 : 0x000000);
-        this.hairMat.emissiveIntensity = isSsj ? 0.55 : 0;
+      if (this.hairMat) {
+        if (this.hairMat.color) this.hairMat.color.setHex(isSsj ? 0xffdf4d : this.baseHairCol);
+        if (this.hairMat.emissive) {
+          this.hairMat.emissive.setHex(isSsj ? 0xffb700 : 0x000000);
+          this.hairMat.emissiveIntensity = isSsj ? 0.55 : 0;
+        }
+      }
+      if (this.gokuHairMat) {
+        if (this.gokuHairMat.color) this.gokuHairMat.color.setHex(isSsj ? 0xffef5c : 0xffffff);
+        if (this.gokuHairMat.emissive) {
+          this.gokuHairMat.emissive.setHex(isSsj ? 0xffb700 : 0x000000);
+          this.gokuHairMat.emissiveIntensity = isSsj ? 0.85 : 0;
+        }
       }
     }
 
@@ -1741,7 +1860,8 @@ class HumanoidFighter3D {
     this.motionGroup.rotation.z += (mRot.z - this.motionGroup.rotation.z) * lerpSpeed;
 
     // Apply Lerping to Every Joint
-    if (this.pelvis) this.pelvis.position.y += (pelvisY - this.pelvis.position.y) * lerpSpeed;
+    const pelvisTargetY = pelvisY + (this.pelvisRestOffset || 0);
+    if (this.pelvis) this.pelvis.position.y += (pelvisTargetY - this.pelvis.position.y) * lerpSpeed;
     this.lerpRot(j.torso, torsoRot, lerpSpeed);
     this.lerpRot(j.neck, { x: 0, y: 0, z: 0 }, lerpSpeed);
     this.lerpRot(j.head, headRot, lerpSpeed);

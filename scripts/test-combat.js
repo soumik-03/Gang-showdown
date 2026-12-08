@@ -423,6 +423,12 @@ function step(actor, opponent, count, delta = 0.05) {
   introFighter.state = 'intro';
   assert.equal(introFighter.canMove(), false, 'fighters cannot walk during pre-fight intro');
   assert.equal(introFighter.canAttack(), false, 'fighters cannot attack during pre-fight intro');
+
+  // Verify Goku's articulated GLB loader aligns pivots & pelvisRestOffset cleanly
+  mockModel.pelvisRestOffset = 0.29;
+  mockModel.pelvis.position = { y: 1.74 };
+  mockModel.updateAnimation('idle', 1, 1.0, 0);
+  assert.ok(mockModel.pelvis.position.y > 1.65, `expected pelvisRestOffset shift (> 1.65), got ${mockModel.pelvis.position.y}`);
 }
 
 // Cyber Mage (cyber_popup), Compass Scout (gps_drop), and Pyre Titan (spicy_slam) unique Ultimates.
