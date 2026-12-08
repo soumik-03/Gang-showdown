@@ -549,22 +549,21 @@ class HumanoidFighter3D {
         this.meshParts.push(mesh);
       });
 
-      // Add subtle matching joint filler spheres inside elbows, shoulders, hips, and knees
-      // so extreme kicks/punches bend cleanly without exposing hollow caps
+      // Add subtle inner joint spheres inside elbows, shoulders, hips, and knees
       const skinFiller = this.mat(0xe8af8c, 0.65, 0.04);
       const giFiller = this.mat(0xec5a10, 0.72, 0.04);
       [this.joints.leftElbow, this.joints.rightElbow].forEach((j) => {
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), skinFiller);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skinFiller);
         j.add(cap);
         this.meshParts.push(cap);
       });
       [this.joints.leftShoulder, this.joints.rightShoulder].forEach((j) => {
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), giFiller);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), giFiller);
         j.add(cap);
         this.meshParts.push(cap);
       });
       [this.joints.leftHip, this.joints.rightHip, this.joints.leftKnee, this.joints.rightKnee].forEach((j) => {
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.165, 10, 8), giFiller);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), giFiller);
         j.add(cap);
         this.meshParts.push(cap);
       });
