@@ -497,4 +497,91 @@ function step(actor, opponent, count, delta = 0.05) {
   m3.finish(true);
 }
 
+// Verify 7.5-head cel-shaded anime Goku & Itachi construction, curved hair shells, toon shader & BackSide ink outlines.
+{
+  class ToonMaterial extends Material {}
+  class MockBufferGeometry extends Geometry {
+    constructor() { super(); this.attributes = {}; this.index = null; }
+    setAttribute(name, attr) { this.attributes[name] = attr; }
+    setIndex(idx) { this.index = idx; }
+    computeVertexNormals() {}
+  }
+  class MockBufferAttribute {
+    constructor(array, itemSize) { this.array = array; this.itemSize = itemSize; }
+  }
+  class MockDataTexture {
+    constructor(data, width, height, format) { this.data = data; this.width = width; this.height = height; this.format = format; }
+  }
+  class MockVector2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } }
+  const noopGrad = { addColorStop() {} };
+  const stubCtx2d = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'createRadialGradient' || prop === 'createLinearGradient') return () => noopGrad;
+      if (prop === 'measureText') return () => ({ width: 20 });
+      return () => {};
+    }
+  });
+  class AnimeGroup extends Group {
+    constructor() {
+      super();
+      this.rotation = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }, copy(r) { this.x = r.x; this.y = r.y; this.z = r.z; return this; } };
+      this.scale = {
+        x: 1, y: 1, z: 1,
+        set(x, y, z) { this.x = x; this.y = y; this.z = z; },
+        setScalar(v) { this.x = v; this.y = v; this.z = v; },
+        copy(s) { this.x = s.x; this.y = s.y; this.z = s.z; return this; },
+        multiplyScalar(v) { this.x *= v; this.y *= v; this.z *= v; return this; }
+      };
+    }
+    add(...children) { this.children.push(...children); }
+    traverse(callback) {
+      callback(this);
+      this.children.forEach(c => (typeof c.traverse === 'function' ? c.traverse(callback) : callback(c)));
+    }
+  }
+  class AnimeMesh extends AnimeGroup {
+    constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
+  }
+  const animeCtx = {
+    window: {},
+    document: {
+      createElement: () => ({ width: 128, height: 128, getContext: () => stubCtx2d })
+    },
+    THREE: {
+      Vector3, Vector2: MockVector2, Color, Group: AnimeGroup, Mesh: AnimeMesh,
+      MeshBasicMaterial: Material, MeshStandardMaterial: Material, MeshToonMaterial: ToonMaterial,
+      DataTexture: MockDataTexture, CanvasTexture: class CanvasTexture { constructor(c) { this.canvas = c; } },
+      RGBAFormat: 1023, NearestFilter: 1003, BackSide: 1, DoubleSide: 2, AdditiveBlending: 2,
+      BufferGeometry: MockBufferGeometry, BufferAttribute: MockBufferAttribute, LatheGeometry: Geometry,
+      ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, BoxGeometry: Geometry,
+      PlaneGeometry: Geometry, TorusGeometry: Geometry, RingGeometry: Geometry, CircleGeometry: Geometry,
+      PointLight: class PointLight { constructor(c, i, d) { this.color = c; this.intensity = i; this.distance = d; this.position = new Vector3(); } }
+    },
+    Math, console
+  };
+  vm.createContext(animeCtx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/model3d.js'), 'utf8'), animeCtx);
+  const AnimeModel = animeCtx.window.HumanoidFighter3D;
+
+  const animeScene = { add() {}, remove() {} };
+  const goku = new AnimeModel(animeScene, { id: 'goku', color: '#ff6200', accent: '#1f3d73' });
+  assert.equal(goku.pelvisRestOffset, 0.35, 'goku must use 7.5-head pelvisRestOffset 0.35');
+  assert.ok(goku.hairMat instanceof ToonMaterial, 'goku hairMat must use MeshToonMaterial');
+  assert.ok(goku.getToonGradient() instanceof MockDataTexture, 'getToonGradient must build a 3-tone DataTexture');
+  const hairGeo = goku.curvedHairGeo(0.08, 0.55, 0.14, 0.08);
+  assert.ok(hairGeo.attributes.position.array.length > 0 && hairGeo.index.length > 0, 'curvedHairGeo must generate non-empty vertices and indices');
+  let inkOutlineCount = 0;
+  goku.root.traverse(obj => {
+    if (obj.material && obj.material.side === animeCtx.THREE.BackSide) inkOutlineCount++;
+  });
+  assert.ok(inkOutlineCount >= 10, `expected BackSide inverted-hull ink outlines on goku, got ${inkOutlineCount}`);
+
+  const itachi = new AnimeModel(animeScene, { id: 'itachi', color: '#11131a', accent: '#aa1522' }, false);
+  assert.equal(itachi.pelvisRestOffset, 0.35, 'itachi must use 7.5-head pelvisRestOffset 0.35');
+  assert.ok(itachi.sharinganGroup && itachi.sharinganLeft && itachi.sharinganRight, 'itachi must build Sharingan eye group & irises');
+  itachi.head.localToWorld = (v) => new Vector3(v.x, 3.05 + v.y, v.z);
+  const eyes = itachi.getEyeWorldPositions();
+  assert.ok(eyes.left.y > 2.95 && eyes.right.y > 2.95, `expected 7.5-head Sharingan eye height > 2.95, got ${eyes.left.y}`);
+}
+
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');
