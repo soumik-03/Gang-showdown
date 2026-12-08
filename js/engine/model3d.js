@@ -194,8 +194,8 @@ class HumanoidFighter3D {
     }
 
     const irisGeo = typeof THREE.CircleGeometry === 'function'
-      ? new THREE.CircleGeometry(0.068, 24)
-      : new THREE.SphereGeometry(0.055, 8, 8);
+      ? new THREE.CircleGeometry(0.048, 24)
+      : new THREE.SphereGeometry(0.042, 8, 8);
     const irisMat = new THREE.MeshBasicMaterial({
       ...(sharinganTex ? { map: sharinganTex } : { color: 0xff1e42 }),
       transparent: true,
@@ -212,8 +212,8 @@ class HumanoidFighter3D {
       side: THREE.DoubleSide
     });
     const ringGeo = typeof THREE.RingGeometry === 'function'
-      ? new THREE.RingGeometry(0.056, 0.098, 20)
-      : new THREE.TorusGeometry(0.068, 0.015, 6, 16);
+      ? new THREE.RingGeometry(0.042, 0.068, 20)
+      : new THREE.TorusGeometry(0.048, 0.012, 6, 16);
 
     const makeEye = (side) => {
       const eyeHolder = new THREE.Group();
