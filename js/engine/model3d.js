@@ -739,26 +739,21 @@ class HumanoidFighter3D {
       this.gokuSashL = makeSashTail(0.48, -0.04, 0.12);
       this.gokuSashR = makeSashTail(0.42, 0.05, -0.1);
     } else if (this.charId === 'itachi') {
-      // Draped Akatsuki coat skirt panels flanking thighs & back
+      // Draped Akatsuki coat skirt shell with open front slit wrapping smoothly around thighs
       this.itachiCoatFlaps = [];
-      const skirtConfigs = [
-        { x: -0.44, z: 0.05, rz: -0.14, ry: -0.25, w: 0.1, d: 0.56 },
-        { x: 0.44, z: 0.05, rz: 0.14, ry: 0.25, w: 0.1, d: 0.56 },
-        { x: 0, z: -0.34, rx: 0.14, w: 0.86, d: 0.08 }
-      ];
-      skirtConfigs.forEach((sc) => {
-        const flap = new THREE.Group();
-        flap.position.set(sc.x, 0.1, sc.z);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(sc.w, 0.62, sc.d), shirtMat);
-        panel.position.y = -0.31;
-        panel.rotation.z = sc.rz || 0;
-        panel.rotation.x = sc.rx || 0;
-        panel.rotation.y = sc.ry || 0;
-        flap.add(panel);
-        this.pelvis.add(flap);
-        this.meshParts.push(panel);
-        this.itachiCoatFlaps.push(flap);
-      });
+      const skirtPivot = new THREE.Group();
+      skirtPivot.position.set(0, 0.12, 0);
+      const skirtGeo = new THREE.CylinderGeometry(0.41, 0.54, 0.64, 18, 1, true, Math.PI * 0.18, Math.PI * 1.64);
+      const skirtMat = shirtMat.clone ? shirtMat.clone() : shirtMat;
+      if (skirtMat) skirtMat.side = THREE.DoubleSide;
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      skirt.position.y = -0.32;
+      skirt.scale.set(1.06, 1.0, 0.82);
+      skirt.castShadow = true;
+      skirtPivot.add(skirt);
+      this.pelvis.add(skirtPivot);
+      this.meshParts.push(skirt);
+      this.itachiCoatFlaps.push(skirtPivot);
     }
 
     // 2. Contoured Athletic Torso & Chest (V-taper waist -> broad chest/lats -> shoulders)
@@ -1261,9 +1256,9 @@ class HumanoidFighter3D {
     const prefix = isRight ? 'right' : 'left';
     const isGoku = this.charId === 'goku';
 
-    // Hip Pivot
+    // Hip Pivot (tucked cleanly into pelvis so thigh bends show zero hip seam)
     const hip = new THREE.Group();
-    hip.position.set(side * 0.31, -0.14, 0);
+    hip.position.set(side * 0.3, -0.09, 0);
     this.pelvis.add(hip);
     this.joints[`${prefix}Hip`] = hip;
 
