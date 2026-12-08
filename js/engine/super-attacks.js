@@ -651,10 +651,10 @@ class SuperAttackManager {
       new THREE.CylinderGeometry(rTop, rBot, 1, 10),
       new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    const rayOuter = makeRay(0.032, 0.095, 0xa80d32, 0.0);
-    const rayCore = makeRay(0.012, 0.034, 0xff2b55, 0.0);
-    const rayOuter2 = makeRay(0.032, 0.095, 0xa80d32, 0.0);
-    const rayCore2 = makeRay(0.012, 0.034, 0xff2b55, 0.0);
+    const rayOuter = makeRay(0.11, 0.022, 0xa80d32, 0.0);
+    const rayCore = makeRay(0.038, 0.01, 0xff2b55, 0.0);
+    const rayOuter2 = makeRay(0.11, 0.022, 0xa80d32, 0.0);
+    const rayCore2 = makeRay(0.038, 0.01, 0xff2b55, 0.0);
     group.add(rayOuter, rayCore, rayOuter2, rayCore2);
 
     this.game.scene3D.scene.add(group); run.effect = group;
@@ -707,12 +707,18 @@ class SuperAttackManager {
       const dy = ty - ly;
       const dz = tz - lz;
       const rayLength = Math.hypot(dx, dy, dz) || 0.1;
+      const upVec = new THREE.Vector3(0, 1, 0);
+      const dirVec = new THREE.Vector3(dx / rayLength, dy / rayLength, dz / rayLength);
 
       [outer, core].forEach((ray, idx) => {
         ray.position.set((lx + tx) / 2, (ly + ty) / 2, (lz + tz) / 2);
         ray.scale.y = rayLength;
-        ray.rotation.z = Math.atan2(dx, dy);
-        ray.rotation.x = Math.atan2(dz, Math.hypot(dx, dy));
+        if (ray.quaternion && typeof ray.quaternion.setFromUnitVectors === 'function') {
+          ray.quaternion.setFromUnitVectors(upVec, dirVec);
+        } else {
+          ray.rotation.z = -Math.atan2(dx, dy);
+          ray.rotation.x = Math.atan2(dz, Math.hypot(dx, dy));
+        }
         if (ray.material) {
           ray.material.opacity = (idx === 0 ? 0.72 : 0.96) * beamIntensity;
         }

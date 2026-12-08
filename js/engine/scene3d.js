@@ -477,6 +477,14 @@ class GameScene3D {
 
         lerpSpeed = 0.14;
       }
+    } else if (cinematic && cinematic.intro && cinematic.focusPos) {
+      // Pre-fight Character Intro Spotlight Camera
+      const fx = cinematic.focusPos.x;
+      const fy = cinematic.focusPos.y + 1.9;
+      const fDir = cinematic.facing || 1;
+      this.targetCameraPos.set(fx + fDir * 0.9, fy + 0.15, 5.4);
+      this.targetLookAt.set(fx, fy, 0);
+      lerpSpeed = 0.14;
     } else if (isCinematic === true) {
       // KO dramatic framing
       this.targetCameraPos.set(midX * 0.55, targetY - 0.25, targetZ - 4.2);

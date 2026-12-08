@@ -159,6 +159,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(effect.userData.rayOuter2.scale.y > 3, true);
   // Ray midpoint must bridge eye (~2.83) to target torso (~1.35) => ~2.09 (> 1.9), never starting from down below!
   assert.ok(effect.userData.rayOuter.position.y > 1.9, `expected beam midpoint above waist (> 1.9), got ${effect.userData.rayOuter.position.y}`);
+  assert.ok(effect.userData.rayOuter.rotation.z < 0, `expected cylinder +Y rotated right-down (-theta) toward opponent, got ${effect.userData.rayOuter.rotation.z}`);
 
   // setSuperLighting must also anchor superLight near Itachi's eyes rather than waist (y=1.4)
   const lightScene = { superLight: { color: { set() {} }, position: new Vector3() }, superLightTargetIntensity: 0 };
@@ -408,6 +409,20 @@ function step(actor, opponent, count, delta = 0.05) {
   mockModel.updateAnimation('idle', 1, 0.05, 0);
   assert.equal(mockModel.sharinganGroup.visible, false, 'Itachi Sharingan should return to normal eyes in idle');
   assert.equal(mockModel.eyeLight.intensity, 0, 'Crimson eyeLight should turn off in idle');
+
+  // Verify each character has a distinct animated intro pose and cannot walk away mid-intro
+  for (const cid of ['detective', 'wizard', 'explorer', 'golem', 'goku', 'itachi']) {
+    mockModel.charId = cid;
+    mockModel.joints.rightShoulder.rotation = { x: 0, y: 0, z: 0 };
+    mockModel.joints.leftShoulder.rotation = { x: 0, y: 0, z: 0 };
+    mockModel.updateAnimation('intro', 1, 0.05, 0.25);
+    const movedLimb = Math.abs(mockModel.joints.rightShoulder.rotation.x) + Math.abs(mockModel.joints.leftShoulder.rotation.x) + Math.abs(mockModel.joints.rightElbow.rotation.x);
+    assert.ok(movedLimb > 0.2, `character ${cid} intro should strike an animated pose`);
+  }
+  const introFighter = fighter(0);
+  introFighter.state = 'intro';
+  assert.equal(introFighter.canMove(), false, 'fighters cannot walk during pre-fight intro');
+  assert.equal(introFighter.canAttack(), false, 'fighters cannot attack during pre-fight intro');
 }
 
 // Cyber Mage (cyber_popup), Compass Scout (gps_drop), and Pyre Titan (spicy_slam) unique Ultimates.

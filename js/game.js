@@ -185,7 +185,9 @@ class GameApp3D {
     this.matchTime = 60;
     this.winner = null;
     this.loser = null;
-    this.state = 'FIGHT';
+    this.state = 'INTRO';
+    this.introTimer = 2.85;
+    this.introStage = 1;
 
     // HUD Names & Avatars
     document.getElementById('hudP1Name').textContent = `${this.p1.name}`;
@@ -196,12 +198,16 @@ class GameApp3D {
     const av2 = document.getElementById('hudP2Avatar');
     if (av2 && this.p2Char.avatar) av2.style.backgroundImage = `url(${this.p2Char.avatar})`;
 
-    // Starting Comic Speech Bubbles
-    this.p1.sayBubble(this.p1.config.quotes.intro, 3.2);
-    this.p2.sayBubble(this.p2.config.quotes.intro, 3.2);
+    // Trigger Player 1's signature entrance animation & intro line first
+    this.p1.state = 'intro';
+    this.p1.stateTimer = 1.25;
+    this.p1.actionTime = 0;
+    this.p1.sayBubble(this.p1.config.quotes.intro, 2.0);
+    if (this.scene3D && this.p1Char.themeColor) {
+      this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.p1.pos.x, 1.35, 0.25), new THREE.Color(this.p1Char.themeColor).getHex(), 18);
+    }
 
     if (window.soundEngine) {
-      window.soundEngine.playKOBell();
       window.soundEngine.startBGM();
     }
   }
@@ -231,6 +237,53 @@ class GameApp3D {
   }
 
   togglePause() {
+    if (this.state === 'INTRO') {
+      this.introTimer -= delta;
+
+      // Skip intro cleanly if player presses punch/kick
+      const p1In = window.inputController ? window.inputController.p1 : null;
+      if (p1In && (p1In.punch || p1In.kick || p1In.super)) {
+        p1In.punch = false; p1In.kick = false; p1In.super = false;
+        this.introTimer = 0;
+      }
+
+      if (this.introStage === 1 && this.introTimer <= 1.55) {
+        this.introStage = 2;
+        if (this.p1.state === 'intro') { this.p1.state = 'idle'; this.p1.stateTimer = 0; }
+        this.p2.state = 'intro';
+        this.p2.stateTimer = 1.25;
+        this.p2.actionTime = 0;
+        this.p2.sayBubble(this.p2.config.quotes.intro, 2.0);
+        if (this.scene3D && this.p2Char.themeColor) {
+          this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.p2.pos.x, 1.35, 0.25), new THREE.Color(this.p2Char.themeColor).getHex(), 18);
+        }
+      }
+
+      const focus = this.introStage === 1 ? this.p1 : this.p2;
+      this.p1.update(this.p2, delta);
+      this.p2.update(this.p1, delta);
+      this.scene3D.updateProjectiles([this.p1, this.p2], delta);
+      this.scene3D.updateCamera(this.p1.pos, this.p2.pos, this.introTimer > 0.35 ? { intro: true, focusPos: focus.pos, facing: focus.facing } : false, delta);
+      this.updateHUD();
+      this.updateSpeechBubbles();
+
+      const koText = document.getElementById('koOverlayText');
+      if (this.introTimer <= 0.45 && this.introTimer > 0 && koText) {
+        koText.textContent = "FIGHT!! 🔥";
+        koText.classList.remove('hidden');
+      }
+
+      if (this.introTimer <= 0) {
+        this.p1.state = 'idle'; this.p1.stateTimer = 0;
+        this.p2.state = 'idle'; this.p2.stateTimer = 0;
+        if (koText) koText.classList.add('hidden');
+        this.state = 'FIGHT';
+        if (window.soundEngine) window.soundEngine.playKOBell();
+      }
+      this.scene3D.render();
+      return;
+    }
+
     if (this.state === 'FIGHT') {
       this.isPaused = !this.isPaused;
       const pauseBtn = document.getElementById('btnPause');
@@ -362,6 +415,53 @@ class GameApp3D {
   // --- MAIN LOOP ---
   update() {
     const delta = Math.min(this.clock.getDelta(), 0.05);
+
+    if (this.state === 'INTRO') {
+      this.introTimer -= delta;
+
+      // Skip intro cleanly if player presses punch/kick
+      const p1In = window.inputController ? window.inputController.p1 : null;
+      if (p1In && (p1In.punch || p1In.kick || p1In.super)) {
+        p1In.punch = false; p1In.kick = false; p1In.super = false;
+        this.introTimer = 0;
+      }
+
+      if (this.introStage === 1 && this.introTimer <= 1.55) {
+        this.introStage = 2;
+        if (this.p1.state === 'intro') { this.p1.state = 'idle'; this.p1.stateTimer = 0; }
+        this.p2.state = 'intro';
+        this.p2.stateTimer = 1.25;
+        this.p2.actionTime = 0;
+        this.p2.sayBubble(this.p2.config.quotes.intro, 2.0);
+        if (this.scene3D && this.p2Char.themeColor) {
+          this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.p2.pos.x, 1.35, 0.25), new THREE.Color(this.p2Char.themeColor).getHex(), 18);
+        }
+      }
+
+      const focus = this.introStage === 1 ? this.p1 : this.p2;
+      this.p1.update(this.p2, delta);
+      this.p2.update(this.p1, delta);
+      this.scene3D.updateProjectiles([this.p1, this.p2], delta);
+      this.scene3D.updateCamera(this.p1.pos, this.p2.pos, this.introTimer > 0.35 ? { intro: true, focusPos: focus.pos, facing: focus.facing } : false, delta);
+      this.updateHUD();
+      this.updateSpeechBubbles();
+
+      const koText = document.getElementById('koOverlayText');
+      if (this.introTimer <= 0.45 && this.introTimer > 0 && koText) {
+        koText.textContent = "FIGHT!! 🔥";
+        koText.classList.remove('hidden');
+      }
+
+      if (this.introTimer <= 0) {
+        this.p1.state = 'idle'; this.p1.stateTimer = 0;
+        this.p2.state = 'idle'; this.p2.stateTimer = 0;
+        if (koText) koText.classList.add('hidden');
+        this.state = 'FIGHT';
+        if (window.soundEngine) window.soundEngine.playKOBell();
+      }
+      this.scene3D.render();
+      return;
+    }
 
     if (this.state === 'FIGHT') {
       if (this.isPaused) {

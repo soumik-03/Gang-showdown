@@ -217,11 +217,12 @@ class HumanoidFighter3D {
 
     const makeEye = (side) => {
       const eyeHolder = new THREE.Group();
-      eyeHolder.position.set(side * 0.078, 0.044, 0.486);
-      eyeHolder.rotation.y = side * 0.14;
+      eyeHolder.position.set(side * 0.078, 0.044, 0.484);
       const iris = new THREE.Mesh(irisGeo, irisMat);
+      iris.renderOrder = 3;
       const glow = new THREE.Mesh(ringGeo, glowMat);
       glow.position.z = 0.002;
+      glow.renderOrder = 3;
       eyeHolder.add(iris, glow);
       return { eyeHolder, iris, glow };
     };
@@ -964,7 +965,71 @@ class HumanoidFighter3D {
       }
     }
     // -----------------------------------------------------------------
-    // 2. WALK FORWARD (Dynamic Two-Legged Stepping Strides & Arm Pumps)
+    // 1b. CHARACTER-SPECIFIC PRE-FIGHT INTRO ENTRANCES
+    // -----------------------------------------------------------------
+    else if (state === 'intro') {
+      const t = this.animTime;
+      const introProgress = Math.min(1, actionTime / 1.2);
+      if (this.charId === 'detective') {
+        // Inspector Clue: Fedora brim tip + forward detective scan
+        pelvisY = 1.44;
+        torsoRot.x = 0.14; torsoRot.y = isFwdLeadL ? 0.28 : -0.28;
+        headRot.z = -facing * 0.14; headRot.y = isFwdLeadL ? -0.18 : 0.18;
+        rShoulder.x = -1.68; rShoulder.z = -0.25; rElbow.x = -1.78;
+        lShoulder.x = -0.42; lElbow.x = -1.45;
+        lerpSpeed = 0.42;
+      } else if (this.charId === 'wizard') {
+        // Cyber Mage: Floating levitation & dual spell channeling
+        pelvisY = 1.44;
+        mPos.y = 0.28 + Math.sin(t * 6.2) * 0.07;
+        torsoRot.x = -0.08;
+        lShoulder.x = -1.08; lShoulder.z = -0.45; lElbow.x = -1.05;
+        rShoulder.x = -1.08; rShoulder.z = 0.45; rElbow.x = -1.05;
+        lHip.x = -0.18; rHip.x = 0.12; lKnee.x = 0.35; rKnee.x = 0.25;
+        if (this.auraLight) this.auraLight.intensity = 2.5;
+        lerpSpeed = 0.45;
+      } else if (this.charId === 'explorer') {
+        // Compass Scout: Shades brow scanning horizon with confident stride
+        pelvisY = 1.42;
+        torsoRot.y = isFwdLeadL ? 0.32 : -0.32;
+        headRot.y = isFwdLeadL ? -0.24 : 0.24;
+        lShoulder.x = -1.75; lShoulder.z = 0.18; lElbow.x = -1.85;
+        rShoulder.x = 0.22; rElbow.x = -1.42;
+        lHip.x = -0.32; lKnee.x = 0.48; rHip.x = 0.25;
+        lerpSpeed = 0.42;
+      } else if (this.charId === 'golem') {
+        // Pyre Titan: Raises heavy obsidian fists then stomps down with power
+        const beat = introProgress < 0.45 ? 0 : 1;
+        pelvisY = beat ? 1.24 : 1.46;
+        mPos.y = beat ? -0.08 : 0.12;
+        torsoRot.x = beat ? 0.24 : -0.16;
+        lShoulder.x = beat ? -0.65 : -2.25; lShoulder.z = beat ? -0.55 : -0.28; lElbow.x = -1.15;
+        rShoulder.x = beat ? -0.65 : -2.25; rShoulder.z = beat ? 0.55 : 0.28; rElbow.x = -1.15;
+        lHip.x = beat ? -0.52 : -0.2; lKnee.x = beat ? 0.85 : 0.32;
+        rHip.x = beat ? -0.52 : -0.2; rKnee.x = beat ? 0.85 : 0.32;
+        if (this.auraLight) this.auraLight.intensity = 2.8;
+        lerpSpeed = 0.52;
+      } else if (this.charId === 'goku') {
+        // Goku: Focused Saiyan horse stance + ki power-up burst
+        pelvisY = 1.22;
+        mPos.y = -0.08 + Math.sin(t * 22) * 0.015;
+        torsoRot.x = 0.14; torsoRot.y = isFwdLeadL ? 0.35 : -0.35;
+        headRot.y = isFwdLeadL ? -0.28 : 0.28;
+        lShoulder.x = 0.22; lShoulder.z = -0.28; lElbow.x = -1.45;
+        rShoulder.x = 0.22; rShoulder.z = 0.28; rElbow.x = -1.45;
+        lHip.x = -0.45; lKnee.x = 0.72; rHip.x = 0.4; rKnee.x = 0.62;
+        if (this.auraLight) this.auraLight.intensity = 3.0;
+        lerpSpeed = 0.5;
+      } else if (this.charId === 'itachi') {
+        // Itachi Uchiha: Calm motionless two-finger shinobi seal before face
+        pelvisY = 1.44;
+        torsoRot.y = -facing * 0.22;
+        headRot.y = facing * 0.16; headRot.x = 0.04;
+        rShoulder.x = -1.28; rShoulder.z = -0.24; rElbow.x = -1.82;
+        lShoulder.x = 0.28; lShoulder.z = 0.15; lElbow.x = -0.48;
+        lerpSpeed = 0.45;
+      }
+    }
     // -----------------------------------------------------------------
     else if (state === 'walk_fwd') {
       const stride = Math.sin(this.animTime * 10);
