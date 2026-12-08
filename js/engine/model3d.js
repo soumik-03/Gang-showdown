@@ -65,11 +65,11 @@ class HumanoidFighter3D {
   getToonGradient() {
     if (this._toonGrad) return this._toonGrad;
     if (typeof THREE === 'undefined' || typeof THREE.DataTexture !== 'function' || typeof Uint8Array === 'undefined') return null;
-    // 3-tone stepped anime cel-shading gradient (shadow -> midtone -> highlight)
+    // 3-tone stepped anime cel-shading gradient calibrated for scene3d multi-light rig
     const data = new Uint8Array([
-      118, 118, 128, 255,
-      205, 205, 212, 255,
-      255, 255, 255, 255
+      74, 74, 86, 255,
+      138, 138, 146, 255,
+      202, 202, 206, 255
     ]);
     const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
     tex.minFilter = THREE.NearestFilter;
@@ -399,8 +399,8 @@ class HumanoidFighter3D {
 
     const makeEye = (side) => {
       const eyeHolder = new THREE.Group();
-      eyeHolder.position.set(side * 0.084, 0.028, 0.244);
-      eyeHolder.rotation.y = side * 0.18;
+      eyeHolder.position.set(side * 0.076, 0.028, 0.248);
+      eyeHolder.rotation.y = side * 0.16;
       const iris = new THREE.Mesh(irisGeo, irisMat);
       iris.renderOrder = 3;
       const glow = new THREE.Mesh(ringGeo, glowMat);
@@ -432,9 +432,9 @@ class HumanoidFighter3D {
     const rootX = this.root && this.root.position ? this.root.position.x : 0;
     const rootY = this.root && this.root.position ? this.root.position.y : 0;
     const fallback = () => ({
-      center: new THREE.Vector3(rootX + facing * 0.22, rootY + 2.83, 0.35),
-      left: new THREE.Vector3(rootX + facing * 0.22 - 0.08, rootY + 2.83, 0.38),
-      right: new THREE.Vector3(rootX + facing * 0.22 + 0.08, rootY + 2.83, 0.32)
+      center: new THREE.Vector3(rootX + facing * 0.22, rootY + 3.05, 0.35),
+      left: new THREE.Vector3(rootX + facing * 0.22 - 0.076, rootY + 3.05, 0.38),
+      right: new THREE.Vector3(rootX + facing * 0.22 + 0.076, rootY + 3.05, 0.32)
     });
 
     if (!this.head || typeof this.head.localToWorld !== 'function' || typeof THREE === 'undefined') {
@@ -786,9 +786,9 @@ class HumanoidFighter3D {
       shoeCol = 0x1e272e;
       hairCol = 0xff4757;   // Molten magma crest
     } else if (this.charId === 'goku') {
-      skinCol = 0xfcd6b2; clothCol1 = 0xff6200; clothCol2 = 0xff6200; shoeCol = 0x1f3d73; hairCol = 0x121212;
+      skinCol = 0xe8a87c; clothCol1 = 0xe64a00; clothCol2 = 0xe64a00; shoeCol = 0x162e61; hairCol = 0x101014;
     } else if (this.charId === 'itachi') {
-      skinCol = 0xf5d2bc; clothCol1 = 0x16151c; clothCol2 = 0x20202b; shoeCol = 0x14141c; hairCol = 0x141319;
+      skinCol = 0xe2aa88; clothCol1 = 0x121117; clothCol2 = 0x1c1c28; shoeCol = 0x111118; hairCol = 0x121117;
     }
 
     const isAnimeHero = this.charId === 'goku' || this.charId === 'itachi';
@@ -815,7 +815,7 @@ class HumanoidFighter3D {
     });
 
     if (this.charId === 'goku') {
-      const obiMat = this.mat(0x1f3d73, 0.62, 0.05);
+      const obiMat = this.mat(0x162e61, 0.62, 0.05);
       // Bunched tied obi belt + knot + hanging cloth belt tails
       this.addOutlinedMesh(this.pelvis, new THREE.TorusGeometry(0.255, 0.055, 8, 22), obiMat, 1.05, (m) => {
         m.rotation.x = Math.PI / 2;
@@ -868,20 +868,20 @@ class HumanoidFighter3D {
     });
 
     if (this.charId === 'goku') {
-      const navyMat = this.mat(0x1f3d73, 0.62, 0.05);
-      // Exposed upper collarbone chest + navy crew-neck undershirt beneath crisp V-lapel folds
-      this.addOutlinedMesh(this.torso, new THREE.SphereGeometry(0.19, 14, 12), skinMat, 0, (m) => {
-        m.position.set(0, 0.78, 0.14);
-        m.scale.set(1.15, 0.68, 0.72);
+      const navyMat = this.mat(0x162e61, 0.62, 0.05);
+      // Subtly recessed collarbone chest + deep navy crew-neck undershirt inside V-lapels
+      this.addOutlinedMesh(this.torso, new THREE.SphereGeometry(0.165, 14, 12), skinMat, 0, (m) => {
+        m.position.set(0, 0.85, 0.08);
+        m.scale.set(0.95, 0.42, 0.48);
       });
-      this.addOutlinedMesh(this.torso, new THREE.CylinderGeometry(0.22, 0.17, 0.34, 14), navyMat, 1.03, (m) => {
-        m.position.set(0, 0.67, 0.14);
-        m.scale.set(1.12, 1.0, 0.66);
+      this.addOutlinedMesh(this.torso, new THREE.CylinderGeometry(0.21, 0.15, 0.34, 14), navyMat, 1.025, (m) => {
+        m.position.set(0, 0.67, 0.115);
+        m.scale.set(1.06, 1.0, 0.62);
       });
       for (const side of [-1, 1]) {
-        this.addOutlinedMesh(this.torso, new THREE.BoxGeometry(0.145, 0.54, 0.08), this.mat(0xff6200, 0.6, 0.04), 1.045, (lapel) => {
-          lapel.position.set(side * 0.125, 0.56, 0.245);
-          lapel.rotation.z = side * 0.42;
+        this.addOutlinedMesh(this.torso, new THREE.BoxGeometry(0.135, 0.54, 0.07), this.mat(0xe64a00, 0.6, 0.04), 1.04, (lapel) => {
+          lapel.position.set(side * 0.118, 0.56, 0.215);
+          lapel.rotation.z = side * 0.4;
         });
       }
       if (typeof THREE.CircleGeometry === 'function') {
@@ -902,14 +902,14 @@ class HumanoidFighter3D {
         }
       }
     } else if (this.charId === 'itachi') {
-      // Sleek high flared Akatsuki collar
-      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.23, 0.24, 16, 1, true), shirtMat);
-      collarOut.position.y = 0.98;
+      // Sleek flared Akatsuki collar framed cleanly below jaw/chin
+      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.195, 0.17, 16, 1, true), shirtMat);
+      collarOut.position.y = 0.90;
       const collarIn = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.25, 0.22, 0.23, 16, 1, true),
+        new THREE.CylinderGeometry(0.215, 0.185, 0.16, 16, 1, true),
         this.mat(0x9e1928, 0.65, 0.05, { side: THREE.DoubleSide })
       );
-      collarIn.position.y = 0.98;
+      collarIn.position.y = 0.90;
       this.torso.add(collarOut, collarIn);
       this.meshParts.push(collarOut, collarIn);
     } else {
@@ -1123,38 +1123,42 @@ class HumanoidFighter3D {
   }
 
   addStylizedFace(skinMat) {
-    const eyeWhite = this.mat(0xf8f8f4, 0.35, 0.02);
-    const eyeDark = this.mat(0x14141b, 0.32, 0.05);
-    const mouthMat = this.mat(0x52282b, 0.55, 0.02);
+    const eyeWhite = this.mat(0xf4f4ee, 0.45, 0.0, { forceStandard: true });
+    const eyeDark = new THREE.MeshBasicMaterial({ color: 0x101016 });
+    const mouthMat = new THREE.MeshBasicMaterial({ color: 0x4e2226 });
     const isItachi = this.charId === 'itachi';
     const isGoku = this.charId === 'goku';
     const isAnimeHero = isItachi || isGoku;
-    const eyeSpread = isAnimeHero ? 0.084 : 0.15;
+    const eyeSpread = isAnimeHero ? 0.076 : 0.15;
     const eyeY = isAnimeHero ? 0.028 : 0.055;
-    const eyeZ = isAnimeHero ? 0.215 : 0.415;
-    const pupilZ = isAnimeHero ? 0.236 : 0.472;
+    const eyeZ = isAnimeHero ? 0.226 : 0.415;
+    const pupilZ = isAnimeHero ? 0.244 : 0.472;
     this.normalEyes = [];
 
     for (const side of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(isAnimeHero ? 0.036 : 0.065, 12, 10), eyeWhite);
-      eye.scale.set(1.22, 0.72, 0.58);
+      eye.scale.set(1.18, 0.72, isAnimeHero ? 0.78 : 0.58);
       eye.position.set(side * eyeSpread, eyeY, eyeZ);
 
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(isAnimeHero ? 0.02 : 0.031, 10, 8), eyeDark);
-      pupil.scale.set(0.92, 1.08, 0.5);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(isAnimeHero ? 0.021 : 0.031, 10, 8), eyeDark);
+      pupil.scale.set(0.92, 1.08, 0.68);
       pupil.position.set(side * eyeSpread, eyeY, pupilZ);
 
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.095 : 0.16, isAnimeHero ? 0.018 : 0.032, 0.026), eyeDark);
-      brow.position.set(side * eyeSpread, eyeY + (isAnimeHero ? 0.044 : 0.095), eyeZ + 0.016);
-      brow.rotation.z = side * -0.18;
-      this.head.add(eye, pupil, brow);
-      this.meshParts.push(eye, pupil, brow);
-      this.normalEyes.push(eye, pupil);
+      const lash = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.088 : 0.14, isAnimeHero ? 0.011 : 0.018, 0.024), eyeDark);
+      lash.position.set(side * eyeSpread, eyeY + (isAnimeHero ? 0.022 : 0.044), isAnimeHero ? 0.239 : eyeZ + 0.018);
+      lash.rotation.z = side * -0.14;
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.094 : 0.16, isAnimeHero ? 0.016 : 0.032, 0.024), eyeDark);
+      brow.position.set(side * eyeSpread, eyeY + (isAnimeHero ? 0.045 : 0.095), isAnimeHero ? 0.241 : eyeZ + 0.016);
+      brow.rotation.z = side * -0.22;
+      this.head.add(eye, pupil, lash, brow);
+      this.meshParts.push(eye, pupil, lash, brow);
+      this.normalEyes.push(eye, pupil, lash);
 
       if (isItachi) {
-        const groove = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.085, 0.012), this.mat(0x6d323a, 0.6, 0.02));
-        groove.position.set(side * 0.058, -0.036, 0.228);
-        groove.rotation.z = side * 0.36;
+        const groove = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.082, 0.014), new THREE.MeshBasicMaterial({ color: 0x5c262d }));
+        groove.position.set(side * 0.056, -0.034, 0.236);
+        groove.rotation.z = side * 0.34;
         this.head.add(groove);
         this.meshParts.push(groove);
       }
@@ -1162,9 +1166,9 @@ class HumanoidFighter3D {
 
     const nose = new THREE.Mesh(new THREE.ConeGeometry(isAnimeHero ? 0.022 : 0.055, isAnimeHero ? 0.072 : 0.11, 6), skinMat);
     nose.rotation.x = 0.72;
-    nose.position.set(0, isAnimeHero ? -0.028 : -0.055, isAnimeHero ? 0.246 : 0.455);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.068 : 0.12, isAnimeHero ? 0.013 : 0.025, 0.016), mouthMat);
-    mouth.position.set(0, isAnimeHero ? -0.105 : -0.19, isAnimeHero ? 0.225 : 0.434);
+    nose.position.set(0, isAnimeHero ? -0.026 : -0.055, isAnimeHero ? 0.252 : 0.455);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.068 : 0.12, isAnimeHero ? 0.012 : 0.025, 0.018), mouthMat);
+    mouth.position.set(0, isAnimeHero ? -0.102 : -0.19, isAnimeHero ? 0.224 : 0.434);
     this.head.add(nose, mouth);
     this.meshParts.push(nose, mouth);
   }
@@ -1282,9 +1286,9 @@ class HumanoidFighter3D {
     this.torso.add(shoulder);
     this.joints[`${prefix}Shoulder`] = shoulder;
 
-    const cuffMat = isGoku ? this.mat(0x1f3d73, 0.62, 0.05) : shirtMat;
-    this.addOutlinedMesh(shoulder, new THREE.SphereGeometry(isGoku ? 0.155 : (isItachi ? 0.17 : 0.24), 12, 10), cuffMat, isAnimeHero ? 1.045 : 0, (s) => {
-      s.scale.set(1.0, 0.9, 0.95);
+    const cuffMat = isGoku ? this.mat(0x162e61, 0.62, 0.05) : shirtMat;
+    this.addOutlinedMesh(shoulder, new THREE.SphereGeometry(isGoku ? 0.142 : (isItachi ? 0.165 : 0.24), 12, 10), isGoku ? skinMat : cuffMat, isAnimeHero ? 1.045 : 0, (s) => {
+      s.scale.set(0.98, 0.88, 0.92);
     });
 
     const upperLen = isAnimeHero ? 0.58 : 0.55;
@@ -1300,8 +1304,8 @@ class HumanoidFighter3D {
     this.addOutlinedMesh(shoulder, armGeo, upperMat, isAnimeHero ? 1.045 : 0);
 
     if (isGoku) {
-      this.addOutlinedMesh(shoulder, new THREE.CylinderGeometry(0.145, 0.158, 0.16, 12), cuffMat, 1.04, (cap) => {
-        cap.position.y = -0.08;
+      this.addOutlinedMesh(shoulder, new THREE.CylinderGeometry(0.135, 0.152, 0.12, 12), cuffMat, 1.035, (cap) => {
+        cap.position.y = -0.02;
       });
     }
 
@@ -1321,7 +1325,7 @@ class HumanoidFighter3D {
     this.addOutlinedMesh(elbow, forearmGeo, skinMat, isAnimeHero ? 1.045 : 0);
 
     if (isGoku) {
-      this.addOutlinedMesh(elbow, new THREE.CylinderGeometry(0.096, 0.086, 0.125, 14), this.mat(0x1f3d73, 0.6, 0.05), 1.045, (wb) => {
+      this.addOutlinedMesh(elbow, new THREE.CylinderGeometry(0.096, 0.086, 0.125, 14), this.mat(0x162e61, 0.6, 0.05), 1.045, (wb) => {
         wb.position.y = -0.45;
       });
     }
@@ -1409,13 +1413,14 @@ class HumanoidFighter3D {
   // --- FLASH IMPACT MATERIAL ---
   flashHitMaterial() {
     this.hitFlashTimer = 0.12;
+    const flashIntensity = (this.charId === 'goku' || this.charId === 'itachi') ? 0.35 : 0.95;
     this.meshParts.forEach((m) => {
       if (m.material && m.material.emissive) {
         m.material.emissive.setHex(0xff3333);
-        m.material.emissiveIntensity = 1.0;
+        m.material.emissiveIntensity = flashIntensity;
       }
     });
-    if (this.auraLight) this.auraLight.intensity = 3.0;
+    if (this.auraLight) this.auraLight.intensity = 2.4;
   }
 
   restoreMaterials() {
