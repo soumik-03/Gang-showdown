@@ -964,7 +964,7 @@ class HumanoidFighter3D {
     }
 
     // Photo-texture face disc for the original 4 arcade characters
-    if (this.config.avatar && !isAnimeHead) {
+    if (this.config.avatar && !isAnimeHero) {
       const texLoader = new THREE.TextureLoader();
       texLoader.load(this.config.avatar, (tex) => {
         tex.generateMipmaps = true;

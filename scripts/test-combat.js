@@ -555,6 +555,7 @@ function step(actor, opponent, count, delta = 0.05) {
       BufferGeometry: MockBufferGeometry, BufferAttribute: MockBufferAttribute, LatheGeometry: Geometry,
       ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, BoxGeometry: Geometry,
       PlaneGeometry: Geometry, TorusGeometry: Geometry, RingGeometry: Geometry, CircleGeometry: Geometry,
+      OctahedronGeometry: Geometry, TextureLoader: class TextureLoader { load() {} }, LinearMipmapLinearFilter: 1008,
       PointLight: class PointLight { constructor(c, i, d) { this.color = c; this.intensity = i; this.distance = d; this.position = new Vector3(); } }
     },
     Math, console
@@ -582,6 +583,17 @@ function step(actor, opponent, count, delta = 0.05) {
   itachi.head.localToWorld = (v) => new Vector3(v.x, 3.05 + v.y, v.z);
   const eyes = itachi.getEyeWorldPositions();
   assert.ok(eyes.left.y > 2.95 && eyes.right.y > 2.95, `expected 7.5-head Sharingan eye height > 2.95, got ${eyes.left.y}`);
+
+  // Also smoke-instantiate the 4 original characters (including avatar face disc path)
+  for (const ch of [
+    { id: 'detective', color: '#00d2d3', avatar: 'assets/detective.png' },
+    { id: 'wizard', color: '#3742fa', avatar: 'assets/wizard.png' },
+    { id: 'explorer', color: '#ffa502', avatar: 'assets/explorer.png' },
+    { id: 'golem', color: '#ff4757', avatar: 'assets/golem.png' }
+  ]) {
+    const m = new AnimeModel(animeScene, ch);
+    assert.equal(m.pelvisRestOffset, 0, `${ch.id} keeps original pelvisRestOffset 0`);
+  }
 }
 
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');
