@@ -45,6 +45,8 @@ class HumanoidFighter3D {
 
     // Joints dictionary & mesh parts array (must be initialized before building body!)
     this.joints = {};
+    this.handJoints = {};
+    this.gokuHairMeshes = [];
     this.meshParts = [];
     this.animTime = Math.random() * 10;
     this.currentFacing = isPlayer1 ? 1 : -1;
@@ -52,24 +54,92 @@ class HumanoidFighter3D {
     this.pelvisRestOffset = 0;
     this.hasCustomGlb = false;
 
-    // Build the 3D Humanoid Body (with GLB upgrade when provided)
+    // Build sculpted 3D Humanoid Body & 5-finger articulated hands
     this.buildHumanoidBody();
-    if (this.charId === 'goku' && this.config.modelPath && typeof THREE !== 'undefined' && typeof THREE.GLTFLoader === 'function') {
-      this.loadCustomGlb(this.config.modelPath);
-    }
 
     // Aura lighting & Combat VFX
     this.buildAuraLight();
     this.buildCombatVFX();
   }
 
-  // --- MATERIAL HELPER ---
+  // --- MATERIAL & PROCEDURAL SCULPT HELPERS ---
   mat(color, roughness = 0.55, metalness = 0.15) {
-    return new THREE.MeshStandardMaterial({
-      color: color,
-      roughness: roughness,
-      metalness: metalness
-    });
+    if (typeof THREE !== 'undefined' && typeof THREE.MeshStandardMaterial === 'function') {
+      return new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: roughness,
+        metalness: metalness
+      });
+    }
+    return new THREE.MeshBasicMaterial({ color: color });
+  }
+
+  latheGeo(profilePairs, segs = 16) {
+    if (typeof THREE !== 'undefined' && typeof THREE.LatheGeometry === 'function' && typeof THREE.Vector2 === 'function') {
+      const pts = profilePairs.map(([r, y]) => new THREE.Vector2(r, y));
+      return new THREE.LatheGeometry(pts, segs);
+    }
+    const maxR = Math.max(...profilePairs.map(p => p[0]));
+    const minY = Math.min(...profilePairs.map(p => p[1]));
+    const maxY = Math.max(...profilePairs.map(p => p[1]));
+    return new THREE.CylinderGeometry(maxR * 0.9, maxR * 0.8, Math.max(0.1, maxY - minY), segs);
+  }
+
+  getKanjiCrestTex(isFront = false) {
+    if (typeof document === 'undefined' || !document.createElement || typeof THREE.CanvasTexture !== 'function') return null;
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f06818';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.beginPath();
+    ctx.arc(128, 128, isFront ? 96 : 108, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8f9fa';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#18181f';
+    ctx.stroke();
+    ctx.fillStyle = '#141418';
+    ctx.font = `900 ${isFront ? 124 : 142}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('悟', 128, 134);
+    const tex = new THREE.CanvasTexture(c);
+    return tex;
+  }
+
+  getAkatsukiCoatTex() {
+    if (typeof document === 'undefined' || !document.createElement || typeof THREE.CanvasTexture !== 'function') return null;
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#16151c';
+    ctx.fillRect(0, 0, 512, 256);
+    const drawCloud = (cx, cy, sc) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sc, sc);
+      ctx.beginPath();
+      ctx.moveTo(-42, 12);
+      ctx.bezierCurveTo(-50, -14, -22, -28, -4, -14);
+      ctx.bezierCurveTo(6, -32, 34, -26, 36, -6);
+      ctx.bezierCurveTo(52, -4, 52, 20, 30, 20);
+      ctx.lineTo(-26, 20);
+      ctx.closePath();
+      ctx.fillStyle = '#d42038';
+      ctx.fill();
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = '#f4f5f7';
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawCloud(96, 86, 0.85);
+    drawCloud(256, 152, 0.95);
+    drawCloud(416, 78, 0.85);
+    drawCloud(150, 210, 0.65);
+    drawCloud(365, 205, 0.65);
+    const tex = new THREE.CanvasTexture(c);
+    return tex;
   }
 
   // --- DYNAMIC FLOOR CONTACT SHADOW ---
@@ -222,7 +292,8 @@ class HumanoidFighter3D {
 
     const makeEye = (side) => {
       const eyeHolder = new THREE.Group();
-      eyeHolder.position.set(side * 0.078, 0.044, 0.484);
+      eyeHolder.position.set(side * 0.132, 0.052, 0.436);
+      eyeHolder.rotation.y = side * 0.16;
       const iris = new THREE.Mesh(irisGeo, irisMat);
       iris.renderOrder = 3;
       const glow = new THREE.Mesh(ringGeo, glowMat);
@@ -266,9 +337,9 @@ class HumanoidFighter3D {
       this.head.updateWorldMatrix(true, false);
     }
     return {
-      center: this.head.localToWorld(new THREE.Vector3(0, 0.044, 0.495)),
-      left: this.head.localToWorld(new THREE.Vector3(-0.078, 0.044, 0.495)),
-      right: this.head.localToWorld(new THREE.Vector3(0.078, 0.044, 0.495))
+      center: this.head.localToWorld(new THREE.Vector3(0, 0.052, 0.44)),
+      left: this.head.localToWorld(new THREE.Vector3(-0.132, 0.052, 0.44)),
+      right: this.head.localToWorld(new THREE.Vector3(0.132, 0.052, 0.44))
     };
   }
 
@@ -607,60 +678,170 @@ class HumanoidFighter3D {
       shoeCol = 0x1e272e;
       hairCol = 0xff4757;   // Molten magma crest
     } else if (this.charId === 'goku') {
-      clothCol1 = 0xf07820; clothCol2 = 0x2368d8; shoeCol = 0x203d94; hairCol = 0x191719;
+      skinCol = 0xf5c8a2; clothCol1 = 0xf26410; clothCol2 = 0xf26410; shoeCol = 0x1a3a73; hairCol = 0x18181f;
     } else if (this.charId === 'itachi') {
-      clothCol1 = 0x17171d; clothCol2 = 0x292833; shoeCol = 0x121218; hairCol = 0x151318;
+      skinCol = 0xf3cab2; clothCol1 = 0x17171f; clothCol2 = 0x24242f; shoeCol = 0x14141c; hairCol = 0x15141b;
     }
 
-    const skinMat = this.mat(skinCol, 0.55, 0.05);
-    const shirtMat = this.mat(clothCol1, 0.6, 0.05);
-    const pantsMat = this.mat(clothCol2, 0.65, 0.05);
-    const shoeMat = this.mat(shoeCol, 0.45, 0.2);
-    const hairMat = this.mat(hairCol, 0.8, 0.05);
+    const skinMat = this.mat(skinCol, 0.56, 0.04);
+    const coatTex = this.charId === 'itachi' ? this.getAkatsukiCoatTex() : null;
+    const shirtMat = coatTex && typeof THREE.MeshStandardMaterial === 'function'
+      ? new THREE.MeshStandardMaterial({ map: coatTex, roughness: 0.68, metalness: 0.04 })
+      : this.mat(clothCol1, 0.62, 0.05);
+    const pantsMat = this.mat(clothCol2, 0.65, 0.04);
+    const shoeMat = this.mat(shoeCol, 0.45, 0.16);
+    const hairMat = this.mat(hairCol, 0.72, 0.06);
     this.baseHairCol = hairCol;
     this.hairMat = hairMat;
 
-    // 1. Pelvis / Hips (Root of humanoid skeletal hierarchy at Y = 1.45)
+    // 1. Pelvis / Hips (Contoured athletic hip waist at Y = 1.45)
     this.pelvis = new THREE.Group();
     this.pelvis.position.y = 1.45;
     this.modelGroup.add(this.pelvis);
     this.joints.pelvis = this.pelvis;
 
-    // Pelvis cloth mesh (pants waist)
-    const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.44, 0.35, 12), pantsMat);
+    const pelvisGeo = this.latheGeo([
+      [0.34, -0.2], [0.43, -0.1], [0.44, 0.06], [0.39, 0.19]
+    ], 18);
+    const pelvisMesh = new THREE.Mesh(pelvisGeo, pantsMat);
+    pelvisMesh.scale.set(1.06, 1.0, 0.78);
     pelvisMesh.castShadow = true;
     pelvisMesh.receiveShadow = true;
     this.pelvis.add(pelvisMesh);
     this.meshParts.push(pelvisMesh);
 
-    // 2. Torso & Chest (Waist to neck)
+    if (this.charId === 'goku') {
+      const obiMat = this.mat(0x1a3a73, 0.62, 0.05);
+      const beltBand = new THREE.Mesh(new THREE.CylinderGeometry(0.425, 0.425, 0.18, 18), obiMat);
+      beltBand.position.y = 0.14;
+      beltBand.scale.set(1.05, 1.0, 0.8);
+      beltBand.castShadow = true;
+      this.pelvis.add(beltBand);
+      this.meshParts.push(beltBand);
+
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), obiMat);
+      knot.position.set(-0.22, 0.14, 0.31);
+      this.pelvis.add(knot);
+      this.meshParts.push(knot);
+
+      // Dual hanging blue obi sash belt tails on left hip (animated dynamically)
+      const makeSashTail = (len, xOff, zRot) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(-0.22 + xOff, 0.12, 0.3);
+        const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.085, len, 0.03), obiMat);
+        ribbon.position.y = -len * 0.5;
+        ribbon.rotation.z = zRot;
+        pivot.add(ribbon);
+        this.pelvis.add(pivot);
+        this.meshParts.push(ribbon);
+        return pivot;
+      };
+      this.gokuSashL = makeSashTail(0.48, -0.04, 0.12);
+      this.gokuSashR = makeSashTail(0.42, 0.05, -0.1);
+    } else if (this.charId === 'itachi') {
+      // Draped Akatsuki coat skirt panels flanking thighs & back
+      this.itachiCoatFlaps = [];
+      const skirtConfigs = [
+        { x: -0.44, z: 0.05, rz: -0.14, ry: -0.25, w: 0.1, d: 0.56 },
+        { x: 0.44, z: 0.05, rz: 0.14, ry: 0.25, w: 0.1, d: 0.56 },
+        { x: 0, z: -0.34, rx: 0.14, w: 0.86, d: 0.08 }
+      ];
+      skirtConfigs.forEach((sc) => {
+        const flap = new THREE.Group();
+        flap.position.set(sc.x, 0.1, sc.z);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(sc.w, 0.62, sc.d), shirtMat);
+        panel.position.y = -0.31;
+        panel.rotation.z = sc.rz || 0;
+        panel.rotation.x = sc.rx || 0;
+        panel.rotation.y = sc.ry || 0;
+        flap.add(panel);
+        this.pelvis.add(flap);
+        this.meshParts.push(panel);
+        this.itachiCoatFlaps.push(flap);
+      });
+    }
+
+    // 2. Contoured Athletic Torso & Chest (V-taper waist -> broad chest/lats -> shoulders)
     this.torso = new THREE.Group();
     this.torso.position.y = 0.2;
     this.pelvis.add(this.torso);
     this.joints.torso = this.torso;
 
-    // Kurta / Coat Body
-    const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 0.85, 12), shirtMat);
-    torsoMesh.position.y = 0.42;
+    const torsoGeo = this.latheGeo([
+      [0.37, 0.0], [0.4, 0.22], [0.49, 0.54], [0.52, 0.76], [0.34, 0.89]
+    ], 18);
+    const torsoMesh = new THREE.Mesh(torsoGeo, shirtMat);
+    torsoMesh.scale.set(1.08, 1.0, 0.76);
     torsoMesh.castShadow = true;
     torsoMesh.receiveShadow = true;
     this.torso.add(torsoMesh);
     this.meshParts.push(torsoMesh);
 
-    // Collar detail
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.12, 12), shirtMat);
-    collar.position.y = 0.85;
-    collar.castShadow = true;
-    this.torso.add(collar);
-    this.meshParts.push(collar);
+    if (this.charId === 'goku') {
+      const navyMat = this.mat(0x1a3a73, 0.62, 0.05);
+      // Muscular upper chest skin V-neck + navy undershirt crew neck
+      const upperChestSkin = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), skinMat);
+      upperChestSkin.position.set(0, 0.72, 0.22);
+      upperChestSkin.scale.set(1.1, 0.72, 0.75);
+      const undershirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.36, 14), navyMat);
+      undershirt.position.set(0, 0.62, 0.21);
+      undershirt.scale.set(1.1, 1.0, 0.72);
+      // Diagonal overlapping orange gi lapels
+      for (const side of [-1, 1]) {
+        const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.56, 0.12), this.mat(0xf26410, 0.6, 0.04));
+        lapel.position.set(side * 0.16, 0.52, 0.35);
+        lapel.rotation.z = side * 0.42;
+        this.torso.add(lapel);
+        this.meshParts.push(lapel);
+      }
+      this.torso.add(upperChestSkin, undershirt);
+      this.meshParts.push(upperChestSkin, undershirt);
 
-    // 3. Neck & Head
+      // Front-left chest & Back center '悟' Kanji emblems
+      if (typeof THREE.CircleGeometry === 'function') {
+        const backTex = this.getKanjiCrestTex(false);
+        const frontTex = this.getKanjiCrestTex(true);
+        if (backTex) {
+          const backBadge = new THREE.Mesh(new THREE.CircleGeometry(0.21, 20), new THREE.MeshBasicMaterial({ map: backTex }));
+          backBadge.position.set(0, 0.54, -0.39);
+          backBadge.rotation.y = Math.PI;
+          this.torso.add(backBadge);
+          this.meshParts.push(backBadge);
+        }
+        if (frontTex) {
+          const frontBadge = new THREE.Mesh(new THREE.CircleGeometry(0.085, 16), new THREE.MeshBasicMaterial({ map: frontTex }));
+          frontBadge.position.set(-0.26, 0.62, 0.39);
+          this.torso.add(frontBadge);
+          this.meshParts.push(frontBadge);
+        }
+      }
+    } else if (this.charId === 'itachi') {
+      // High flared Akatsuki collar (black exterior + crimson inside lining)
+      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.33, 0.28, 16, 1, true), shirtMat);
+      collarOut.position.y = 0.94;
+      const collarIn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.355, 0.315, 0.27, 16, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x9e1928, roughness: 0.65, side: THREE.DoubleSide })
+      );
+      collarIn.position.y = 0.94;
+      this.torso.add(collarOut, collarIn);
+      this.meshParts.push(collarOut, collarIn);
+    } else {
+      // Collar detail for other roster characters
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.12, 14), shirtMat);
+      collar.position.y = 0.85;
+      collar.castShadow = true;
+      this.torso.add(collar);
+      this.meshParts.push(collar);
+    }
+
+    // 3. Neck & Sculpted 3D Head (jawline, chin, cheekbones, ears)
     this.neck = new THREE.Group();
     this.neck.position.y = 0.88;
     this.torso.add(this.neck);
     this.joints.neck = this.neck;
 
-    const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.22, 10), skinMat);
+    const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.185, 0.24, 12), skinMat);
     neckMesh.position.y = 0.11;
     neckMesh.castShadow = true;
     this.neck.add(neckMesh);
@@ -671,15 +852,31 @@ class HumanoidFighter3D {
     this.neck.add(this.head);
     this.joints.head = this.head;
 
-    // 3D Human Head Geometry
-    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.44, 24, 20), skinMat);
-    headSphere.scale.set(1.0, 1.15, 1.05);
+    const isAnimeHead = this.charId === 'goku' || this.charId === 'itachi';
+    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(isAnimeHead ? 0.4 : 0.44, 24, 20), skinMat);
+    headSphere.scale.set(isAnimeHead ? 0.94 : 1.0, isAnimeHead ? 1.06 : 1.15, isAnimeHead ? 1.0 : 1.05);
     headSphere.castShadow = true;
     this.head.add(headSphere);
     this.meshParts.push(headSphere);
 
-    // Expressive Photo-Texture Face Disc (wraps cleanly over head without cutting in)
-    if (this.config.avatar) {
+    if (isAnimeHead) {
+      // Sculpted jawline & chin + ears for natural anime human profile
+      const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), skinMat);
+      jaw.position.set(0, -0.18, 0.08);
+      jaw.scale.set(0.84, 0.88, 0.92);
+      this.head.add(jaw);
+      this.meshParts.push(jaw);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skinMat);
+        ear.position.set(side * 0.37, 0.0, 0.0);
+        ear.scale.set(0.45, 0.95, 0.65);
+        this.head.add(ear);
+        this.meshParts.push(ear);
+      }
+    }
+
+    // Photo-texture face disc for the original 4 arcade characters
+    if (this.config.avatar && !isAnimeHead) {
       const texLoader = new THREE.TextureLoader();
       texLoader.load(this.config.avatar, (tex) => {
         tex.generateMipmaps = true;
@@ -694,7 +891,6 @@ class HumanoidFighter3D {
         });
         const faceDisc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 32), faceMat);
         faceDisc.position.set(0, 0.05, 0.47);
-        if (this.hasCustomGlb) return;
         this.faceDisc = faceDisc;
         this.head.add(faceDisc);
       });
@@ -758,27 +954,68 @@ class HumanoidFighter3D {
       this.head.add(horn1, horn2);
       this.meshParts.push(horn1, horn2);
     } else if (this.charId === 'goku') {
-      const spikes = [];
-      for (let i = 0; i < 7; i++) {
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.62 + (i % 3) * 0.1, 7), hairMat);
-        const angle = i * Math.PI * 2 / 7;
-        spike.position.set(Math.cos(angle) * 0.3, 0.36 + (i % 2) * 0.06, Math.sin(angle) * 0.15);
-        spike.rotation.z = -Math.cos(angle) * 0.42;
-        this.head.add(spike); spikes.push(spike);
-      }
-      this.meshParts.push(...spikes);
+      // Layered crown hair volume + 11 iconic asymmetrical Saiyan spikes + front forehead bangs
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.41, 14, 12), hairMat);
+      crown.position.set(0, 0.14, -0.05);
+      crown.scale.set(1.02, 0.84, 1.02);
+      this.head.add(crown);
+      this.meshParts.push(crown);
+
+      const gokuSpikes = [
+        // 3 sweeping upper-left signature spikes
+        { p: [-0.26, 0.56, -0.04], r: [0.1, 0.0, 0.68], s: [0.22, 0.72] },
+        { p: [-0.42, 0.4, -0.05], r: [0.12, 0.0, 0.96], s: [0.2, 0.68] },
+        { p: [-0.36, 0.18, -0.06], r: [0.08, 0.0, 1.24], s: [0.16, 0.52] },
+        // Top peak center spike
+        { p: [0.02, 0.6, -0.06], r: [-0.14, 0.0, 0.18], s: [0.21, 0.66] },
+        // 3 sharp right-side flared spikes
+        { p: [0.34, 0.42, -0.05], r: [0.1, 0.0, -0.82], s: [0.19, 0.6] },
+        { p: [0.42, 0.22, -0.06], r: [0.08, 0.0, -1.16], s: [0.17, 0.54] },
+        { p: [0.34, 0.05, -0.08], r: [0.1, 0.0, -1.35], s: [0.15, 0.44] },
+        // 2 back/nape spikes for realistic 3D turnaround depth
+        { p: [-0.14, 0.36, -0.34], r: [-0.72, 0.0, 0.35], s: [0.22, 0.58] },
+        { p: [0.16, 0.34, -0.34], r: [-0.75, 0.0, -0.32], s: [0.21, 0.56] },
+        // 3 sharp bangs hanging across forehead above brows
+        { p: [-0.1, 0.2, 0.39], r: [2.52, 0.0, 0.22], s: [0.095, 0.34] },
+        { p: [0.03, 0.22, 0.4], r: [2.48, 0.0, -0.08], s: [0.1, 0.36] },
+        { p: [0.15, 0.19, 0.37], r: [2.52, 0.0, -0.3], s: [0.085, 0.3] }
+      ];
+      gokuSpikes.forEach((cfg) => {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(cfg.s[0], cfg.s[1], 7), hairMat);
+        spike.position.set(cfg.p[0], cfg.p[1], cfg.p[2]);
+        spike.rotation.set(cfg.r[0], cfg.r[1], cfg.r[2]);
+        spike.castShadow = true;
+        this.head.add(spike);
+        this.meshParts.push(spike);
+      });
       this.addStylizedFace(skinMat);
     } else if (this.charId === 'itachi') {
-      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.43, 16, 12), hairMat);
-      hairCap.position.set(0, 0.12, -0.12);
-      hairCap.scale.set(1.02, 0.86, 0.92);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.17, 0.16), this.mat(0x383841, 0.5, 0.25));
-      band.position.set(0, 0.3, 0.34);
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.13, 0.045), this.mat(0x8d8b91, 0.4, 0.55));
-      plate.position.set(0, 0.3, 0.43);
-      const fringe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.16), hairMat);
-      fringe.position.set(0.29, -0.08, 0.3);
-      this.head.add(hairCap, band, plate, fringe); this.meshParts.push(hairCap, band, plate, fringe);
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.415, 16, 12), hairMat);
+      hairCap.position.set(0, 0.13, -0.06);
+      hairCap.scale.set(1.0, 0.88, 0.98);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.41, 0.15, 18), this.mat(0x2e2e38, 0.55, 0.2));
+      band.position.set(0, 0.26, 0.01);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.125, 0.05), this.mat(0x9ca3af, 0.35, 0.65));
+      plate.position.set(0, 0.26, 0.415);
+      // Crossed-out Konoha slash across metal headband plate
+      const slash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.015), this.mat(0x18181f, 0.5, 0.4));
+      slash.position.set(0, 0.26, 0.442);
+      slash.rotation.z = 0.22;
+
+      // Signature cheek-framing dark hair locks (both sides) + low back ponytail
+      for (const side of [-1, 1]) {
+        const lock = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.56, 7), hairMat);
+        lock.position.set(side * 0.29, -0.04, 0.27);
+        lock.rotation.x = Math.PI - 0.14;
+        lock.rotation.z = side * 0.08;
+        this.head.add(lock);
+        this.meshParts.push(lock);
+      }
+      const ponytail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 8), hairMat);
+      ponytail.position.set(0, -0.14, -0.38);
+      ponytail.rotation.x = Math.PI + 0.35;
+      this.head.add(hairCap, band, plate, slash, ponytail);
+      this.meshParts.push(hairCap, band, plate, slash, ponytail);
       this.addStylizedFace(skinMat);
     } else {
       // Default Stylized Hair
@@ -790,126 +1027,314 @@ class HumanoidFighter3D {
       this.meshParts.push(hairMesh);
     }
 
-    // 4. Arms & Hands (Left & Right)
+    // 4. Muscular Arms & Articulated 5-Finger Human Hands (Left & Right)
     this.buildArm(1, shirtMat, skinMat);  // Right Arm (X > 0)
     this.buildArm(-1, shirtMat, skinMat); // Left Arm (X < 0)
 
-    // 5. Legs & Shoes (Left & Right)
+    // 5. Anatomical Legs & Detailed Footwear (Left & Right)
     this.buildLeg(1, pantsMat, shoeMat);  // Right Leg (X > 0)
     this.buildLeg(-1, pantsMat, shoeMat); // Left Leg (X < 0)
   }
 
   addStylizedFace(skinMat) {
-    const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xf8f8f4, roughness: 0.35 });
-    const eyeDark = new THREE.MeshStandardMaterial({ color: 0x17171d, roughness: 0.32 });
-    const mouthMat = new THREE.MeshStandardMaterial({ color: 0x4a2528, roughness: 0.55 });
+    const eyeWhite = this.mat(0xf8f8f4, 0.35, 0.02);
+    const eyeDark = this.mat(0x16161d, 0.32, 0.05);
+    const mouthMat = this.mat(0x52282b, 0.55, 0.02);
     const isItachi = this.charId === 'itachi';
-    const eyeSpread = isItachi ? 0.078 : 0.15;
-    const eyeY = isItachi ? 0.044 : 0.055;
+    const isGoku = this.charId === 'goku';
+    const eyeSpread = (isItachi || isGoku) ? 0.132 : 0.15;
+    const eyeY = (isItachi || isGoku) ? 0.052 : 0.055;
+    const eyeZ = (isItachi || isGoku) ? 0.372 : 0.415;
+    const pupilZ = (isItachi || isGoku) ? 0.416 : 0.472;
     this.normalEyes = [];
+
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(isItachi ? 0.05 : 0.065, 12, 10), eyeWhite);
-      eye.position.set(side * eyeSpread, eyeY, isItachi ? 0.432 : 0.415);
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(isItachi ? 0.032 : 0.031, 10, 8), eyeDark);
-      pupil.position.set(side * eyeSpread, isItachi ? 0.044 : 0.052, isItachi ? 0.474 : 0.472);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(isItachi ? 0.12 : 0.16, 0.032, 0.045), eyeDark);
-      brow.position.set(side * eyeSpread, isItachi ? 0.115 : 0.15, isItachi ? 0.435 : 0.418);
-      brow.rotation.z = side * -0.08;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), eyeWhite);
+      eye.scale.set(1.18, 0.82, 0.65);
+      eye.position.set(side * eyeSpread, eyeY, eyeZ);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), eyeDark);
+      pupil.scale.set(0.95, 1.05, 0.5);
+      pupil.position.set(side * eyeSpread, eyeY, pupilZ);
+
+      // Sharp determined anime eyebrows angled slightly inward
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.028, 0.042), eyeDark);
+      brow.position.set(side * eyeSpread, eyeY + 0.072, eyeZ + 0.025);
+      brow.rotation.z = side * -0.14;
       this.head.add(eye, pupil, brow);
       this.meshParts.push(eye, pupil, brow);
       this.normalEyes.push(eye, pupil);
+
+      if (isItachi) {
+        // Iconic diagonal Uchiha tear-trough lines below inner eyes
+        const groove = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.14, 0.018), this.mat(0x6d323a, 0.6, 0.02));
+        groove.position.set(side * 0.095, -0.055, 0.4);
+        groove.rotation.z = side * 0.38;
+        this.head.add(groove);
+        this.meshParts.push(groove);
+      }
     }
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), skinMat);
-    nose.scale.set(0.78, 1.05, 0.75);
-    nose.position.set(0, -0.055, 0.455);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.025), mouthMat);
-    mouth.position.set(0, -0.19, 0.434);
+
+    // Sculpted anime nose ridge & calm determined mouth
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.11, 6), skinMat);
+    nose.rotation.x = 0.72;
+    nose.position.set(0, -0.045, 0.425);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.022), mouthMat);
+    mouth.position.set(0, -0.175, 0.395);
     this.head.add(nose, mouth);
     this.meshParts.push(nose, mouth);
   }
 
-  // --- BUILD ARTICULATED 3D ARM ---
+  // --- BUILD ARTICULATED 5-FINGER HUMAN HAND ---
+  buildHand(side, skinMat) {
+    const prefix = side === 1 ? 'right' : 'left';
+    const handGroup = new THREE.Group();
+    handGroup.position.set(0, -0.49, 0.01);
+
+    // Sculpted Palm & Knuckle Ridge
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), skinMat);
+    palm.scale.set(0.88, 1.05, 0.46);
+    palm.position.y = -0.065;
+    palm.castShadow = true;
+    handGroup.add(palm);
+    this.meshParts.push(palm);
+
+    // Thumb (2 segments) on inner-front edge of palm
+    const thumbProx = new THREE.Group();
+    thumbProx.position.set(-side * 0.072, -0.045, 0.032);
+    const thumbLen1 = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.019, 0.075, 8), skinMat);
+    thumbLen1.position.y = -0.038;
+    thumbProx.add(thumbLen1);
+    const thumbDist = new THREE.Group();
+    thumbDist.position.y = -0.072;
+    const thumbLen2 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.062, 8), skinMat);
+    thumbLen2.position.y = -0.03;
+    thumbDist.add(thumbLen2);
+    thumbProx.add(thumbDist);
+    handGroup.add(thumbProx);
+    this.meshParts.push(thumbLen1, thumbLen2);
+
+    // 4 Articulated Fingers (Index, Middle, Ring, Pinky) each with knuckle + tip phalanx
+    const fingerSpecs = [
+      { name: 'index',  x: -side * 0.056, r: 0.02,  l1: 0.088, l2: 0.072 },
+      { name: 'middle', x: -side * 0.018, r: 0.021, l1: 0.098, l2: 0.08  },
+      { name: 'ring',   x:  side * 0.02,  r: 0.02,  l1: 0.09,  l2: 0.074 },
+      { name: 'pinky',  x:  side * 0.055, r: 0.017, l1: 0.072, l2: 0.058 }
+    ];
+    const fingers = [];
+    fingerSpecs.forEach((f) => {
+      const prox = new THREE.Group();
+      prox.position.set(f.x, -0.145, 0.008);
+      const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(f.r, f.r * 0.86, f.l1, 8), skinMat);
+      seg1.position.y = -f.l1 * 0.5;
+      seg1.castShadow = true;
+      prox.add(seg1);
+
+      const dist = new THREE.Group();
+      dist.position.y = -f.l1;
+      const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(f.r * 0.85, f.r * 0.68, f.l2, 8), skinMat);
+      seg2.position.y = -f.l2 * 0.5;
+      dist.add(seg2);
+
+      prox.add(dist);
+      handGroup.add(prox);
+      this.meshParts.push(seg1, seg2);
+      fingers.push({ name: f.name, prox, dist });
+    });
+
+    this.handJoints[prefix] = { group: handGroup, thumbProx, thumbDist, fingers };
+    return handGroup;
+  }
+
+  updateHandPose(side, mode = 'fist', factor = 0.6) {
+    const prefix = side === 1 ? 'right' : 'left';
+    const h = this.handJoints && this.handJoints[prefix];
+    if (!h) return;
+
+    // Angles in local hand space (-Y fingers, +Z palm face): positive X curls fingers forward/inward!
+    let curls = [1.45, 1.48, 1.48, 1.45]; // fist
+    let thumbZ = side * 0.55;
+    let thumbX = 0.95;
+    let thumbTipX = 0.85;
+
+    if (mode === 'open') {
+      curls = [0.12, 0.14, 0.16, 0.18];
+      thumbZ = -side * 0.35;
+      thumbX = 0.15;
+      thumbTipX = 0.1;
+    } else if (mode === 'seal') {
+      // Itachi 2-finger Shinobi Seal: Index & Middle straight up, Ring & Pinky folded
+      curls = [0.08, 0.08, 1.52, 1.55];
+      thumbZ = side * 0.72;
+      thumbX = 0.88;
+      thumbTipX = 0.75;
+    } else if (mode === 'relax') {
+      curls = [0.52, 0.58, 0.65, 0.72];
+      thumbZ = side * 0.2;
+      thumbX = 0.45;
+      thumbTipX = 0.35;
+    }
+
+    h.fingers.forEach((f, idx) => {
+      const c = curls[idx];
+      f.prox.rotation.x += (c - f.prox.rotation.x) * factor;
+      f.dist.rotation.x += (c * 0.92 - f.dist.rotation.x) * factor;
+    });
+    h.thumbProx.rotation.x += (thumbX - h.thumbProx.rotation.x) * factor;
+    h.thumbProx.rotation.z += (thumbZ - h.thumbProx.rotation.z) * factor;
+    h.thumbDist.rotation.x += (thumbTipX - h.thumbDist.rotation.x) * factor;
+  }
+
+  // --- BUILD CONTOURED MUSCULAR ARM & 5-FINGER HAND ---
   buildArm(side, shirtMat, skinMat) {
     const isRight = side === 1;
     const prefix = isRight ? 'right' : 'left';
+    const isGoku = this.charId === 'goku';
+    const isItachi = this.charId === 'itachi';
 
     // Shoulder Pivot
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.62, 0.72, 0);
+    shoulder.position.set(side * 0.6, 0.72, 0);
     this.torso.add(shoulder);
     this.joints[`${prefix}Shoulder`] = shoulder;
 
-    // Shoulder cloth sleeve
-    const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), shirtMat);
+    // Deltoid shoulder sleeve / cuff
+    const cuffMat = isGoku ? this.mat(0x1a3a73, 0.62, 0.05) : shirtMat;
+    const sleeve = new THREE.Mesh(new THREE.SphereGeometry(isGoku ? 0.21 : 0.23, 12, 10), cuffMat);
+    sleeve.scale.set(1.0, 0.9, 0.95);
     sleeve.castShadow = true;
     shoulder.add(sleeve);
     this.meshParts.push(sleeve);
 
-    // Upper Arm
-    const upperArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.55, 14), shirtMat);
-    upperArmMesh.position.y = -0.28;
+    // Muscular contoured Upper Arm (Lathe bicep/tricep taper; bare skin on Goku, wide sleeve on Itachi)
+    const upperMat = isGoku ? skinMat : shirtMat;
+    const armGeo = this.latheGeo(
+      isItachi
+        ? [[0.2, -0.52], [0.21, -0.32], [0.18, -0.14], [0.17, 0.0]]
+        : [[0.13, -0.54], [0.16, -0.35], [0.185, -0.18], [0.165, 0.0]],
+      14
+    );
+    const upperArmMesh = new THREE.Mesh(armGeo, upperMat);
     upperArmMesh.castShadow = true;
     shoulder.add(upperArmMesh);
     this.meshParts.push(upperArmMesh);
 
+    if (isGoku) {
+      // Short blue undershirt sleeve cap over deltoid
+      const capSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.18, 12), cuffMat);
+      capSleeve.position.y = -0.09;
+      shoulder.add(capSleeve);
+      this.meshParts.push(capSleeve);
+    }
+
     // Elbow Pivot
     const elbow = new THREE.Group();
-    elbow.position.y = -0.55;
+    elbow.position.y = -0.54;
     shoulder.add(elbow);
     this.joints[`${prefix}Elbow`] = elbow;
 
-    // Forearm
-    const forearmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.5, 14), skinMat);
-    forearmMesh.position.y = -0.25;
+    // Contoured Muscular Forearm (Lathe flexor curve tapering neatly to wrist)
+    const forearmGeo = this.latheGeo([
+      [0.095, -0.49], [0.118, -0.34], [0.15, -0.16], [0.13, 0.0]
+    ], 14);
+    const forearmMesh = new THREE.Mesh(forearmGeo, skinMat);
     forearmMesh.castShadow = true;
     elbow.add(forearmMesh);
     this.meshParts.push(forearmMesh);
 
-    // 3D Fist / Hand
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.22), skinMat);
-    hand.position.set(0, -0.52, 0.02);
-    hand.castShadow = true;
-    elbow.add(hand);
-    this.meshParts.push(hand);
+    if (isGoku) {
+      // Navy blue martial arts wristband
+      const wristband = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.105, 0.13, 14), this.mat(0x1a3a73, 0.6, 0.05));
+      wristband.position.y = -0.41;
+      elbow.add(wristband);
+      this.meshParts.push(wristband);
+    }
+
+    // Real 5-Finger Articulated Hand
+    const handGroup = this.buildHand(side, skinMat);
+    elbow.add(handGroup);
   }
 
-  // --- BUILD ARTICULATED 3D LEG ---
+  // --- BUILD CONTOURED LEG & SCULPTED BOOT ---
   buildLeg(side, pantsMat, shoeMat) {
     const isRight = side === 1;
     const prefix = isRight ? 'right' : 'left';
+    const isGoku = this.charId === 'goku';
 
     // Hip Pivot
     const hip = new THREE.Group();
-    hip.position.set(side * 0.32, -0.15, 0);
+    hip.position.set(side * 0.31, -0.14, 0);
     this.pelvis.add(hip);
     this.joints[`${prefix}Hip`] = hip;
 
-    // Thigh (Pants)
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.68, 14), pantsMat);
-    thigh.position.y = -0.34;
+    // Sculpted Thigh (baggy gi trousers on Goku, athletic taper on others)
+    const thighGeo = this.latheGeo(
+      isGoku
+        ? [[0.19, -0.66], [0.25, -0.42], [0.28, -0.18], [0.25, 0.0]]
+        : [[0.17, -0.66], [0.21, -0.38], [0.245, -0.15], [0.23, 0.0]],
+      16
+    );
+    const thigh = new THREE.Mesh(thighGeo, pantsMat);
     thigh.castShadow = true;
     hip.add(thigh);
     this.meshParts.push(thigh);
 
-    // Knee Pivot
-    const knee = new THREE.Group();
-    knee.position.y = -0.68;
-    hip.add(knee);
-    this.joints[`${prefix}Knee`] = knee;
+    // Knee Cap Sphere for smooth bend
+    const kneePivot = new THREE.Group();
+    kneePivot.position.y = -0.67;
+    hip.add(kneePivot);
+    this.joints[`${prefix}Knee`] = kneePivot;
 
-    // Calf / Lower Leg (Pants cuffs)
-    const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.65, 14), pantsMat);
-    calf.position.y = -0.32;
-    calf.castShadow = true;
-    knee.add(calf);
-    this.meshParts.push(calf);
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(isGoku ? 0.195 : 0.17, 10, 8), pantsMat);
+    kneePivot.add(kneeCap);
+    this.meshParts.push(kneeCap);
 
-    // 3D Shoe / Sandal (Peshawari / leather brawler footwear)
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.55), shoeMat);
-    shoe.position.set(0, -0.68, 0.12);
-    shoe.castShadow = true;
-    knee.add(shoe);
-    this.meshParts.push(shoe);
+    // Contoured Lower Leg (cuffed orange gi + boot shaft on Goku, tapered calf on others)
+    if (isGoku) {
+      const upperCalf = new THREE.Mesh(this.latheGeo([[0.15, -0.28], [0.22, -0.16], [0.21, -0.02]], 14), pantsMat);
+      upperCalf.castShadow = true;
+      const bootShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.145, 0.36, 14), shoeMat);
+      bootShaft.position.y = -0.46;
+      bootShaft.castShadow = true;
+      const goldTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.173, 0.173, 0.045, 14), this.mat(0xf1b82d, 0.45, 0.25));
+      goldTrim.position.y = -0.29;
+      const goldStripe = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.34, 0.04), this.mat(0xf1b82d, 0.45, 0.25));
+      goldStripe.position.set(0, -0.46, 0.155);
+      const redCord = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.018, 6, 16), this.mat(0xc1272d, 0.5, 0.1));
+      redCord.rotation.x = Math.PI / 2;
+      redCord.position.y = -0.58;
+      kneePivot.add(upperCalf, bootShaft, goldTrim, goldStripe, redCord);
+      this.meshParts.push(upperCalf, bootShaft, goldTrim, goldStripe, redCord);
+    } else {
+      const calfGeo = this.latheGeo([[0.125, -0.63], [0.165, -0.36], [0.195, -0.16], [0.17, 0.0]], 14);
+      const calf = new THREE.Mesh(calfGeo, pantsMat);
+      calf.castShadow = true;
+      kneePivot.add(calf);
+      this.meshParts.push(calf);
+    }
+
+    // Sculpted Foot & Toe Box (Boot Foot with Sole)
+    const footGroup = new THREE.Group();
+    footGroup.position.set(0, -0.67, 0.1);
+    const footBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.42), shoeMat);
+    footBody.castShadow = true;
+    const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), shoeMat);
+    toeCap.position.set(0, -0.01, 0.2);
+    toeCap.scale.set(1.0, 0.62, 1.15);
+    footGroup.add(footBody, toeCap);
+    this.meshParts.push(footBody, toeCap);
+
+    if (isGoku) {
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.035, 0.48), this.mat(0xf1b82d, 0.5, 0.15));
+      sole.position.set(0, -0.075, 0.03);
+      const frontStripe = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.035, 0.24), this.mat(0xf1b82d, 0.45, 0.25));
+      frontStripe.position.set(0, 0.06, 0.12);
+      frontStripe.rotation.x = 0.22;
+      footGroup.add(sole, frontStripe);
+      this.meshParts.push(sole, frontStripe);
+    }
+
+    kneePivot.add(footGroup);
   }
 
   // --- FLASH IMPACT MATERIAL ---
@@ -1039,6 +1464,8 @@ class HumanoidFighter3D {
     let mPos = { x: 0, y: 0, z: 0 };
     let mRot = { x: 0, y: 0, z: 0 };
     let lerpSpeed = 0.35;
+    let leftHandMode = 'fist';
+    let rightHandMode = 'fist';
 
     const isFwdLeadL = (facing === 1);
 
@@ -1145,43 +1572,53 @@ class HumanoidFighter3D {
         headRot.y = facing * 0.16; headRot.x = 0.04;
         rShoulder.x = -1.28; rShoulder.z = -0.24; rElbow.x = -1.82;
         lShoulder.x = 0.28; lShoulder.z = 0.15; lElbow.x = -0.48;
+        rightHandMode = 'seal';
+        leftHandMode = 'relax';
         lerpSpeed = 0.45;
       }
     }
     // -----------------------------------------------------------------
     else if (state === 'walk_fwd') {
-      const stride = Math.sin(this.animTime * 10);
-      pelvisY = 1.45 + Math.abs(stride) * 0.08;
-      mRot.z = -0.14 * facing; // Natural forward stride lean
+      const stride = Math.sin(this.animTime * 9.5);
+      const lift = Math.max(0, Math.cos(this.animTime * 9.5));
+      pelvisY = 1.41 + Math.abs(stride) * 0.06;
+      mRot.z = -0.1 * facing; // Athletic forward lean without stiff tilt
 
-      // Alternating leg swings & knee flexes
-      lHip.x = stride * 0.75;
-      rHip.x = -stride * 0.75;
-      lKnee.x = Math.max(0, -stride * 0.85);
-      rKnee.x = Math.max(0, stride * 0.85);
+      // Heel-toe leg stride & counter-rotating hips/shoulders
+      lHip.x = stride * 0.68;
+      rHip.x = -stride * 0.68;
+      lKnee.x = 0.22 + Math.max(0, -stride * 0.85) + lift * 0.18;
+      rKnee.x = 0.22 + Math.max(0, stride * 0.85) + Math.max(0, -lift) * 0.18;
 
-      // Alternating arm swings
-      lShoulder.x = -0.65 - stride * 0.65;
-      rShoulder.x = -0.65 + stride * 0.65;
-      lElbow.x = -1.25;
-      rElbow.x = -1.25;
-      torsoRot.y = stride * 0.15;
+      // Active combat loose guard rather than stiff pendulum arms
+      lShoulder.x = -0.78 - stride * 0.32;
+      rShoulder.x = -0.72 + stride * 0.32;
+      lElbow.x = -1.68;
+      rElbow.x = -1.78;
+      torsoRot.y = (isFwdLeadL ? 0.35 : -0.35) + stride * 0.18;
+      headRot.y = isFwdLeadL ? -0.28 : 0.28;
+      leftHandMode = 'relax';
+      rightHandMode = 'relax';
     }
     // -----------------------------------------------------------------
     // 3. WALK BACKWARD (Defensive Back-Stepping Retreat)
     // -----------------------------------------------------------------
     else if (state === 'walk_back') {
       const stride = Math.sin(this.animTime * 8);
-      pelvisY = 1.45 + Math.abs(stride) * 0.06;
-      mRot.z = 0.12 * facing;
+      pelvisY = 1.41 + Math.abs(stride) * 0.05;
+      mRot.z = 0.08 * facing;
 
-      lHip.x = -stride * 0.55;
-      rHip.x = stride * 0.55;
-      lKnee.x = Math.max(0, stride * 0.65);
-      rKnee.x = Math.max(0, -stride * 0.65);
+      lHip.x = -stride * 0.52;
+      rHip.x = stride * 0.52;
+      lKnee.x = 0.28 + Math.max(0, stride * 0.65);
+      rKnee.x = 0.28 + Math.max(0, -stride * 0.65);
 
-      lElbow.x = -1.75;
-      rElbow.x = -1.75;
+      lShoulder.x = -0.92;
+      rShoulder.x = -0.82;
+      lElbow.x = -1.82;
+      rElbow.x = -1.88;
+      torsoRot.y = (isFwdLeadL ? 0.38 : -0.38) - stride * 0.12;
+      headRot.y = isFwdLeadL ? -0.3 : 0.3;
     }
     // -----------------------------------------------------------------
     // 4. JUMP (Airborne Tuck with Knees Raised)
@@ -1256,9 +1693,17 @@ class HumanoidFighter3D {
     }
     else if (state === 'getup') {
       const rise = Math.min(1, actionTime / 0.48);
-      pelvisY = 0.45 + rise; mPos.y = -0.75 * (1 - rise); mRot.z = facing * 0.9 * (1 - rise);
-      lHip.x = -0.8 * (1 - rise); rHip.x = -0.8 * (1 - rise);
-      lKnee.x = 1.5 * (1 - rise); rKnee.x = 1.5 * (1 - rise); lerpSpeed = 0.35;
+      pelvisY = 0.52 + rise * 0.88;
+      mPos.y = -0.62 * (1 - rise);
+      mRot.z = facing * 0.85 * (1 - rise);
+      torsoRot.x = 0.72 * Math.sin(rise * Math.PI);
+      lHip.x = -0.9 * (1 - rise); rHip.x = -0.6 * (1 - rise);
+      lKnee.x = 1.6 * (1 - rise); rKnee.x = 1.2 * (1 - rise);
+      lShoulder.x = -1.1 * (1 - rise) - 0.8 * rise;
+      rShoulder.x = -1.1 * (1 - rise) - 0.75 * rise;
+      leftHandMode = rise < 0.75 ? 'open' : 'fist';
+      rightHandMode = rise < 0.75 ? 'open' : 'fist';
+      lerpSpeed = 0.38;
     }
     // -----------------------------------------------------------------
     // 5. CROUCH (Low Ducking Guard)
@@ -1294,6 +1739,7 @@ class HumanoidFighter3D {
         lShoulder.x = -0.62 + chamber * 0.28 - extension * 1.12;
         lShoulder.z = 0.16;
         lElbow.x = -1.78 - chamber * 0.2 + extension * 1.72;
+        lElbow.y = -0.55 * extension; // Forearm pronation twisting knuckles flat into impact
         torsoRot.y = 0.2 * chamber + 0.68 * extension;
         torsoRot.x = 0.14 * extension;
         headRot.y = -0.45 * extension;
@@ -1307,6 +1753,7 @@ class HumanoidFighter3D {
         rShoulder.x = -0.62 + chamber * 0.28 - extension * 1.12;
         rShoulder.z = -0.16;
         rElbow.x = -1.78 - chamber * 0.2 + extension * 1.72;
+        rElbow.y = 0.55 * extension;
         torsoRot.y = -0.2 * chamber - 0.68 * extension;
         torsoRot.x = 0.14 * extension;
         headRot.y = 0.45 * extension;
@@ -1480,17 +1927,19 @@ class HumanoidFighter3D {
       const retract = Math.max(0, (phase - 0.54) / 0.46);
       const extension = Math.sin(strike * Math.PI / 2) * (1 - retract);
       const chamber = windup * (1 - extension);
-      mPos.x = facing * (0.18 + extension * 0.42);
+      // 3-stage martial arts kick: knee chambers tucked high, shin whips out, then re-chambers
+      const kneeFold = 1.25 * windup * (1 - extension * 0.88) + 0.72 * retract;
+      mPos.x = facing * (0.18 + extension * 0.44);
       mPos.y = 0.08 + extension * 0.14;
-      lerpSpeed = 0.68;
+      lerpSpeed = 0.72;
       if (isFwdLeadL) {
-        rHip.x = -0.55 - chamber * 0.45 - extension * 1.45;
-        rHip.z = -0.35 - extension * 0.2;
-        rKnee.x = 0.75 - extension * 0.68;
+        rHip.x = -0.65 - chamber * 0.6 - extension * 1.48;
+        rHip.z = -0.28 - extension * 0.26;
+        rKnee.x = kneeFold;
         lHip.x = 0.22 + extension * 0.16;
         lKnee.x = 0.35 + extension * 0.32;
-        torsoRot.z = 0.12 + extension * 0.38;
-        torsoRot.y = -0.18 - extension * 0.36;
+        torsoRot.z = 0.14 + extension * 0.42;
+        torsoRot.y = -0.18 - extension * 0.42;
         // Counter-balancing arm swing for athletic kick posture
         lShoulder.x = -0.78;
         lElbow.x = -1.88;
@@ -1498,19 +1947,21 @@ class HumanoidFighter3D {
         rShoulder.z = 0.28 * extension;
         rElbow.x = -1.15;
       } else {
-        lHip.x = -0.55 - chamber * 0.45 - extension * 1.45;
-        lHip.z = 0.35 + extension * 0.2;
-        lKnee.x = 0.75 - extension * 0.68;
+        lHip.x = -0.65 - chamber * 0.6 - extension * 1.48;
+        lHip.z = 0.28 + extension * 0.26;
+        lKnee.x = kneeFold;
         rHip.x = 0.22 + extension * 0.16;
         rKnee.x = 0.35 + extension * 0.32;
-        torsoRot.z = -0.12 - extension * 0.38;
-        torsoRot.y = 0.18 + extension * 0.36;
+        torsoRot.z = -0.14 - extension * 0.42;
+        torsoRot.y = 0.18 + extension * 0.42;
         rShoulder.x = -0.78;
         rElbow.x = -1.88;
         lShoulder.x = -0.25 + extension * 0.78;
         lShoulder.z = -0.28 * extension;
         lElbow.x = -1.15;
       }
+      leftHandMode = 'fist';
+      rightHandMode = 'relax';
 
       if (this.attackSpark) {
         this.attackSpark.visible = phase > 0.2 && phase < 0.7;
@@ -1635,6 +2086,8 @@ class HumanoidFighter3D {
         lHip.x = -0.42 * recoil;
         lKnee.x = 0.7 * recoil;
         rHip.x = 0.28 * recoil;
+        leftHandMode = 'open';
+        rightHandMode = 'open';
       } else {
         // High jab hit: crisp head snap backward & sideways
         mPos.x = -0.44 * facing * recoil;
@@ -1701,7 +2154,7 @@ class HumanoidFighter3D {
     else if (state === 'super_charge') {
       if (superType === 'kamehameha') {
         // Sideways stance with torso coiled away from target, head facing target/camera,
-        // and both hands cupped close together at the back hip charging the sphere
+        // and both open 5-finger hands cupped close together charging the sphere
         pelvisY = 1.06; mPos.y = -0.06 + Math.sin(this.animTime * 16) * 0.022;
         torsoRot.x = 0.16; torsoRot.y = -facing * 0.62;
         headRot.y = facing * 0.52; headRot.x = -0.1;
@@ -1713,6 +2166,7 @@ class HumanoidFighter3D {
           rShoulder.x = -0.55; rShoulder.z = -0.78; rElbow.x = -1.35;
         }
         lHip.x = -0.58; rHip.x = -0.32; lKnee.x = 0.92; rKnee.x = 0.62;
+        leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.48;
       } else if (superType === 'amaterasu') {
         // Calm upright shinobi stare: both Sharingan eyes plainly framed toward opponent/camera!
@@ -1721,6 +2175,7 @@ class HumanoidFighter3D {
         headRot.x = -0.04; headRot.y = facing * 0.1;
         rShoulder.x = -1.16; rShoulder.z = -0.24; rElbow.x = -1.78;
         lShoulder.x = 0.28; lShoulder.z = 0.15; lElbow.x = -0.52;
+        rightHandMode = 'seal'; leftHandMode = 'relax';
         lerpSpeed = 0.52;
       } else if (superType === 'mega_blaster') {
         pelvisY = 1.45; mPos.y = 0.04 + Math.sin(this.animTime * 14) * 0.015;
@@ -1768,13 +2223,14 @@ class HumanoidFighter3D {
     }
     else if (state === 'super_attack') {
       if (superType === 'kamehameha') {
-        // Sideways forward lunge thrusting both palms straight horizontally toward the opponent
+        // Sideways forward lunge thrusting both open 5-finger palms straight toward opponent
         pelvisY = 1.24; mPos.x = facing * 0.45;
         torsoRot.x = 0.24; torsoRot.y = -facing * 0.12;
         headRot.x = -0.2; headRot.y = facing * 0.12;
         lShoulder.x = -1.56; rShoulder.x = -1.56; lShoulder.z = 0.26; rShoulder.z = -0.26;
         lElbow.x = -0.05; rElbow.x = -0.05;
-        lHip.x = -0.62; rHip.x = 0.35; lKnee.x = 0.85; rKnee.x = 0.12; lerpSpeed = 0.85;
+        lHip.x = -0.62; rHip.x = 0.35; lKnee.x = 0.85; rKnee.x = 0.12;
+        leftHandMode = 'open'; rightHandMode = 'open'; lerpSpeed = 0.85;
       } else if (superType === 'amaterasu') {
         const release = Math.min(1, actionTime / 0.25);
         pelvisY = 1.44;
@@ -1782,6 +2238,7 @@ class HumanoidFighter3D {
         rShoulder.x = -1.28; rShoulder.z = -0.22; rElbow.x = -1.65; // Shinobi hand near eye/temple channeling Amaterasu
         torsoRot.y = -facing * 0.12; torsoRot.x = 0.02;
         headRot.x = -0.02; headRot.y = facing * 0.12;
+        rightHandMode = 'seal'; leftHandMode = 'relax';
         mPos.x = facing * release * 0.1; lerpSpeed = 0.72;
       } else if (superType === 'mega_blaster') {
         const recoil = Math.max(0, 1 - actionTime * 4);
@@ -1874,6 +2331,26 @@ class HumanoidFighter3D {
     this.lerpRot(j.leftKnee, lKnee, lerpSpeed);
     this.lerpRot(j.rightHip, rHip, lerpSpeed);
     this.lerpRot(j.rightKnee, rKnee, lerpSpeed);
+
+    // Articulate all 5 fingers per hand (fist / 2-finger shinobi seal / open palm / relaxed)
+    this.updateHandPose(-1, leftHandMode, Math.min(1, lerpSpeed + 0.1));
+    this.updateHandPose(1, rightHandMode, Math.min(1, lerpSpeed + 0.1));
+
+    // Secondary cloth dynamics on Goku's hanging obi belt sash tails & Itachi's coat flaps
+    const windSway = Math.sin(this.animTime * 5.2) * 0.06 + torsoRot.y * 0.18;
+    const isMoving = state === 'walk_fwd' || state === 'walk_back' || state === 'jump' || state === 'super_charge' || state === 'super_attack';
+    if (this.gokuSashL) {
+      this.gokuSashL.rotation.z += ((isMoving ? -facing * 0.28 : -0.06) + windSway - this.gokuSashL.rotation.z) * 0.22;
+    }
+    if (this.gokuSashR) {
+      this.gokuSashR.rotation.z += ((isMoving ? -facing * 0.22 : 0.08) - windSway * 0.8 - this.gokuSashR.rotation.z) * 0.22;
+    }
+    if (this.itachiCoatFlaps && this.itachiCoatFlaps.length) {
+      this.itachiCoatFlaps.forEach((flap, idx) => {
+        const targetSway = (isMoving ? 0.16 : 0.03) + Math.sin(this.animTime * 4.5 + idx) * 0.04;
+        flap.rotation.x += (targetSway - flap.rotation.x) * 0.18;
+      });
+    }
   }
 
   lerpRot(obj, target, factor) {

@@ -322,7 +322,8 @@ function step(actor, opponent, count, delta = 0.05) {
   const modelCtx = {
     window: {},
     THREE: {
-      Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, ConeGeometry: Geometry, SphereGeometry: Geometry,
+      Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, MeshStandardMaterial: Material,
+      ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, BoxGeometry: Geometry,
       TorusGeometry: Geometry, RingGeometry: Geometry, CircleGeometry: Geometry, DoubleSide: 2, AdditiveBlending: 2,
       PointLight: class PointLight { constructor(c, i, d) { this.color = c; this.intensity = i; this.distance = d; this.position = new Vector3(); } }
     },
@@ -429,6 +430,19 @@ function step(actor, opponent, count, delta = 0.05) {
   mockModel.pelvis.position = { y: 1.74 };
   mockModel.updateAnimation('idle', 1, 1.0, 0);
   assert.ok(mockModel.pelvis.position.y > 1.65, `expected pelvisRestOffset shift (> 1.65), got ${mockModel.pelvis.position.y}`);
+
+  // Verify sculpted 5-finger hand articulation (fist, open palm, Itachi 2-finger shinobi seal)
+  mockModel.handJoints = {};
+  ModelClass.prototype.buildHand.call(mockModel, 1, new Material({ color: 0xf5c8a2 }));
+  ModelClass.prototype.buildHand.call(mockModel, -1, new Material({ color: 0xf5c8a2 }));
+  assert.equal(mockModel.handJoints.right.fingers.length, 4, 'right hand must have 4 articulated fingers + thumb');
+  assert.ok(mockModel.handJoints.right.thumbProx, 'right hand must include articulated thumb');
+  ModelClass.prototype.updateHandPose.call(mockModel, 1, 'fist', 1.0);
+  assert.ok(mockModel.handJoints.right.fingers[0].prox.rotation.x > 1.0, 'fist pose must curl index finger inward');
+  ModelClass.prototype.updateHandPose.call(mockModel, 1, 'open', 1.0);
+  assert.ok(mockModel.handJoints.right.fingers[0].prox.rotation.x < 0.25, 'open pose must extend fingers');
+  ModelClass.prototype.updateHandPose.call(mockModel, 1, 'seal', 1.0);
+  assert.ok(mockModel.handJoints.right.fingers[0].prox.rotation.x < 0.2 && mockModel.handJoints.right.fingers[2].prox.rotation.x > 1.0, 'shinobi seal must extend index/middle while curling ring/pinky');
 }
 
 // Cyber Mage (cyber_popup), Compass Scout (gps_drop), and Pyre Titan (spicy_slam) unique Ultimates.
