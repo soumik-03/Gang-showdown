@@ -850,6 +850,9 @@ class SuperAttackManager {
       else window.soundEngine.playSuperCharge();
     }
     this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);
+    if (typeof owner.setEnergyLight === 'function') {
+      owner.setEnergyLight(definition.auraColor || '#278cff', 2.4, { x: 0.58, y: 1.72, z: 0.85 });
+    }
     if (this.active.handler && this.active.handler.start) {
       this.active.handler.start(this.active);
     } else {
@@ -886,6 +889,13 @@ class SuperAttackManager {
       this.updateUniversalCharge(run, delta, charge);
     }
     this.game.scene3D.setSuperLighting(run.definition.auraColor || '#ffd43b', 0.4 + charge * 1.8, run.owner.pos, run.owner);
+    if (typeof run.owner.setEnergyLight === 'function') {
+      run.owner.setEnergyLight(
+        run.definition.auraColor || '#278cff',
+        run.released ? 3.8 : (1.6 + charge * 2.4),
+        { x: run.released ? 1.05 : 0.62, y: 1.75, z: 0.9 }
+      );
+    }
     if (!run.released && run.elapsed >= run.sequence.charge) {
       if (run.owner.isDead || ['hit','knockdown','swept_fall'].includes(run.owner.state)) { this.finish(true); return; }
       run.released = true; run.owner.state = 'super_attack'; run.owner.actionTime = 0;
@@ -946,6 +956,9 @@ class SuperAttackManager {
     }
     this.game.superCinematic.active = false; this.game.superCinematic.fighter = null;
     this.game.scene3D.setSuperLighting('#ffffff', 0, run.owner.pos);
+    if (run.owner && typeof run.owner.setEnergyLight === 'function') {
+      run.owner.setEnergyLight(null, 0);
+    }
     const banner = document.getElementById('superBanner');
     if (banner) banner.classList.add('hidden');
     const bars = document.getElementById('cinematicBars');

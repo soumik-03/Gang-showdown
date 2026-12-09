@@ -62,7 +62,33 @@ class Fighter3D {
 
     // 3D Humanoid Model Instance
     this.model = new HumanoidFighter3D(scene3D.scene, config, isPlayer1);
+
+    // Pooled dynamic energy PointLight illuminating PBR skin, gi folds, and arena floor during charges/Ultimates
+    const auraHex = (config.superMove && config.superMove.auraColor) || config.themeColor || '#278cff';
+    this.energyLight = (typeof THREE !== 'undefined' && typeof THREE.PointLight === 'function')
+      ? new THREE.PointLight(auraHex, 0, 8.5, 2)
+      : null;
+    this.energyLightTarget = 0;
+    this.energyLightExternal = false;
+    this.energyLightOffset = { x: 0.48, y: 1.75, z: 0.85 };
+    if (this.energyLight && scene3D && scene3D.scene && typeof scene3D.scene.add === 'function') {
+      scene3D.scene.add(this.energyLight);
+    }
+
     this.updateModelTransform();
+  }
+
+  /**
+   * Configures the fighter's pooled energy PointLight (0 intensity fades smoothly back out).
+   */
+  setEnergyLight(color, intensity = 0, offset = null) {
+    if (!this.energyLight) return;
+    if (color && this.energyLight.color && typeof this.energyLight.color.set === 'function') {
+      this.energyLight.color.set(color);
+    }
+    this.energyLightTarget = Math.max(0, intensity);
+    this.energyLightExternal = this.energyLightTarget > 0;
+    if (offset) this.energyLightOffset = offset;
   }
 
   // --- COMIC SPEECH BUBBLE TRIGGER ---
@@ -530,7 +556,39 @@ class Fighter3D {
       }
     }
     this.actionTime += delta;
-    this.model.updateAnimation(this.state, this.facing, delta, this.actionTime, this.config.superMove && this.config.superMove.type, this.hitReactionType, this.isDead);
+    if (this.energyLight) {
+      const auraColor = (this.config.superMove && this.config.superMove.auraColor) || this.config.themeColor || '#278cff';
+      if (!this.energyLightExternal) {
+        if (this.state === 'super_charge') {
+          this.energyLightTarget = 2.6;
+          if (this.energyLight.color && typeof this.energyLight.color.set === 'function') this.energyLight.color.set(auraColor);
+        } else if (this.state === 'super_attack') {
+          this.energyLightTarget = 3.6;
+        } else if (!this.isDead && this.superMeter >= 100) {
+          this.energyLightTarget = 0.75 + Math.sin(this.actionTime * 7.5) * 0.25;
+          if (this.energyLight.color && typeof this.energyLight.color.set === 'function') this.energyLight.color.set(auraColor);
+        } else {
+          this.energyLightTarget = 0;
+        }
+      }
+      const lightBlend = Math.min(1, delta * (this.energyLightTarget > 0 ? 10 : 7));
+      this.energyLight.intensity += (this.energyLightTarget - this.energyLight.intensity) * lightBlend;
+      this.energyLight.position.set(
+        this.pos.x + this.facing * this.energyLightOffset.x,
+        this.pos.y + this.energyLightOffset.y,
+        (this.pos.z || 0) + this.energyLightOffset.z
+      );
+    }
+    this.model.updateAnimation(
+      this.state,
+      this.facing,
+      delta,
+      this.actionTime,
+      this.config.superMove && this.config.superMove.type,
+      this.hitReactionType,
+      this.isDead,
+      { vx: this.vel.x, vy: this.vel.y }
+    );
     this.updateModelTransform();
 
     if (this.comboTimer > 0) {
@@ -647,6 +705,9 @@ class Fighter3D {
   }
 
   destroy() {
+    if (this.energyLight && this.scene3D && this.scene3D.scene && typeof this.scene3D.scene.remove === 'function') {
+      this.scene3D.scene.remove(this.energyLight);
+    }
     this.model.destroy();
   }
 }

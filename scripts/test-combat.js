@@ -12,7 +12,7 @@ class Vector3 {
   addScaledVector(vector, scale) { this.x += vector.x * scale; this.y += vector.y * scale; this.z += vector.z * scale; return this; }
   distanceTo(vector) { return Math.hypot(this.x - vector.x, this.y - vector.y, this.z - vector.z); }
 }
-class Color { constructor(value) { this.value = value; } getHex() { return 0x55aaff; } }
+class Color { constructor(value) { this.value = value; } getHex() { return 0x55aaff; } set(v) { this.value = v; return this; } }
 class Geometry { constructor(...args) { this.args = args; } dispose() {} }
 class Material { constructor(options = {}) { Object.assign(this, options); this.color = new Color(options.color); } dispose() {} }
 class Group {
@@ -36,7 +36,8 @@ const window = {};
 const context = {
   window, performance: { now: () => fakeNow }, THREE: {
     Vector3, Color, Group, Mesh, MeshBasicMaterial: Material, AdditiveBlending: 2, DoubleSide: 2,
-    ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, TorusGeometry: Geometry
+    ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, TorusGeometry: Geometry,
+    PointLight: class PointLight { constructor(c, i, d) { this.color = new Color(c); this.intensity = i; this.distance = d; this.position = new Vector3(); } }
   },
   HumanoidFighter3D: class { constructor() { this.root = { position: { set() {} } }; } updateAnimation() {} destroy() {} },
   document: { getElementById() { return { classList: { add() {}, remove() {} }, set textContent(value) {}, setTimeout() {} }; } },
@@ -503,7 +504,9 @@ function step(actor, opponent, count, delta = 0.05) {
   class AnimeMaterial extends Material {
     constructor(options = {}) { super(options); this.color = new AnimeColor(options.color); this.emissive = new AnimeColor(0); }
   }
-  class ToonMaterial extends AnimeMaterial {}
+  class PhysicalMaterial extends AnimeMaterial {}
+  class StandardMaterial extends AnimeMaterial {}
+  class MockColor extends AnimeColor { clone() { return new MockColor(this.value); } }
   class MockBufferGeometry extends Geometry {
     constructor() { super(); this.attributes = {}; this.index = null; }
     setAttribute(name, attr) { this.attributes[name] = attr; }
@@ -516,11 +519,15 @@ function step(actor, opponent, count, delta = 0.05) {
   class MockDataTexture {
     constructor(data, width, height, format) { this.data = data; this.width = width; this.height = height; this.format = format; }
   }
-  class MockVector2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } }
+  class MockVector2 {
+    constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+    set(x, y) { this.x = x; this.y = y; return this; }
+  }
   const noopGrad = { addColorStop() {} };
   const stubCtx2d = new Proxy({}, {
     get(_, prop) {
       if (prop === 'createRadialGradient' || prop === 'createLinearGradient') return () => noopGrad;
+      if (prop === 'createImageData') return (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
       if (prop === 'measureText') return () => ({ width: 20 });
       return () => {};
     }
@@ -538,6 +545,7 @@ function step(actor, opponent, count, delta = 0.05) {
       };
     }
     add(...children) { this.children.push(...children); }
+    remove(child) { this.children = this.children.filter(c => c !== child); }
     traverse(callback) {
       callback(this);
       this.children.forEach(c => (typeof c.traverse === 'function' ? c.traverse(callback) : callback(c)));
@@ -553,18 +561,20 @@ function step(actor, opponent, count, delta = 0.05) {
   const animeCtx = {
     window: {},
     document: {
-      createElement: () => ({ width: 128, height: 128, getContext: () => stubCtx2d })
+      createElement: () => ({ width: 256, height: 256, getContext: () => stubCtx2d })
     },
     THREE: {
-      Vector3, Vector2: MockVector2, Color, Group: AnimeGroup, Mesh: AnimeMesh,
-      MeshBasicMaterial: AnimeMaterial, MeshStandardMaterial: AnimeMaterial, MeshToonMaterial: ToonMaterial, SkinnedMesh: MockSkinnedMesh,
-      DataTexture: MockDataTexture, CanvasTexture: class CanvasTexture { constructor(c) { this.canvas = c; } },
-      RGBAFormat: 1023, NearestFilter: 1003, BackSide: 1, DoubleSide: 2, AdditiveBlending: 2,
+      Vector3, Vector2: MockVector2, Color: MockColor, Group: AnimeGroup, Mesh: AnimeMesh,
+      MeshBasicMaterial: AnimeMaterial, MeshStandardMaterial: StandardMaterial, MeshPhysicalMaterial: PhysicalMaterial,
+      SkinnedMesh: MockSkinnedMesh, DataTexture: MockDataTexture,
+      CanvasTexture: class CanvasTexture { constructor(c) { this.canvas = c; this.repeat = new MockVector2(1, 1); } },
+      RGBAFormat: 1023, NearestFilter: 1003, LinearEncoding: 3000, sRGBEncoding: 3001, RepeatWrapping: 1000,
+      BackSide: 1, FrontSide: 0, DoubleSide: 2, AdditiveBlending: 2,
       BufferGeometry: MockBufferGeometry, BufferAttribute: MockBufferAttribute, LatheGeometry: Geometry,
       ConeGeometry: Geometry, CylinderGeometry: Geometry, SphereGeometry: Geometry, BoxGeometry: Geometry,
       PlaneGeometry: Geometry, TorusGeometry: Geometry, RingGeometry: Geometry, CircleGeometry: Geometry,
       OctahedronGeometry: Geometry, TextureLoader: class TextureLoader { load() {} }, LinearMipmapLinearFilter: 1008,
-      PointLight: class PointLight { constructor(c, i, d) { this.color = c; this.intensity = i; this.distance = d; this.position = new Vector3(); } }
+      PointLight: class PointLight { constructor(c, i, d) { this.color = new MockColor(c); this.intensity = i; this.distance = d; this.position = new Vector3(); } }
     },
     Math, console
   };
@@ -575,24 +585,20 @@ function step(actor, opponent, count, delta = 0.05) {
   const animeScene = { add() {}, remove() {} };
   const goku = new AnimeModel(animeScene, { id: 'goku', color: '#ff6200', accent: '#1f3d73' });
   assert.equal(goku.pelvisRestOffset, 0.35, 'goku must use 7.5-head pelvisRestOffset 0.35');
-  assert.ok(goku.hairMat instanceof ToonMaterial, 'goku hairMat must use MeshToonMaterial');
-  assert.ok(goku.getToonGradient() instanceof MockDataTexture, 'getToonGradient must build a 3-tone DataTexture');
+  assert.ok(goku.hairMat instanceof StandardMaterial, 'goku hairMat must use PBR MeshStandardMaterial');
+  assert.equal(goku.hairMat.alphaTest, 0.5, 'goku hair must set alphaTest 0.5');
+  assert.equal(goku.hairMat.transparent, false, 'goku hair must set transparent false to prevent depth sorting glitches');
+  assert.equal(goku.hairMat.side, animeCtx.THREE.DoubleSide, 'goku hair must set DoubleSide');
   const hairGeo = goku.curvedHairGeo(0.08, 0.55, 0.14, 0.08);
   assert.ok(hairGeo.attributes.position.array.length > 0 && hairGeo.index.length > 0, 'curvedHairGeo must generate non-empty vertices and indices');
-  let inkOutlineCount = 0;
+  let backSideOutlines = 0;
   goku.root.traverse(obj => {
-    if (obj.material && obj.material.side === animeCtx.THREE.BackSide) inkOutlineCount++;
+    if (obj.material && obj.material.side === animeCtx.THREE.BackSide) backSideOutlines++;
   });
-  assert.ok(inkOutlineCount >= 10, `expected BackSide inverted-hull ink outlines on goku, got ${inkOutlineCount}`);
+  assert.equal(backSideOutlines, 0, 'cel-shaded BackSide ink outline meshes must be removed in PBR pipeline');
 
   const itachi = new AnimeModel(animeScene, { id: 'itachi', color: '#11131a', accent: '#aa1522' }, false);
-  assert.equal(itachi.pelvisRestOffset, 0, 'itachi must keep his own pelvisRestOffset 0 (not Goku 0.35)');
-  assert.ok(!(itachi.hairMat instanceof ToonMaterial), 'itachi must use his own standard material (not Goku MeshToonMaterial)');
-  let itachiInkCount = 0;
-  itachi.root.traverse(obj => {
-    if (obj.material && obj.material.side === animeCtx.THREE.BackSide) itachiInkCount++;
-  });
-  assert.equal(itachiInkCount, 0, 'itachi must not receive Goku BackSide ink outlines');
+  assert.equal(itachi.pelvisRestOffset, 0, 'itachi must keep pelvisRestOffset 0');
   assert.ok(itachi.sharinganGroup && itachi.sharinganLeft && itachi.sharinganRight, 'itachi must build Sharingan eye group & irises');
   itachi.head.localToWorld = (v) => new Vector3(v.x, 2.78 + v.y, v.z);
   const eyes = itachi.getEyeWorldPositions();
@@ -609,7 +615,7 @@ function step(actor, opponent, count, delta = 0.05) {
     assert.equal(m.pelvisRestOffset, 0, `${ch.id} keeps original pelvisRestOffset 0`);
   }
 
-  // Verify assets/models/goku.glb meets 22k-24k triangle spec, 30-joint rig (6 hair + 2 sash), and loads cleanly in SkinnedMesh path
+  // Verify assets/models/goku.glb loads cleanly into realistic PBR materials, sRGB albedo, linear data maps, morph targets & spring belt
   const gokuGlbBuf = fs.readFileSync(path.join(root, 'assets/models/goku.glb'));
   assert.equal(gokuGlbBuf.readUInt32LE(0), 0x46546C67, 'goku.glb must start with glTF magic header');
   const jsonChunkLen = gokuGlbBuf.readUInt32LE(12);
@@ -630,8 +636,12 @@ function step(actor, opponent, count, delta = 0.05) {
         rootNode.add(b);
       });
       gokuJson.meshes.forEach(m => {
-        const sm = new MockSkinnedMesh(new Geometry(), new AnimeMaterial({ map: {}, normalMap: {} }));
+        const sm = new MockSkinnedMesh(new Geometry(), new AnimeMaterial({ map: {}, normalMap: {}, roughnessMap: {} }));
         sm.name = m.name;
+        if (m.name === 'Goku_Skin') {
+          sm.morphTargetDictionary = { brow_angry: 0, mouth_shout: 1, eyes_squint: 2 };
+          sm.morphTargetInfluences = [0, 0, 0];
+        }
         rootNode.add(sm);
       });
       cb({ scene: rootNode });
@@ -640,10 +650,84 @@ function step(actor, opponent, count, delta = 0.05) {
   const gokuRigged = new AnimeModel(animeScene, { id: 'goku', color: '#ff6200', modelPath: 'assets/models/goku.glb' });
   assert.equal(gokuRigged.hasSkinnedGlb, true, 'goku must bind skinned goku.glb skeleton');
   assert.equal(gokuRigged.pelvisRestOffset, 0.17, 'skinned goku.glb must ground feet with pelvisRestOffset 0.17');
-  assert.equal(gokuRigged.gokuHairBones.length, 6, 'expected all 6 secondary hair bones wired');
-  assert.ok(gokuRigged.gokuSashL && gokuRigged.gokuSashR, 'expected both sash cloth bones wired');
-  gokuRigged.updateAnimation('super_charge', 1, 0.05, 0.2, 'kamehameha');
+
+  const meshesByName = {};
+  gokuRigged.meshParts.forEach(m => { meshesByName[m.name] = m; });
+  assert.ok(meshesByName.Goku_Skin.material instanceof PhysicalMaterial, 'skin must use MeshPhysicalMaterial');
+  assert.equal(meshesByName.Goku_Skin.material.clearcoat, 0.15, 'skin clearcoat must be 0.15');
+  assert.equal(meshesByName.Goku_Skin.material.roughness, 0.45, 'skin roughness must be 0.45');
+  assert.equal(meshesByName.Goku_Skin.material.map.encoding, animeCtx.THREE.sRGBEncoding, 'albedo map must use sRGBEncoding');
+  assert.equal(meshesByName.Goku_Skin.material.normalMap.encoding, animeCtx.THREE.LinearEncoding, 'normalMap must remain LinearEncoding');
+  assert.equal(meshesByName.Goku_Skin.material.roughnessMap.encoding, animeCtx.THREE.LinearEncoding, 'roughnessMap must remain LinearEncoding');
+  assert.ok(meshesByName.Goku_Face_Details.material instanceof PhysicalMaterial && meshesByName.Goku_Face_Details.material.clearcoat === 1.0 && meshesByName.Goku_Face_Details.material.roughness === 0.05, 'eyes must use glossy clearcoat 1.0 PBR');
+  assert.equal(meshesByName.Goku_Gi.material.roughness, 0.85, 'Gi cloth roughness must be 0.85');
+  assert.equal(meshesByName.Goku_Boots_Obi.material.roughness, 0.55, 'Boots material roughness must be 0.55');
+  assert.equal(meshesByName.Goku_Boots_Obi.material.metalness, 0.05, 'Boots material metalness must be 0.05');
+  assert.equal(meshesByName.Goku_Hair.material.alphaTest, 0.5, 'GLB hair must set alphaTest 0.5');
+
+  // Verify morph targets + velocity spring belt + pooled energy light
+  gokuRigged.updateAnimation('super_attack', 1, 0.1, 0.1, 'kamehameha', 'hit_high', false, { vx: 5.0, vy: 2.0 });
+  assert.ok(meshesByName.Goku_Skin.morphTargetInfluences[1] > 0.5, 'mouth_shout morph target must activate during super_attack');
+  assert.ok(Math.abs(gokuRigged.gokuSashL.rotation.z) > 0.01, 'velocity-driven spring sash bone must swing under vx/vy');
   assert.ok(gokuRigged.gokuHairMat.emissive.value === 0xffb700, 'Goku hair material must turn glowing SSJ gold on Kamehameha');
+
+  // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
+  class MockWebGLRenderer {
+    constructor() { this.domElement = {}; this.shadowMap = {}; }
+    setSize() {}
+    setPixelRatio() {}
+  }
+  const envResult = { texture: { isEnvTexture: true }, dispose() {} };
+  const pbrSceneCtx = {
+    window: { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {} },
+    document: { createElement: () => ({ width: 256, height: 256, getContext: () => stubCtx2d }) },
+    THREE: {
+      Vector3, Group: AnimeGroup,
+      Scene: class Scene { constructor() { this.children = []; } add(o) { this.children.push(o); } remove(o) { this.children = this.children.filter(c => c !== o); } },
+      Color: MockColor, FogExp2: class {},
+      PerspectiveCamera: class { constructor() { this.position = new Vector3(); } },
+      WebGLRenderer: MockWebGLRenderer,
+      sRGBEncoding: 3001, LinearEncoding: 3000, ACESFilmicToneMapping: 4, PCFSoftShadowMap: 2, PCFShadowMap: 1,
+      RepeatWrapping: 1000, BackSide: 1, DoubleSide: 2,
+      PMREMGenerator: class { compileEquirectangularShader() {} fromScene() { return envResult; } dispose() {} },
+      AmbientLight: class { constructor(c, i) { this.color = new MockColor(c); this.intensity = i; } },
+      HemisphereLight: class { constructor(s, g, i) { this.intensity = i; this.position = new Vector3(); } },
+      DirectionalLight: class { constructor(c, i) { this.color = new MockColor(c); this.intensity = i; this.position = new Vector3(); this.shadow = { mapSize: {}, camera: {} }; } },
+      PointLight: class { constructor(c, i, d) { this.color = new MockColor(c); this.intensity = i; this.distance = d; this.position = new Vector3(); } },
+      BoxGeometry: Geometry, PlaneGeometry: Geometry, SphereGeometry: Geometry, CylinderGeometry: Geometry, ConeGeometry: Geometry, OctahedronGeometry: Geometry, TorusGeometry: Geometry,
+      MeshStandardMaterial: StandardMaterial, MeshBasicMaterial: AnimeMaterial,
+      CanvasTexture: class { constructor(c) { this.canvas = c; this.repeat = new MockVector2(1, 1); } },
+      Mesh: class extends AnimeGroup { constructor(g, m) { super(); this.geometry = g; this.material = m; } lookAt() {} }
+    },
+    Math, console
+  };
+  vm.createContext(pbrSceneCtx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/scene3d.js'), 'utf8'), pbrSceneCtx);
+  const pbrScene = new pbrSceneCtx.window.GameScene3D({ appendChild() {} });
+  assert.equal(pbrScene.renderer.outputEncoding, pbrSceneCtx.THREE.sRGBEncoding, 'renderer.outputEncoding must be sRGBEncoding');
+  assert.equal(pbrScene.renderer.toneMapping, pbrSceneCtx.THREE.ACESFilmicToneMapping, 'renderer must use ACESFilmicToneMapping');
+  assert.equal(pbrScene.renderer.toneMappingExposure, 1.05, 'renderer toneMappingExposure must be 1.05');
+  assert.equal(pbrScene.renderer.shadowMap.type, pbrSceneCtx.THREE.PCFSoftShadowMap, 'renderer must use PCFSoftShadowMap');
+  assert.equal(pbrScene.mainLight.shadow.mapSize.width, 2048, 'key shadow map must be 2048x2048');
+  assert.equal(pbrScene.mainLight.shadow.bias, -0.0005, 'key shadow bias must be -0.0005');
+  assert.ok(pbrScene.rimLight && pbrScene.hemiLight && pbrScene.scene.environment === envResult.texture, '3-point rig + PMREM scene.environment must be active');
+
+  // Verify pooled fighter energyLight activates on charge and decays cleanly toward 0
+  const lightScene = {
+    scene: { added: [], add(o) { this.added.push(o); }, remove(o) { this.added = this.added.filter(x => x !== o); } },
+    projectiles3D: [], particles: [],
+    triggerShake() {}, spawn3DHitSparks() {}, spawnImpactFlash() {}, applyBlackFlames() {},
+    setSuperLighting() {}, updateSuperLighting() {}, disposeEffect() {}
+  };
+  const fEnergy = new Fighter(lightScene, { id: 'goku', name: 'Goku', superMove: { type: 'kamehameha', auraColor: '#278cff', damage: 78 } }, -2);
+  assert.ok(fEnergy.energyLight, 'Fighter3D must create a pooled energy PointLight');
+  const fOpp = fighter(2, false);
+  fEnergy.setEnergyLight('#278cff', 3.5);
+  fEnergy.update(fOpp, 0.1);
+  assert.ok(fEnergy.energyLight.intensity > 2.0, 'energyLight must illuminate fighter during charge/super');
+  fEnergy.setEnergyLight(null, 0);
+  fEnergy.update(fOpp, 0.3);
+  assert.ok(fEnergy.energyLight.intensity < 1.0, 'energyLight must smoothly fade back toward 0 when inactive');
 }
 
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');

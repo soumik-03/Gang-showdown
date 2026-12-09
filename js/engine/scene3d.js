@@ -32,14 +32,15 @@ class GameScene3D {
     );
     this.camera.position.set(0, 3.2, 13.5);
 
-    // 3. WebGL Renderer
+    // 3. WebGL Renderer (Three.js r128 PBR pipeline)
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    if (typeof THREE.sRGBEncoding !== 'undefined') this.renderer.outputEncoding = THREE.sRGBEncoding;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = typeof THREE.PCFSoftShadowMap !== 'undefined' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 1.05;
     this.container.appendChild(this.renderer.domElement);
 
     this.cameraShake = 0;
@@ -53,37 +54,111 @@ class GameScene3D {
     this.impactEffects = [];
     this.diyas = [];
 
-    // 5. Lighting & Stage
+    // 5. Environment Map, Three-Point PBR Lighting & Stage
+    this.setupEnvironment();
     this.setupLighting();
     this.buildFestiveArena();
 
     window.addEventListener('resize', () => this.onResize());
   }
 
+  /**
+   * Builds a procedural studio/twilight environment map via PMREMGenerator (with optional RGBELoader .hdr support).
+   */
+  setupEnvironment(hdrEnvUrl = null) {
+    if (typeof THREE.PMREMGenerator !== 'function') return;
+    const pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+    if (typeof pmremGenerator.compileEquirectangularShader === 'function') {
+      pmremGenerator.compileEquirectangularShader();
+    }
+
+    if (hdrEnvUrl && typeof THREE.RGBELoader === 'function') {
+      const rgbe = new THREE.RGBELoader();
+      if (typeof THREE.UnsignedByteType !== 'undefined') rgbe.setDataType(THREE.UnsignedByteType);
+      rgbe.load(hdrEnvUrl, (hdrTex) => {
+        const rt = pmremGenerator.fromEquirectangular(hdrTex);
+        this.scene.environment = rt.texture;
+        this._envRenderTarget = rt;
+        hdrTex.dispose();
+        pmremGenerator.dispose();
+      });
+      return;
+    }
+
+    // Procedural studio/sky box scene for realistic PBR skin, eye, and cloth reflections
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x1b1e36);
+
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(20, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x242848, side: THREE.BackSide })
+    );
+    envScene.add(skyDome);
+
+    // Warm overhead softbox key panel
+    const keyPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffe4be, side: THREE.DoubleSide })
+    );
+    keyPanel.position.set(4, 14, 8);
+    keyPanel.lookAt(0, 0, 0);
+    envScene.add(keyPanel);
+
+    // Cool rear rim strip for crisp silhouette sheen on dark hair & shoulders
+    const rimPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 8),
+      new THREE.MeshBasicMaterial({ color: 0x6ba6ff, side: THREE.DoubleSide })
+    );
+    rimPanel.position.set(-7, 8, -12);
+    rimPanel.lookAt(0, 2, 0);
+    envScene.add(rimPanel);
+
+    // Warm sandstone floor bounce panel
+    const floorBounce = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 24),
+      new THREE.MeshBasicMaterial({ color: 0x6e472d, side: THREE.DoubleSide })
+    );
+    floorBounce.position.set(0, -6, 0);
+    floorBounce.rotation.x = -Math.PI / 2;
+    envScene.add(floorBounce);
+
+    const envRT = pmremGenerator.fromScene(envScene, 0.04);
+    this.scene.environment = envRT.texture;
+    this._envRenderTarget = envRT;
+    pmremGenerator.dispose();
+  }
+
   setupLighting() {
-    // Ambient Light (Warm festive twilight glow)
-    this.ambientLight = new THREE.AmbientLight(0xffecd2, 0.45);
+    // 1. Subtle Ambient Fill (balanced with Hemisphere + IBL)
+    this.ambientLight = new THREE.AmbientLight(0xffe8cc, 0.22);
     this.scene.add(this.ambientLight);
 
-    // Key Overhead Light (Casts crisp directional human shadows)
-    this.mainLight = new THREE.DirectionalLight(0xfff5e6, 0.95);
+    // 2. Warm Overhead Key Light (2048x2048 soft shadow map, bias -0.0005 to avoid muscle shadow acne)
+    this.mainLight = new THREE.DirectionalLight(0xfff1dc, 1.15);
     this.mainLight.position.set(4, 16, 9);
     this.mainLight.castShadow = true;
-    this.mainLight.shadow.mapSize.width = 1024;
-    this.mainLight.shadow.mapSize.height = 1024;
+    this.mainLight.shadow.mapSize.width = 2048;
+    this.mainLight.shadow.mapSize.height = 2048;
     this.mainLight.shadow.camera.near = 1;
     this.mainLight.shadow.camera.far = 35;
     this.mainLight.shadow.camera.left = -14;
     this.mainLight.shadow.camera.right = 14;
     this.mainLight.shadow.camera.top = 10;
     this.mainLight.shadow.camera.bottom = -4;
-    this.mainLight.shadow.bias = -0.0004;
+    this.mainLight.shadow.bias = -0.0005;
     this.scene.add(this.mainLight);
 
-    // Atmospheric Backlight / Rim
-    const rimLight = new THREE.DirectionalLight(0x9b59b6, 0.35);
-    rimLight.position.set(-6, 9, -9);
-    this.scene.add(rimLight);
+    // 3. Cool Rim Backlight behind fighters to separate dark spiky hair & shoulders from backdrop
+    this.rimLight = new THREE.DirectionalLight(0x7ab8ff, 0.95);
+    this.rimLight.position.set(-6, 9, -9);
+    this.scene.add(this.rimLight);
+
+    // 4. HemisphereLight for natural sky-to-sandstone ground bounce fill
+    if (typeof THREE.HemisphereLight === 'function') {
+      this.hemiLight = new THREE.HemisphereLight(0xa4c6ff, 0x8d5a3a, 0.58);
+      this.hemiLight.position.set(0, 14, 0);
+      this.scene.add(this.hemiLight);
+    }
 
     this.superLight = new THREE.PointLight(0xffffff, 0, 16);
     this.superLight.position.set(0, 3, 1);
@@ -116,6 +191,7 @@ class GameScene3D {
       }
     }
     const floorTexture = new THREE.CanvasTexture(floorCanvas);
+    if (typeof THREE.sRGBEncoding !== 'undefined') floorTexture.encoding = THREE.sRGBEncoding;
     floorTexture.wrapS = THREE.RepeatWrapping;
     floorTexture.wrapT = THREE.RepeatWrapping;
     floorTexture.repeat.set(6, 3);
@@ -219,6 +295,7 @@ class GameScene3D {
     ctx.fill();
 
     const mandalaTex = new THREE.CanvasTexture(canvas);
+    if (typeof THREE.sRGBEncoding !== 'undefined') mandalaTex.encoding = THREE.sRGBEncoding;
     const mandalaGeo = new THREE.PlaneGeometry(10.5, 10.5);
     const mandalaMat = new THREE.MeshBasicMaterial({
       map: mandalaTex,
@@ -363,6 +440,7 @@ class GameScene3D {
           sctx.fillText(placardTexts[i % placardTexts.length], 128, 64);
 
           const signTex = new THREE.CanvasTexture(signCanvas);
+          if (typeof THREE.sRGBEncoding !== 'undefined') signTex.encoding = THREE.sRGBEncoding;
           const sign = new THREE.Mesh(
             new THREE.PlaneGeometry(1.2, 0.6),
             new THREE.MeshBasicMaterial({ map: signTex })
@@ -542,13 +620,17 @@ class GameScene3D {
 
     // Sansad Showdown dramatic dark background during ultimate attack
     const isSuperActive = this.superLightTargetIntensity > 0;
-    const targetAmbient = isSuperActive ? 0.12 : 0.45;
-    const targetMain = isSuperActive ? 0.22 : 0.95;
+    const targetAmbient = isSuperActive ? 0.08 : 0.22;
+    const targetMain = isSuperActive ? 0.24 : 1.15;
+    const targetHemi = isSuperActive ? 0.14 : 0.58;
     if (this.ambientLight) {
       this.ambientLight.intensity += (targetAmbient - this.ambientLight.intensity) * blend;
     }
     if (this.mainLight) {
       this.mainLight.intensity += (targetMain - this.mainLight.intensity) * blend;
+    }
+    if (this.hemiLight) {
+      this.hemiLight.intensity += (targetHemi - this.hemiLight.intensity) * blend;
     }
   }
 

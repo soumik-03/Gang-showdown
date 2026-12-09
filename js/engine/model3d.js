@@ -47,6 +47,8 @@ class HumanoidFighter3D {
     this.joints = {};
     this.handJoints = {};
     this.gokuHairMeshes = [];
+    this.morphTargetMeshes = [];
+    this.sashSpring = { lAngle: 0, lVel: 0, rAngle: 0, rVel: 0, xAngle: 0, xVel: 0 };
     this.meshParts = [];
     this.animTime = Math.random() * 10;
     this.currentFacing = isPlayer1 ? 1 : -1;
@@ -61,100 +63,200 @@ class HumanoidFighter3D {
     this.buildAuraLight();
     this.buildCombatVFX();
 
-    // Load high-detail 22.9k-tri rigged 7.5-head .glb model for Goku when available
+    // Load high-detail 22.8k-tri rigged 7.5-head .glb model for Goku when available
     if (this.charId === 'goku' && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
   }
 
-  getToonGradient() {
-    if (this._toonGrad) return this._toonGrad;
-    if (typeof THREE === 'undefined' || typeof THREE.DataTexture !== 'function' || typeof Uint8Array === 'undefined') return null;
-    // 3-tone stepped anime cel-shading gradient calibrated for strong anime contrast under scene3d lights
-    const data = new Uint8Array([
-      62, 60, 74, 255,
-      128, 124, 134, 255,
-      194, 190, 196, 255
-    ]);
-    const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
+  /**
+   * Procedural tiled micro-normal texture for cloth materials lacking external normal maps.
+   */
+  getFabricMicroNormalMap() {
+    if (this._fabricNormalTex) return this._fabricNormalTex;
+    if (typeof document === 'undefined' || !document.createElement || typeof THREE === 'undefined' || typeof THREE.CanvasTexture !== 'function') {
+      return null;
+    }
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+
+    // Fine orthogonal plain-weave cloth bump encoded as tangent-space RGB normals
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const u = (x / 4) * Math.PI;
+        const v = (y / 4) * Math.PI;
+        const warp = Math.cos(u) * Math.sin(v * 0.5);
+        const weft = Math.sin(u * 0.5) * Math.cos(v);
+        const nx = (warp - weft) * 0.24;
+        const ny = (weft - warp) * 0.24;
+        const nz = Math.sqrt(Math.max(0.05, 1.0 - nx * nx - ny * ny));
+        const idx = (y * size + x) * 4;
+        data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+        data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+        data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+        data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if (typeof THREE.RepeatWrapping !== 'undefined') {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
+    if (tex.repeat && typeof tex.repeat.set === 'function') tex.repeat.set(8, 8);
+    if (typeof THREE.LinearEncoding !== 'undefined') tex.encoding = THREE.LinearEncoding;
     tex.needsUpdate = true;
-    this._toonGrad = tex;
+    this._fabricNormalTex = tex;
     return tex;
   }
 
-  // --- MATERIAL & PROCEDURAL SCULPT HELPERS ---
-  mat(color, roughness = 0.55, metalness = 0.15, options = {}) {
-    if (this.charId === 'goku' && !options.forceStandard && typeof THREE !== 'undefined' && typeof THREE.MeshToonMaterial === 'function') {
-      const grad = this.getToonGradient();
-      return new THREE.MeshToonMaterial({
-        color: color,
-        ...(grad ? { gradientMap: grad } : {}),
-        ...(options.map ? { map: options.map } : {}),
-        ...(options.side ? { side: options.side } : {})
+  /**
+   * Ensures sRGB encoding on albedo/diffuse maps and linear encoding on data maps (r128).
+   */
+  configureTextureColorSpaces(mat) {
+    if (!mat || typeof THREE === 'undefined') return;
+    if (mat.map && typeof THREE.sRGBEncoding !== 'undefined') {
+      mat.map.encoding = THREE.sRGBEncoding;
+      mat.map.needsUpdate = true;
+    }
+    const linearEnc = typeof THREE.LinearEncoding !== 'undefined' ? THREE.LinearEncoding : undefined;
+    if (linearEnc !== undefined) {
+      ['normalMap', 'roughnessMap', 'aoMap', 'metalnessMap'].forEach((slot) => {
+        if (mat[slot]) {
+          mat[slot].encoding = linearEnc;
+          mat[slot].needsUpdate = true;
+        }
       });
     }
-    if (typeof THREE !== 'undefined' && typeof THREE.MeshStandardMaterial === 'function') {
-      return new THREE.MeshStandardMaterial({
+  }
+
+  /**
+   * Converts loaded .glb or source material into realistic r128 PBR materials based on mesh/material naming.
+   */
+  createPbrMaterialFromSource(meshName = '', srcMat = null, isSkinned = false) {
+    const label = `${meshName || ''} ${(srcMat && srcMat.name) || ''}`.toLowerCase();
+    const baseColor = (srcMat && srcMat.color && typeof srcMat.color.clone === 'function')
+      ? srcMat.color.clone()
+      : new THREE.Color(0xffffff);
+    const sharedMaps = {};
+    if (srcMat) {
+      if (srcMat.map) sharedMaps.map = srcMat.map;
+      if (srcMat.normalMap) {
+        sharedMaps.normalMap = srcMat.normalMap;
+        sharedMaps.normalScale = srcMat.normalScale || (typeof THREE.Vector2 === 'function' ? new THREE.Vector2(0.85, 0.85) : undefined);
+      }
+      if (srcMat.roughnessMap) sharedMaps.roughnessMap = srcMat.roughnessMap;
+      if (srcMat.aoMap) sharedMaps.aoMap = srcMat.aoMap;
+    }
+
+    const canPhysical = typeof THREE.MeshPhysicalMaterial === 'function';
+    const StandardCtor = typeof THREE.MeshStandardMaterial === 'function' ? THREE.MeshStandardMaterial : THREE.MeshBasicMaterial;
+    const PhysicalCtor = canPhysical ? THREE.MeshPhysicalMaterial : StandardCtor;
+
+    let pbrMat;
+    if (label.includes('eye') || label.includes('face_detail')) {
+      pbrMat = new PhysicalCtor({
+        color: baseColor,
+        roughness: 0.05,
+        metalness: 0.0,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('skin')) {
+      pbrMat = new PhysicalCtor({
+        color: baseColor,
+        roughness: 0.45,
+        metalness: 0.0,
+        clearcoat: 0.15,
+        clearcoatRoughness: 0.4,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('hair')) {
+      pbrMat = new StandardCtor({
+        color: baseColor,
+        roughness: 0.6,
+        metalness: 0.04,
+        alphaTest: 0.5,
+        transparent: false,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('boot') || label.includes('wrist') || label.includes('shoe') || label.includes('obi') || label.includes('belt')) {
+      pbrMat = new StandardCtor({
+        color: baseColor,
+        roughness: 0.55,
+        metalness: 0.05,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else {
+      // Gi / Cloth default: high-roughness cotton weave with procedural micro-normal fallback
+      const microNormal = !sharedMaps.normalMap ? this.getFabricMicroNormalMap() : null;
+      pbrMat = new StandardCtor({
+        color: baseColor,
+        roughness: 0.85,
+        metalness: 0.0,
+        side: (srcMat && srcMat.side !== undefined) ? srcMat.side : (typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2),
+        skinning: isSkinned,
+        ...sharedMaps,
+        ...(microNormal ? {
+          normalMap: microNormal,
+          normalScale: typeof THREE.Vector2 === 'function' ? new THREE.Vector2(0.55, 0.55) : undefined
+        } : {})
+      });
+    }
+
+    this.configureTextureColorSpaces(pbrMat);
+    return pbrMat;
+  }
+
+  // --- MATERIAL & PROCEDURAL SCULPT HELPERS (PURE PBR r128) ---
+  mat(color, roughness = 0.55, metalness = 0.05, options = {}) {
+    if (typeof THREE !== 'undefined') {
+      const canPhysical = options.clearcoat !== undefined && typeof THREE.MeshPhysicalMaterial === 'function';
+      const MatCtor = canPhysical
+        ? THREE.MeshPhysicalMaterial
+        : (typeof THREE.MeshStandardMaterial === 'function' ? THREE.MeshStandardMaterial : THREE.MeshBasicMaterial);
+      const m = new MatCtor({
         color: color,
         roughness: roughness,
         metalness: metalness,
+        ...(options.clearcoat !== undefined ? { clearcoat: options.clearcoat, clearcoatRoughness: options.clearcoatRoughness ?? 0.4 } : {}),
         ...(options.map ? { map: options.map } : {}),
-        ...(options.side ? { side: options.side } : {})
+        ...(options.normalMap ? { normalMap: options.normalMap } : {}),
+        ...(options.alphaTest !== undefined ? { alphaTest: options.alphaTest } : {}),
+        ...(options.transparent !== undefined ? { transparent: options.transparent } : {}),
+        ...(options.side !== undefined ? { side: options.side } : {})
       });
+      this.configureTextureColorSpaces(m);
+      return m;
     }
-    return new THREE.MeshBasicMaterial({ color: color });
+    return { color };
   }
 
-  getInkOutlineMat() {
-    if (this._inkOutlineMat) return this._inkOutlineMat;
-    this._inkOutlineMat = new THREE.MeshBasicMaterial({
-      color: 0x110e15,
-      ...(typeof THREE.BackSide !== 'undefined' ? { side: THREE.BackSide } : {})
-    });
-    return this._inkOutlineMat;
-  }
-
-  getSkinnedInkOutlineMat() {
-    if (this._skinnedInkOutlineMat) return this._skinnedInkOutlineMat;
-    const mat = new THREE.MeshToonMaterial({
-      color: 0x000000,
-      emissive: 0x0e0b12,
-      emissiveIntensity: 1.0,
-      side: THREE.BackSide,
-      skinning: true
-    });
-    mat.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed += normalize( normal ) * 0.0125;'
-      );
-    };
-    this._skinnedInkOutlineMat = mat;
-    return mat;
-  }
-
-  addOutlinedMesh(parent, geo, mat, outlineScale = 1.045, extraMeshTransform = null) {
+  addPbrMesh(parent, geo, mat, extraMeshTransform = null) {
     const mesh = new THREE.Mesh(geo, mat);
     if (extraMeshTransform) extraMeshTransform(mesh);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     parent.add(mesh);
     this.meshParts.push(mesh);
-
-    if (this.charId === 'goku' && outlineScale > 1 && typeof THREE !== 'undefined' && typeof THREE.BackSide !== 'undefined') {
-      const outline = new THREE.Mesh(geo, this.getInkOutlineMat());
-      outline.position.copy(mesh.position);
-      outline.rotation.copy(mesh.rotation);
-      outline.scale.set(
-        mesh.scale.x * outlineScale,
-        mesh.scale.y * outlineScale,
-        mesh.scale.z * outlineScale
-      );
-      parent.add(outline);
-    }
     return mesh;
+  }
+
+  addOutlinedMesh(parent, geo, mat, _unusedOutlineScale = 0, extraMeshTransform = null) {
+    return this.addPbrMesh(parent, geo, mat, extraMeshTransform);
   }
 
   curvedHairGeo(len = 0.42, baseW = 0.095, thick = 0.065, bendX = 0.14, bendZ = -0.05) {
@@ -727,40 +829,20 @@ class HumanoidFighter3D {
           this.head.add(this.dizzyStars);
         }
 
-        const outlineQueue = [];
-        const grad = this.getToonGradient();
+        this.morphTargetMeshes = [];
         gltf.scene.traverse((child) => {
           if (!child.isMesh) return;
           child.frustumCulled = false;
           child.castShadow = true;
           child.receiveShadow = true;
-          const srcMat = child.material;
-          if (srcMat && typeof THREE.MeshToonMaterial === 'function') {
-            const toonMat = new THREE.MeshToonMaterial({
-              color: 0xffffff,
-              ...(grad ? { gradientMap: grad } : {}),
-              ...(srcMat.map ? { map: srcMat.map } : {}),
-              ...(srcMat.normalMap ? { normalMap: srcMat.normalMap, normalScale: srcMat.normalScale || new THREE.Vector2(0.75, 0.75) } : {}),
-              side: srcMat.side !== undefined ? srcMat.side : THREE.FrontSide,
-              skinning: !!child.isSkinnedMesh
-            });
-            child.material = toonMat;
-            if (child.name === 'Goku_Hair') {
-              this.gokuHairMat = toonMat;
-            }
+          child.material = this.createPbrMaterialFromSource(child.name, child.material, !!child.isSkinnedMesh);
+          if ((child.name || '').toLowerCase().includes('hair')) {
+            this.gokuHairMat = child.material;
+          }
+          if (child.morphTargetDictionary && child.morphTargetInfluences) {
+            this.morphTargetMeshes.push(child);
           }
           this.meshParts.push(child);
-
-          if (child.isSkinnedMesh && child.skeleton && child.name !== 'Goku_Face_Details') {
-            outlineQueue.push(child);
-          }
-        });
-
-        outlineQueue.forEach((mesh) => {
-          const outline = new THREE.SkinnedMesh(mesh.geometry, this.getSkinnedInkOutlineMat());
-          outline.frustumCulled = false;
-          outline.bind(mesh.skeleton, mesh.bindMatrix);
-          if (mesh.parent) mesh.parent.add(outline);
         });
 
         this.modelGroup.add(gltf.scene);
@@ -900,14 +982,22 @@ class HumanoidFighter3D {
     }
 
     const isGoku = this.charId === 'goku';
-    const skinMat = this.mat(skinCol, 0.56, 0.04);
+    const fabricNormal = isGoku ? this.getFabricMicroNormalMap() : null;
+    const skinMat = isGoku
+      ? this.mat(skinCol, 0.45, 0.0, { clearcoat: 0.15, clearcoatRoughness: 0.4 })
+      : this.mat(skinCol, 0.56, 0.04);
     const coatTex = this.charId === 'itachi' ? this.getAkatsukiCoatTex() : null;
     const shirtMat = coatTex && typeof THREE.MeshStandardMaterial === 'function'
       ? new THREE.MeshStandardMaterial({ map: coatTex, roughness: 0.68, metalness: 0.04 })
-      : this.mat(clothCol1, 0.62, 0.05);
-    const pantsMat = this.mat(clothCol2, 0.65, 0.04);
-    const shoeMat = this.mat(shoeCol, 0.45, 0.16);
-    const hairMat = this.mat(hairCol, 0.72, 0.06);
+      : this.mat(clothCol1, isGoku ? 0.85 : 0.62, 0.0, fabricNormal ? { normalMap: fabricNormal } : {});
+    const pantsMat = this.mat(clothCol2, isGoku ? 0.85 : 0.65, 0.0, fabricNormal ? { normalMap: fabricNormal } : {});
+    const shoeMat = this.mat(shoeCol, isGoku ? 0.55 : 0.45, isGoku ? 0.05 : 0.16);
+    const hairMat = this.mat(
+      hairCol,
+      isGoku ? 0.6 : 0.72,
+      isGoku ? 0.04 : 0.06,
+      isGoku ? { alphaTest: 0.5, transparent: false, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 } : {}
+    );
     this.baseHairCol = hairCol;
     this.hairMat = hairMat;
 
@@ -1267,14 +1357,12 @@ class HumanoidFighter3D {
     const isItachi = this.charId === 'itachi';
     const isGoku = this.charId === 'goku';
     const eyeWhite = isGoku
-      ? this.mat(0xf4f4ee, 0.45, 0.0, { forceStandard: true })
+      ? this.mat(0xf4f4ee, 0.05, 0.0, { clearcoat: 1.0, clearcoatRoughness: 0.04 })
       : this.mat(0xf8f8f4, 0.35, 0.02);
     const eyeDark = isGoku
-      ? new THREE.MeshBasicMaterial({ color: 0x101016 })
+      ? this.mat(0x101016, 0.05, 0.0, { clearcoat: 1.0, clearcoatRoughness: 0.04 })
       : this.mat(0x16161d, 0.32, 0.05);
-    const mouthMat = isGoku
-      ? new THREE.MeshBasicMaterial({ color: 0x4e2226 })
-      : this.mat(0x52282b, 0.55, 0.02);
+    const mouthMat = this.mat(0x52282b, 0.55, 0.02);
     const eyeSpread = isGoku ? 0.076 : (isItachi ? 0.132 : 0.15);
     const eyeY = isGoku ? 0.028 : (isItachi ? 0.052 : 0.055);
     const eyeZ = isGoku ? 0.226 : (isItachi ? 0.372 : 0.415);
@@ -1595,10 +1683,40 @@ class HumanoidFighter3D {
     if (this.auraLight) this.auraLight.intensity = 1.2;
   }
 
+  /**
+   * Drives facial morph target influences cleanly across combat states when the loaded .glb provides them.
+   */
+  updateMorphExpressions(state, delta = 1 / 60) {
+    if (!this.morphTargetMeshes || !this.morphTargetMeshes.length) return;
+    const isCharging = state === 'super_charge' || state === 'intro';
+    const isUltimate = state === 'super_attack';
+    const isHit = state === 'hit' || state === 'knockdown' || state === 'swept_fall';
+    const isAttack = state.startsWith('punch') || state.startsWith('kick') || state.startsWith('air_') || state === 'uppercut' || state === 'sweep';
+
+    const targets = {
+      brow_angry: isUltimate ? 1.0 : (isCharging ? 0.85 : (isAttack ? 0.72 : (isHit ? 0.25 : 0.0))),
+      mouth_shout: isUltimate ? 1.0 : (isHit ? 0.7 : (isAttack ? 0.55 : (isCharging ? 0.4 : 0.0))),
+      eyes_squint: isHit ? 0.92 : (isUltimate ? 0.75 : (isCharging ? 0.65 : (isAttack ? 0.45 : 0.0)))
+    };
+
+    const blend = Math.min(1, delta * 14);
+    this.morphTargetMeshes.forEach((mesh) => {
+      const dict = mesh.morphTargetDictionary;
+      const inf = mesh.morphTargetInfluences;
+      if (!dict || !inf) return;
+      Object.keys(targets).forEach((morphName) => {
+        const idx = dict[morphName];
+        if (idx !== undefined && typeof inf[idx] === 'number') {
+          inf[idx] += (targets[morphName] - inf[idx]) * blend;
+        }
+      });
+    });
+  }
+
   // ===================================================================
   // FIGHTKARO-STYLE 3D COMBAT KINEMATICS & ANIMATION LOGIC
   // ===================================================================
-  updateAnimation(state, facing, delta, actionTime = 0, superType = null, hitType = 'hit_high', isDead = false) {
+  updateAnimation(state, facing, delta, actionTime = 0, superType = null, hitType = 'hit_high', isDead = false, motion = null) {
     this.animTime += delta;
     this.currentFacing = facing;
 
@@ -2572,19 +2690,40 @@ class HumanoidFighter3D {
     this.updateHandPose(-1, leftHandMode, Math.min(1, lerpSpeed + 0.1));
     this.updateHandPose(1, rightHandMode, Math.min(1, lerpSpeed + 0.1));
 
-    // Secondary cloth dynamics on Goku's hanging obi belt sash tails & Itachi's coat flaps
-    const windSway = Math.sin(this.animTime * 5.2) * 0.06 + torsoRot.y * 0.18;
+    // Facial morph-target expressions (no-op if .glb lacks morph targets)
+    this.updateMorphExpressions(state, delta);
+
+    // Secondary damped spring/pendulum dynamics on belt/sash tails + hair plumes driven by fighter velocity
     const isMoving = state === 'walk_fwd' || state === 'walk_back' || state === 'jump' || state === 'super_charge' || state === 'super_attack';
+    const vx = motion && typeof motion.vx === 'number' ? motion.vx : (isMoving ? facing * 3.5 : 0);
+    const vy = motion && typeof motion.vy === 'number' ? motion.vy : 0;
+    const dt = Math.min(0.05, Math.max(0.001, delta || 1 / 60));
+    const windSway = Math.sin(this.animTime * 5.2) * 0.055;
+    const velDragZ = Math.max(-0.48, Math.min(0.48, -vx * 0.065 + torsoRot.y * 0.16));
+    const velLiftX = Math.max(-0.35, Math.min(0.45, Math.abs(vx) * 0.045 + Math.max(0, -vy) * 0.035));
+
+    if (!this.sashSpring) this.sashSpring = { lAngle: 0, lVel: 0, rAngle: 0, rVel: 0, xAngle: 0, xVel: 0 };
+    const stepSpring = (angKey, velKey, target, stiffness = 95, damping = 10) => {
+      const sp = this.sashSpring;
+      const force = stiffness * (target - sp[angKey]) - damping * sp[velKey];
+      sp[velKey] += force * dt;
+      sp[angKey] += sp[velKey] * dt;
+      return sp[angKey];
+    };
+
+    const sashSwingX = stepSpring('xAngle', 'xVel', velLiftX, 88, 9.5);
     if (this.gokuSashL) {
-      this.gokuSashL.rotation.z += ((isMoving ? -facing * 0.28 : -0.06) + windSway - this.gokuSashL.rotation.z) * 0.22;
+      this.gokuSashL.rotation.z = stepSpring('lAngle', 'lVel', velDragZ - 0.06 + windSway);
+      this.gokuSashL.rotation.x = sashSwingX;
     }
     if (this.gokuSashR) {
-      this.gokuSashR.rotation.z += ((isMoving ? -facing * 0.22 : 0.08) - windSway * 0.8 - this.gokuSashR.rotation.z) * 0.22;
+      this.gokuSashR.rotation.z = stepSpring('rAngle', 'rVel', velDragZ + 0.08 - windSway * 0.8);
+      this.gokuSashR.rotation.x = sashSwingX * 0.85;
     }
     if (this.gokuHairBones && this.gokuHairBones.length) {
       this.gokuHairBones.forEach((hb, idx) => {
         const powerFlutter = (state === 'super_charge' || state === 'super_attack') ? Math.sin(this.animTime * 22 + idx) * 0.08 : 0;
-        const motionLag = (isMoving ? -facing * 0.06 : 0) + Math.sin(this.animTime * 4.8 + idx * 0.9) * 0.025;
+        const motionLag = velDragZ * 0.15 + Math.sin(this.animTime * 4.8 + idx * 0.9) * 0.025;
         hb.rotation.z += (motionLag + powerFlutter - hb.rotation.z) * 0.2;
       });
     }
