@@ -171,6 +171,7 @@ window.CHARACTERS = [
     nickname: "Saiyan Warrior",
     tagline: "A focused stance, a growing sphere, one decisive beam.",
     avatar: "assets/avatars/goku.svg",
+    modelPath: "assets/models/goku.glb",
     themeColor: "#258fff",
     combat: { speed: 5.2, jumpForce: 9.6 },
     body: { type: "goku", primary: "#ef7f22", secondary: "#2368d8", hat: "#1b1718", glow: "#55cfff" },

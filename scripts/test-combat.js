@@ -499,7 +499,11 @@ function step(actor, opponent, count, delta = 0.05) {
 
 // Verify 7.5-head cel-shaded anime Goku & Itachi construction, curved hair shells, toon shader & BackSide ink outlines.
 {
-  class ToonMaterial extends Material {}
+  class AnimeColor extends Color { setHex(v) { this.value = v; return this; } }
+  class AnimeMaterial extends Material {
+    constructor(options = {}) { super(options); this.color = new AnimeColor(options.color); this.emissive = new AnimeColor(0); }
+  }
+  class ToonMaterial extends AnimeMaterial {}
   class MockBufferGeometry extends Geometry {
     constructor() { super(); this.attributes = {}; this.index = null; }
     setAttribute(name, attr) { this.attributes[name] = attr; }
@@ -542,6 +546,10 @@ function step(actor, opponent, count, delta = 0.05) {
   class AnimeMesh extends AnimeGroup {
     constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
   }
+  class MockSkinnedMesh extends AnimeMesh {
+    constructor(geom, mat) { super(geom, mat); this.isMesh = true; this.isSkinnedMesh = true; this.skeleton = {}; this.bindMatrix = {}; }
+    bind(sk, bm) { this.skeleton = sk; this.bindMatrix = bm; }
+  }
   const animeCtx = {
     window: {},
     document: {
@@ -549,7 +557,7 @@ function step(actor, opponent, count, delta = 0.05) {
     },
     THREE: {
       Vector3, Vector2: MockVector2, Color, Group: AnimeGroup, Mesh: AnimeMesh,
-      MeshBasicMaterial: Material, MeshStandardMaterial: Material, MeshToonMaterial: ToonMaterial,
+      MeshBasicMaterial: AnimeMaterial, MeshStandardMaterial: AnimeMaterial, MeshToonMaterial: ToonMaterial, SkinnedMesh: MockSkinnedMesh,
       DataTexture: MockDataTexture, CanvasTexture: class CanvasTexture { constructor(c) { this.canvas = c; } },
       RGBAFormat: 1023, NearestFilter: 1003, BackSide: 1, DoubleSide: 2, AdditiveBlending: 2,
       BufferGeometry: MockBufferGeometry, BufferAttribute: MockBufferAttribute, LatheGeometry: Geometry,
@@ -600,6 +608,42 @@ function step(actor, opponent, count, delta = 0.05) {
     const m = new AnimeModel(animeScene, ch);
     assert.equal(m.pelvisRestOffset, 0, `${ch.id} keeps original pelvisRestOffset 0`);
   }
+
+  // Verify assets/models/goku.glb meets 22k-24k triangle spec, 30-joint rig (6 hair + 2 sash), and loads cleanly in SkinnedMesh path
+  const gokuGlbBuf = fs.readFileSync(path.join(root, 'assets/models/goku.glb'));
+  assert.equal(gokuGlbBuf.readUInt32LE(0), 0x46546C67, 'goku.glb must start with glTF magic header');
+  const jsonChunkLen = gokuGlbBuf.readUInt32LE(12);
+  const gokuJson = JSON.parse(gokuGlbBuf.toString('utf8', 20, 20 + jsonChunkLen));
+  const glbTris = gokuJson.meshes.reduce((acc, m) => acc + (gokuJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(glbTris >= 22000 && glbTris <= 24000, `expected 22k-24k triangles in goku.glb, got ${glbTris}`);
+  assert.equal(gokuJson.skins[0].joints.length, 31, 'expected 31 skeleton bones (Humanoid + 6 Hair + 2 Sash + 2 Fingers)');
+  assert.equal(gokuJson.images.length, 3, 'expected 3 embedded 2K PBR images (Diffuse, Normal, Roughness)');
+
+  animeCtx.THREE.GLTFLoader = class {
+    load(p, cb) {
+      const rootNode = new AnimeGroup();
+      const boneNames = gokuJson.skins[0].joints.map(ji => gokuJson.nodes[ji].name);
+      boneNames.forEach(bn => {
+        const b = new AnimeGroup();
+        b.isBone = true;
+        b.name = bn;
+        rootNode.add(b);
+      });
+      gokuJson.meshes.forEach(m => {
+        const sm = new MockSkinnedMesh(new Geometry(), new AnimeMaterial({ map: {}, normalMap: {} }));
+        sm.name = m.name;
+        rootNode.add(sm);
+      });
+      cb({ scene: rootNode });
+    }
+  };
+  const gokuRigged = new AnimeModel(animeScene, { id: 'goku', color: '#ff6200', modelPath: 'assets/models/goku.glb' });
+  assert.equal(gokuRigged.hasSkinnedGlb, true, 'goku must bind skinned goku.glb skeleton');
+  assert.equal(gokuRigged.pelvisRestOffset, 0.17, 'skinned goku.glb must ground feet with pelvisRestOffset 0.17');
+  assert.equal(gokuRigged.gokuHairBones.length, 6, 'expected all 6 secondary hair bones wired');
+  assert.ok(gokuRigged.gokuSashL && gokuRigged.gokuSashR, 'expected both sash cloth bones wired');
+  gokuRigged.updateAnimation('super_charge', 1, 0.05, 0.2, 'kamehameha');
+  assert.ok(gokuRigged.gokuHairMat.emissive.value === 0xffb700, 'Goku hair material must turn glowing SSJ gold on Kamehameha');
 }
 
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');

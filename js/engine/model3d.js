@@ -60,6 +60,11 @@ class HumanoidFighter3D {
     // Aura lighting & Combat VFX
     this.buildAuraLight();
     this.buildCombatVFX();
+
+    // Load high-detail 22.9k-tri rigged 7.5-head .glb model for Goku when available
+    if (this.charId === 'goku' && this.config.modelPath) {
+      this.loadCustomGlb(this.config.modelPath);
+    }
   }
 
   getToonGradient() {
@@ -109,6 +114,25 @@ class HumanoidFighter3D {
       ...(typeof THREE.BackSide !== 'undefined' ? { side: THREE.BackSide } : {})
     });
     return this._inkOutlineMat;
+  }
+
+  getSkinnedInkOutlineMat() {
+    if (this._skinnedInkOutlineMat) return this._skinnedInkOutlineMat;
+    const mat = new THREE.MeshToonMaterial({
+      color: 0x000000,
+      emissive: 0x0e0b12,
+      emissiveIntensity: 1.0,
+      side: THREE.BackSide,
+      skinning: true
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed += normalize( normal ) * 0.0125;'
+      );
+    };
+    this._skinnedInkOutlineMat = mat;
+    return mat;
   }
 
   addOutlinedMesh(parent, geo, mat, outlineScale = 1.045, extraMeshTransform = null) {
@@ -649,7 +673,7 @@ class HumanoidFighter3D {
   }
 
   // ===================================================================
-  // LOAD ARTICULATED CUSTOM GLB MODEL (E.G. GOKU 3D SCULPT)
+  // LOAD ARTICULATED CUSTOM GLB MODEL (SKINNED 7.5-HEAD GOKU OR RIG PARTS)
   // ===================================================================
   loadCustomGlb(modelPath) {
     if (!modelPath || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
@@ -657,6 +681,93 @@ class HumanoidFighter3D {
     loader.load(modelPath, (gltf) => {
       if (!gltf || !gltf.scene || !this.pelvis) return;
       this.hasCustomGlb = true;
+
+      const bonesByName = {};
+      gltf.scene.traverse((obj) => {
+        if (obj.isBone && obj.name) bonesByName[obj.name] = obj;
+      });
+
+      // Skinned humanoid armature path (goku.glb: 22.9k-tri rigged 7.5-head cel-shaded mesh)
+      if (bonesByName.Hips) {
+        this.hasSkinnedGlb = true;
+        this.pelvisRestOffset = 0.17; // Hips rest y=1.62 vs procedural base 1.45 -> feet grounded at y=0
+        if (this.pelvis && this.pelvis.parent) this.pelvis.parent.remove(this.pelvis);
+        this.meshParts = [];
+        this.gokuHairMat = null;
+
+        this.pelvis = bonesByName.Hips;
+        this.torso = bonesByName.Spine1 || bonesByName.Spine || bonesByName.Hips;
+        this.neck = bonesByName.Neck || this.torso;
+        this.head = bonesByName.Head || this.neck;
+        this.joints.pelvis = this.pelvis;
+        this.joints.torso = this.torso;
+        this.joints.neck = this.neck;
+        this.joints.head = this.head;
+        this.joints.leftShoulder = bonesByName.LeftArm || bonesByName.LeftShoulder;
+        this.joints.leftElbow = bonesByName.LeftForeArm;
+        this.joints.rightShoulder = bonesByName.RightArm || bonesByName.RightShoulder;
+        this.joints.rightElbow = bonesByName.RightForeArm;
+        this.joints.leftHip = bonesByName.LeftUpLeg;
+        this.joints.leftKnee = bonesByName.LeftLeg;
+        this.joints.rightHip = bonesByName.RightUpLeg;
+        this.joints.rightKnee = bonesByName.RightLeg;
+        this.gokuSashL = bonesByName.Sash_Tail_L || null;
+        this.gokuSashR = bonesByName.Sash_Tail_R || null;
+        this.gokuFingerBones = {
+          left: bonesByName.LeftHandFingers || null,
+          right: bonesByName.RightHandFingers || null
+        };
+        this.gokuHairBones = [
+          'Hair_Crown_01', 'Hair_LeftUpper_02', 'Hair_LeftLower_03',
+          'Hair_Right_04', 'Hair_Back_05', 'Hair_Bangs_06'
+        ].map(n => bonesByName[n]).filter(Boolean);
+
+        if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
+          this.dizzyStars.position.set(0, 0.92, 0.05);
+          this.head.add(this.dizzyStars);
+        }
+
+        const outlineQueue = [];
+        const grad = this.getToonGradient();
+        gltf.scene.traverse((child) => {
+          if (!child.isMesh) return;
+          child.frustumCulled = false;
+          child.castShadow = true;
+          child.receiveShadow = true;
+          const srcMat = child.material;
+          if (srcMat && typeof THREE.MeshToonMaterial === 'function') {
+            const toonMat = new THREE.MeshToonMaterial({
+              color: 0xffffff,
+              ...(grad ? { gradientMap: grad } : {}),
+              ...(srcMat.map ? { map: srcMat.map } : {}),
+              ...(srcMat.normalMap ? { normalMap: srcMat.normalMap, normalScale: srcMat.normalScale || new THREE.Vector2(0.75, 0.75) } : {}),
+              side: srcMat.side !== undefined ? srcMat.side : THREE.FrontSide,
+              skinning: !!child.isSkinnedMesh
+            });
+            child.material = toonMat;
+            if (child.name === 'Goku_Hair') {
+              this.gokuHairMat = toonMat;
+            }
+          }
+          this.meshParts.push(child);
+
+          if (child.isSkinnedMesh && child.skeleton && child.name !== 'Goku_Face_Details') {
+            outlineQueue.push(child);
+          }
+        });
+
+        outlineQueue.forEach((mesh) => {
+          const outline = new THREE.SkinnedMesh(mesh.geometry, this.getSkinnedInkOutlineMat());
+          outline.frustumCulled = false;
+          outline.bind(mesh.skeleton, mesh.bindMatrix);
+          if (mesh.parent) mesh.parent.add(outline);
+        });
+
+        this.modelGroup.add(gltf.scene);
+        return;
+      }
+
+      // Legacy separate-part GLB fallback
       this.pelvisRestOffset = 0.29;
 
       // Remove procedural placeholder meshes + flat faceDisc while keeping joint hierarchy intact
@@ -1278,6 +1389,11 @@ class HumanoidFighter3D {
 
   updateHandPose(side, mode = 'fist', factor = 0.6) {
     const prefix = side === 1 ? 'right' : 'left';
+    const fingerBone = this.gokuFingerBones && this.gokuFingerBones[prefix];
+    if (fingerBone) {
+      const targetCurl = mode === 'fist' ? 0.95 : (mode === 'open' ? -0.32 : (mode === 'seal' ? 0.45 : 0.15));
+      fingerBone.rotation.z += (-side * targetCurl - fingerBone.rotation.z) * factor;
+    }
     const h = this.handJoints && this.handJoints[prefix];
     if (!h) return;
 
@@ -2464,6 +2580,13 @@ class HumanoidFighter3D {
     }
     if (this.gokuSashR) {
       this.gokuSashR.rotation.z += ((isMoving ? -facing * 0.22 : 0.08) - windSway * 0.8 - this.gokuSashR.rotation.z) * 0.22;
+    }
+    if (this.gokuHairBones && this.gokuHairBones.length) {
+      this.gokuHairBones.forEach((hb, idx) => {
+        const powerFlutter = (state === 'super_charge' || state === 'super_attack') ? Math.sin(this.animTime * 22 + idx) * 0.08 : 0;
+        const motionLag = (isMoving ? -facing * 0.06 : 0) + Math.sin(this.animTime * 4.8 + idx * 0.9) * 0.025;
+        hb.rotation.z += (motionLag + powerFlutter - hb.rotation.z) * 0.2;
+      });
     }
     if (this.itachiCoatFlaps && this.itachiCoatFlaps.length) {
       this.itachiCoatFlaps.forEach((flap, idx) => {
