@@ -578,11 +578,17 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(inkOutlineCount >= 10, `expected BackSide inverted-hull ink outlines on goku, got ${inkOutlineCount}`);
 
   const itachi = new AnimeModel(animeScene, { id: 'itachi', color: '#11131a', accent: '#aa1522' }, false);
-  assert.equal(itachi.pelvisRestOffset, 0.35, 'itachi must use 7.5-head pelvisRestOffset 0.35');
+  assert.equal(itachi.pelvisRestOffset, 0, 'itachi must keep his own pelvisRestOffset 0 (not Goku 0.35)');
+  assert.ok(!(itachi.hairMat instanceof ToonMaterial), 'itachi must use his own standard material (not Goku MeshToonMaterial)');
+  let itachiInkCount = 0;
+  itachi.root.traverse(obj => {
+    if (obj.material && obj.material.side === animeCtx.THREE.BackSide) itachiInkCount++;
+  });
+  assert.equal(itachiInkCount, 0, 'itachi must not receive Goku BackSide ink outlines');
   assert.ok(itachi.sharinganGroup && itachi.sharinganLeft && itachi.sharinganRight, 'itachi must build Sharingan eye group & irises');
-  itachi.head.localToWorld = (v) => new Vector3(v.x, 3.05 + v.y, v.z);
+  itachi.head.localToWorld = (v) => new Vector3(v.x, 2.78 + v.y, v.z);
   const eyes = itachi.getEyeWorldPositions();
-  assert.ok(eyes.left.y > 2.95 && eyes.right.y > 2.95, `expected 7.5-head Sharingan eye height > 2.95, got ${eyes.left.y}`);
+  assert.ok(eyes.left.y > 2.8 && eyes.left.y < 2.95, `expected Itachi Sharingan eye height around 2.83, got ${eyes.left.y}`);
 
   // Also smoke-instantiate the 4 original characters (including avatar face disc path)
   for (const ch of [

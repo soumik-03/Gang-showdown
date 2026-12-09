@@ -51,7 +51,7 @@ class HumanoidFighter3D {
     this.animTime = Math.random() * 10;
     this.currentFacing = isPlayer1 ? 1 : -1;
     this.hitFlashTimer = 0;
-    this.pelvisRestOffset = (this.charId === 'goku' || this.charId === 'itachi') ? 0.35 : 0;
+    this.pelvisRestOffset = this.charId === 'goku' ? 0.35 : 0;
     this.hasCustomGlb = false;
 
     // Build sculpted 3D Humanoid Body & 5-finger articulated hands
@@ -81,8 +81,7 @@ class HumanoidFighter3D {
 
   // --- MATERIAL & PROCEDURAL SCULPT HELPERS ---
   mat(color, roughness = 0.55, metalness = 0.15, options = {}) {
-    const isAnime = this.charId === 'goku' || this.charId === 'itachi';
-    if (isAnime && !options.forceStandard && typeof THREE !== 'undefined' && typeof THREE.MeshToonMaterial === 'function') {
+    if (this.charId === 'goku' && !options.forceStandard && typeof THREE !== 'undefined' && typeof THREE.MeshToonMaterial === 'function') {
       const grad = this.getToonGradient();
       return new THREE.MeshToonMaterial({
         color: color,
@@ -120,8 +119,7 @@ class HumanoidFighter3D {
     parent.add(mesh);
     this.meshParts.push(mesh);
 
-    const isAnime = this.charId === 'goku' || this.charId === 'itachi';
-    if (isAnime && outlineScale > 1 && typeof THREE !== 'undefined' && typeof THREE.BackSide !== 'undefined') {
+    if (this.charId === 'goku' && outlineScale > 1 && typeof THREE !== 'undefined' && typeof THREE.BackSide !== 'undefined') {
       const outline = new THREE.Mesh(geo, this.getInkOutlineMat());
       outline.position.copy(mesh.position);
       outline.rotation.copy(mesh.rotation);
@@ -376,8 +374,8 @@ class HumanoidFighter3D {
     }
 
     const irisGeo = typeof THREE.CircleGeometry === 'function'
-      ? new THREE.CircleGeometry(0.032, 20)
-      : new THREE.SphereGeometry(0.028, 8, 8);
+      ? new THREE.CircleGeometry(0.048, 24)
+      : new THREE.SphereGeometry(0.042, 8, 8);
     const irisMat = new THREE.MeshBasicMaterial({
       ...(sharinganTex ? { map: sharinganTex } : { color: 0xff1e42 }),
       transparent: true,
@@ -394,12 +392,12 @@ class HumanoidFighter3D {
       side: THREE.DoubleSide
     });
     const ringGeo = typeof THREE.RingGeometry === 'function'
-      ? new THREE.RingGeometry(0.028, 0.048, 18)
-      : new THREE.TorusGeometry(0.032, 0.008, 6, 16);
+      ? new THREE.RingGeometry(0.042, 0.068, 20)
+      : new THREE.TorusGeometry(0.048, 0.012, 6, 16);
 
     const makeEye = (side) => {
       const eyeHolder = new THREE.Group();
-      eyeHolder.position.set(side * 0.076, 0.028, 0.248);
+      eyeHolder.position.set(side * 0.132, 0.052, 0.436);
       eyeHolder.rotation.y = side * 0.16;
       const iris = new THREE.Mesh(irisGeo, irisMat);
       iris.renderOrder = 3;
@@ -432,9 +430,9 @@ class HumanoidFighter3D {
     const rootX = this.root && this.root.position ? this.root.position.x : 0;
     const rootY = this.root && this.root.position ? this.root.position.y : 0;
     const fallback = () => ({
-      center: new THREE.Vector3(rootX + facing * 0.22, rootY + 3.05, 0.35),
-      left: new THREE.Vector3(rootX + facing * 0.22 - 0.076, rootY + 3.05, 0.38),
-      right: new THREE.Vector3(rootX + facing * 0.22 + 0.076, rootY + 3.05, 0.32)
+      center: new THREE.Vector3(rootX + facing * 0.22, rootY + 2.83, 0.35),
+      left: new THREE.Vector3(rootX + facing * 0.22 - 0.08, rootY + 2.83, 0.38),
+      right: new THREE.Vector3(rootX + facing * 0.22 + 0.08, rootY + 2.83, 0.32)
     });
 
     if (!this.head || typeof this.head.localToWorld !== 'function' || typeof THREE === 'undefined') {
@@ -444,17 +442,16 @@ class HumanoidFighter3D {
       this.head.updateWorldMatrix(true, false);
     }
     return {
-      center: this.head.localToWorld(new THREE.Vector3(0, 0.028, 0.248)),
-      left: this.head.localToWorld(new THREE.Vector3(-0.084, 0.028, 0.248)),
-      right: this.head.localToWorld(new THREE.Vector3(0.084, 0.028, 0.248))
+      center: this.head.localToWorld(new THREE.Vector3(0, 0.052, 0.44)),
+      left: this.head.localToWorld(new THREE.Vector3(-0.132, 0.052, 0.44)),
+      right: this.head.localToWorld(new THREE.Vector3(0.132, 0.052, 0.44))
     };
   }
 
   buildDizzyStars() {
     if (!this.head || typeof THREE === 'undefined') return;
     const starGroup = new THREE.Group();
-    const isAnime = this.charId === 'goku' || this.charId === 'itachi';
-    starGroup.position.set(0, isAnime ? 0.56 : 0.72, 0.05);
+    starGroup.position.set(0, this.charId === 'goku' ? 0.56 : 0.72, 0.05);
     starGroup.visible = false;
 
     const starMat = new THREE.MeshBasicMaterial({
@@ -788,30 +785,32 @@ class HumanoidFighter3D {
     } else if (this.charId === 'goku') {
       skinCol = 0xd99262; clothCol1 = 0xe85000; clothCol2 = 0xe85000; shoeCol = 0x162e61; hairCol = 0x101014;
     } else if (this.charId === 'itachi') {
-      skinCol = 0xd99e7b; clothCol1 = 0x121117; clothCol2 = 0x1c1c28; shoeCol = 0x111118; hairCol = 0x121117;
+      skinCol = 0xf3cab2; clothCol1 = 0x17171f; clothCol2 = 0x24242f; shoeCol = 0x14141c; hairCol = 0x15141b;
     }
 
-    const isAnimeHero = this.charId === 'goku' || this.charId === 'itachi';
+    const isGoku = this.charId === 'goku';
     const skinMat = this.mat(skinCol, 0.56, 0.04);
     const coatTex = this.charId === 'itachi' ? this.getAkatsukiCoatTex() : null;
-    const shirtMat = this.mat(clothCol1, 0.62, 0.05, coatTex ? { map: coatTex } : {});
+    const shirtMat = coatTex && typeof THREE.MeshStandardMaterial === 'function'
+      ? new THREE.MeshStandardMaterial({ map: coatTex, roughness: 0.68, metalness: 0.04 })
+      : this.mat(clothCol1, 0.62, 0.05);
     const pantsMat = this.mat(clothCol2, 0.65, 0.04);
     const shoeMat = this.mat(shoeCol, 0.45, 0.16);
     const hairMat = this.mat(hairCol, 0.72, 0.06);
     this.baseHairCol = hairCol;
     this.hairMat = hairMat;
 
-    // 1. Pelvis / Hips (7.5-head slim athletic waist vs chibi arcade hip)
+    // 1. Pelvis / Hips (Goku uses 7.5-head athletic waist; all other fighters keep their own build)
     this.pelvis = new THREE.Group();
-    this.pelvis.position.y = isAnimeHero ? 1.75 : 1.45;
+    this.pelvis.position.y = isGoku ? 1.75 : 1.45;
     this.modelGroup.add(this.pelvis);
     this.joints.pelvis = this.pelvis;
 
-    const pelvisGeo = isAnimeHero
+    const pelvisGeo = isGoku
       ? this.latheGeo([[0.23, -0.22], [0.295, -0.07], [0.285, 0.08], [0.245, 0.17]], 18)
       : this.latheGeo([[0.34, -0.2], [0.43, -0.1], [0.44, 0.06], [0.39, 0.19]], 18);
-    this.addOutlinedMesh(this.pelvis, pelvisGeo, pantsMat, isAnimeHero ? 1.045 : 0, (m) => {
-      m.scale.set(1.06, 1.0, isAnimeHero ? 0.72 : 0.78);
+    this.addOutlinedMesh(this.pelvis, pelvisGeo, pantsMat, isGoku ? 1.045 : 0, (m) => {
+      m.scale.set(1.06, 1.0, isGoku ? 0.72 : 0.78);
     });
 
     if (this.charId === 'goku') {
@@ -843,15 +842,16 @@ class HumanoidFighter3D {
       this.gokuSashL = makeSashTail(0.46, -0.028, 0.14);
       this.gokuSashR = makeSashTail(0.4, 0.032, -0.12);
     } else if (this.charId === 'itachi') {
-      // Flared Akatsuki coat skirt shell wrapping naturally around 7.5-head legs
+      // Draped Akatsuki coat skirt shell with open front slit wrapping smoothly around thighs
       this.itachiCoatFlaps = [];
       const skirtPivot = new THREE.Group();
-      skirtPivot.position.set(0, 0.13, 0);
-      const skirtGeo = new THREE.CylinderGeometry(0.26, 0.42, 0.74, 18, 1, true, Math.PI * 0.18, Math.PI * 1.64);
-      const skirtMat = this.mat(clothCol1, 0.65, 0.05, { ...(coatTex ? { map: coatTex } : {}), side: THREE.DoubleSide });
+      skirtPivot.position.set(0, 0.12, 0);
+      const skirtGeo = new THREE.CylinderGeometry(0.41, 0.54, 0.64, 18, 1, true, Math.PI * 0.18, Math.PI * 1.64);
+      const skirtMat = shirtMat.clone ? shirtMat.clone() : shirtMat;
+      if (skirtMat) skirtMat.side = THREE.DoubleSide;
       const skirt = new THREE.Mesh(skirtGeo, skirtMat);
-      skirt.position.y = -0.37;
-      skirt.scale.set(1.08, 1.0, 0.78);
+      skirt.position.y = -0.32;
+      skirt.scale.set(1.06, 1.0, 0.82);
       skirt.castShadow = true;
       skirtPivot.add(skirt);
       this.pelvis.add(skirtPivot);
@@ -859,17 +859,17 @@ class HumanoidFighter3D {
       this.itachiCoatFlaps.push(skirtPivot);
     }
 
-    // 2. Contoured Athletic Torso & Chest (Slim waist -> V-taper lats/pecs -> broad shoulders)
+    // 2. Contoured Athletic Torso & Chest
     this.torso = new THREE.Group();
-    this.torso.position.y = isAnimeHero ? 0.16 : 0.2;
+    this.torso.position.y = isGoku ? 0.16 : 0.2;
     this.pelvis.add(this.torso);
     this.joints.torso = this.torso;
 
-    const torsoGeo = isAnimeHero
+    const torsoGeo = isGoku
       ? this.latheGeo([[0.235, 0.0], [0.275, 0.26], [0.39, 0.62], [0.42, 0.82], [0.24, 0.95]], 18)
       : this.latheGeo([[0.37, 0.0], [0.4, 0.22], [0.49, 0.54], [0.52, 0.76], [0.34, 0.89]], 18);
-    this.addOutlinedMesh(this.torso, torsoGeo, shirtMat, isAnimeHero ? 1.038 : 0, (m) => {
-      m.scale.set(1.12, 1.0, isAnimeHero ? 0.68 : 0.76);
+    this.addOutlinedMesh(this.torso, torsoGeo, shirtMat, isGoku ? 1.038 : 0, (m) => {
+      m.scale.set(isGoku ? 1.12 : 1.08, 1.0, isGoku ? 0.68 : 0.76);
     });
 
     if (this.charId === 'goku') {
@@ -913,14 +913,14 @@ class HumanoidFighter3D {
         }
       }
     } else if (this.charId === 'itachi') {
-      // Sleek flared Akatsuki collar framed cleanly below jaw/chin
-      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.195, 0.17, 16, 1, true), shirtMat);
-      collarOut.position.y = 0.90;
+      // High flared Akatsuki collar (black exterior + crimson inside lining)
+      const collarOut = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.33, 0.28, 16, 1, true), shirtMat);
+      collarOut.position.y = 0.94;
       const collarIn = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.215, 0.185, 0.16, 16, 1, true),
-        this.mat(0x9e1928, 0.65, 0.05, { side: THREE.DoubleSide })
+        new THREE.CylinderGeometry(0.355, 0.315, 0.27, 16, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x9e1928, roughness: 0.65, side: THREE.DoubleSide })
       );
-      collarIn.position.y = 0.90;
+      collarIn.position.y = 0.94;
       this.torso.add(collarOut, collarIn);
       this.meshParts.push(collarOut, collarIn);
     } else {
@@ -931,37 +931,43 @@ class HumanoidFighter3D {
       this.meshParts.push(collar);
     }
 
-    // 3. Neck & Proportional 7.5-Head Sculpted Head (sharp anime jawline, brow, ears)
+    // 3. Neck & Sculpted 3D Head
     this.neck = new THREE.Group();
-    this.neck.position.y = isAnimeHero ? 0.92 : 0.88;
+    this.neck.position.y = isGoku ? 0.92 : 0.88;
     this.torso.add(this.neck);
     this.joints.neck = this.neck;
 
     this.addOutlinedMesh(
       this.neck,
-      new THREE.CylinderGeometry(isAnimeHero ? 0.095 : 0.155, isAnimeHero ? 0.115 : 0.185, isAnimeHero ? 0.18 : 0.24, 12),
+      new THREE.CylinderGeometry(isGoku ? 0.095 : 0.155, isGoku ? 0.115 : 0.185, isGoku ? 0.18 : 0.24, 12),
       skinMat,
-      isAnimeHero ? 1.05 : 0,
-      (m) => { m.position.y = isAnimeHero ? 0.09 : 0.11; }
+      isGoku ? 1.05 : 0,
+      (m) => { m.position.y = isGoku ? 0.09 : 0.11; }
     );
 
     this.head = new THREE.Group();
-    this.head.position.y = isAnimeHero ? 0.18 : 0.25;
+    this.head.position.y = isGoku ? 0.18 : 0.25;
     this.neck.add(this.head);
     this.joints.head = this.head;
 
+    const isItachi = this.charId === 'itachi';
+    const isAnimeHead = isGoku || isItachi;
     this.addOutlinedMesh(
       this.head,
-      new THREE.SphereGeometry(isAnimeHero ? 0.235 : 0.44, 24, 20),
+      new THREE.SphereGeometry(isGoku ? 0.235 : (isItachi ? 0.4 : 0.44), 24, 20),
       skinMat,
-      isAnimeHero ? 1.045 : 0,
+      isGoku ? 1.045 : 0,
       (m) => {
-        m.scale.set(isAnimeHero ? 0.9 : 1.0, isAnimeHero ? 1.02 : 1.15, isAnimeHero ? 0.98 : 1.05);
+        m.scale.set(
+          isGoku ? 0.9 : (isItachi ? 0.94 : 1.0),
+          isGoku ? 1.02 : (isItachi ? 1.06 : 1.15),
+          isGoku ? 0.98 : (isItachi ? 1.0 : 1.05)
+        );
       }
     );
 
-    if (isAnimeHero) {
-      // Sharp V-tapered anime jawline & chin + proportioned ears
+    if (isGoku) {
+      // Sharp V-tapered anime jawline & chin + proportioned 7.5-head ears for Goku
       this.addOutlinedMesh(this.head, new THREE.SphereGeometry(0.155, 16, 12), skinMat, 1.045, (jaw) => {
         jaw.position.set(0, -0.115, 0.055);
         jaw.scale.set(0.76, 0.86, 0.88);
@@ -972,10 +978,24 @@ class HumanoidFighter3D {
           ear.scale.set(0.42, 0.96, 0.64);
         });
       }
+    } else if (isItachi) {
+      // Sculpted Uchiha jawline & chin + ears on Itachi's own build
+      const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), skinMat);
+      jaw.position.set(0, -0.18, 0.08);
+      jaw.scale.set(0.84, 0.88, 0.92);
+      this.head.add(jaw);
+      this.meshParts.push(jaw);
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skinMat);
+        ear.position.set(side * 0.37, 0.0, 0.0);
+        ear.scale.set(0.45, 0.95, 0.65);
+        this.head.add(ear);
+        this.meshParts.push(ear);
+      }
     }
 
     // Photo-texture face disc for the original 4 arcade characters
-    if (this.config.avatar && !isAnimeHero) {
+    if (this.config.avatar && !isAnimeHead) {
       const texLoader = new THREE.TextureLoader();
       texLoader.load(this.config.avatar, (tex) => {
         tex.generateMipmaps = true;
@@ -1087,33 +1107,32 @@ class HumanoidFighter3D {
       });
       this.addStylizedFace(skinMat);
     } else if (this.charId === 'itachi') {
-      this.addOutlinedMesh(this.head, new THREE.SphereGeometry(0.242, 16, 12), hairMat, 1.04, (c) => {
-        c.position.set(0, 0.075, -0.035);
-        c.scale.set(0.98, 0.88, 0.98);
-      });
-      this.addOutlinedMesh(this.head, new THREE.CylinderGeometry(0.242, 0.245, 0.09, 18), this.mat(0x2e2e38, 0.55, 0.2), 1.03, (b) => {
-        b.position.set(0, 0.155, 0.01);
-      });
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.078, 0.032), this.mat(0x9ca3af, 0.35, 0.65, { forceStandard: true }));
-      plate.position.set(0, 0.155, 0.248);
-      const slash = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.012, 0.012), this.mat(0x18181f, 0.5, 0.4));
-      slash.position.set(0, 0.155, 0.266);
+      const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.415, 16, 12), hairMat);
+      hairCap.position.set(0, 0.13, -0.06);
+      hairCap.scale.set(1.0, 0.88, 0.98);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.405, 0.41, 0.15, 18), this.mat(0x2e2e38, 0.55, 0.2));
+      band.position.set(0, 0.26, 0.01);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.125, 0.05), this.mat(0x9ca3af, 0.35, 0.65));
+      plate.position.set(0, 0.26, 0.415);
+      // Crossed-out Konoha slash across metal headband plate
+      const slash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.015), this.mat(0x18181f, 0.5, 0.4));
+      slash.position.set(0, 0.26, 0.442);
       slash.rotation.z = 0.22;
-      this.head.add(plate, slash);
-      this.meshParts.push(plate, slash);
 
-      // Curved cheek-framing dark hair locks + rear tied ponytail
+      // Signature cheek-framing dark hair locks (both sides) + low back ponytail
       for (const side of [-1, 1]) {
-        this.addOutlinedMesh(this.head, this.curvedHairGeo(0.36, 0.052, 0.034, side * 0.04, 0.04), hairMat, 1.05, (lock) => {
-          lock.position.set(side * 0.165, 0.12, 0.155);
-          lock.rotation.x = Math.PI - 0.14;
-          lock.rotation.z = side * 0.08;
-        });
+        const lock = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.56, 7), hairMat);
+        lock.position.set(side * 0.29, -0.04, 0.27);
+        lock.rotation.x = Math.PI - 0.14;
+        lock.rotation.z = side * 0.08;
+        this.head.add(lock);
+        this.meshParts.push(lock);
       }
-      this.addOutlinedMesh(this.head, this.curvedHairGeo(0.34, 0.082, 0.055, 0, -0.06), hairMat, 1.045, (pt) => {
-        pt.position.set(0, 0.04, -0.22);
-        pt.rotation.x = Math.PI + 0.38;
-      });
+      const ponytail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 8), hairMat);
+      ponytail.position.set(0, -0.14, -0.38);
+      ponytail.rotation.x = Math.PI + 0.35;
+      this.head.add(hairCap, band, plate, slash, ponytail);
+      this.meshParts.push(hairCap, band, plate, slash, ponytail);
       this.addStylizedFace(skinMat);
     } else {
       const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 14), hairMat);
@@ -1134,52 +1153,63 @@ class HumanoidFighter3D {
   }
 
   addStylizedFace(skinMat) {
-    const eyeWhite = this.mat(0xf4f4ee, 0.45, 0.0, { forceStandard: true });
-    const eyeDark = new THREE.MeshBasicMaterial({ color: 0x101016 });
-    const mouthMat = new THREE.MeshBasicMaterial({ color: 0x4e2226 });
     const isItachi = this.charId === 'itachi';
     const isGoku = this.charId === 'goku';
-    const isAnimeHero = isItachi || isGoku;
-    const eyeSpread = isAnimeHero ? 0.076 : 0.15;
-    const eyeY = isAnimeHero ? 0.028 : 0.055;
-    const eyeZ = isAnimeHero ? 0.226 : 0.415;
-    const pupilZ = isAnimeHero ? 0.244 : 0.472;
+    const eyeWhite = isGoku
+      ? this.mat(0xf4f4ee, 0.45, 0.0, { forceStandard: true })
+      : this.mat(0xf8f8f4, 0.35, 0.02);
+    const eyeDark = isGoku
+      ? new THREE.MeshBasicMaterial({ color: 0x101016 })
+      : this.mat(0x16161d, 0.32, 0.05);
+    const mouthMat = isGoku
+      ? new THREE.MeshBasicMaterial({ color: 0x4e2226 })
+      : this.mat(0x52282b, 0.55, 0.02);
+    const eyeSpread = isGoku ? 0.076 : (isItachi ? 0.132 : 0.15);
+    const eyeY = isGoku ? 0.028 : (isItachi ? 0.052 : 0.055);
+    const eyeZ = isGoku ? 0.226 : (isItachi ? 0.372 : 0.415);
+    const pupilZ = isGoku ? 0.244 : (isItachi ? 0.416 : 0.472);
     this.normalEyes = [];
 
     for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(isAnimeHero ? 0.036 : 0.065, 12, 10), eyeWhite);
-      eye.scale.set(1.18, 0.72, isAnimeHero ? 0.78 : 0.58);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(isGoku ? 0.036 : (isItachi ? 0.058 : 0.065), 12, 10), eyeWhite);
+      eye.scale.set(isGoku ? 1.18 : (isItachi ? 1.18 : 1.22), isGoku ? 0.72 : (isItachi ? 0.82 : 0.72), isGoku ? 0.78 : (isItachi ? 0.65 : 0.58));
       eye.position.set(side * eyeSpread, eyeY, eyeZ);
 
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(isAnimeHero ? 0.021 : 0.031, 10, 8), eyeDark);
-      pupil.scale.set(0.92, 1.08, 0.68);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(isGoku ? 0.021 : (isItachi ? 0.034 : 0.031), 10, 8), eyeDark);
+      pupil.scale.set(0.92, 1.08, isGoku ? 0.68 : 0.5);
       pupil.position.set(side * eyeSpread, eyeY, pupilZ);
 
-      const lash = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.088 : 0.14, isAnimeHero ? 0.011 : 0.018, 0.024), eyeDark);
-      lash.position.set(side * eyeSpread, eyeY + (isAnimeHero ? 0.022 : 0.044), isAnimeHero ? 0.239 : eyeZ + 0.018);
-      lash.rotation.z = side * -0.14;
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(isGoku ? 0.094 : (isItachi ? 0.145 : 0.16), isGoku ? 0.016 : (isItachi ? 0.028 : 0.032), isGoku ? 0.024 : 0.042), eyeDark);
+      brow.position.set(side * eyeSpread, eyeY + (isGoku ? 0.045 : (isItachi ? 0.072 : 0.095)), isGoku ? 0.241 : eyeZ + 0.025);
+      brow.rotation.z = side * (isGoku ? -0.22 : -0.14);
 
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.094 : 0.16, isAnimeHero ? 0.016 : 0.032, 0.024), eyeDark);
-      brow.position.set(side * eyeSpread, eyeY + (isAnimeHero ? 0.045 : 0.095), isAnimeHero ? 0.241 : eyeZ + 0.016);
-      brow.rotation.z = side * -0.22;
-      this.head.add(eye, pupil, lash, brow);
-      this.meshParts.push(eye, pupil, lash, brow);
-      this.normalEyes.push(eye, pupil, lash);
+      if (isGoku) {
+        const lash = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.011, 0.024), eyeDark);
+        lash.position.set(side * eyeSpread, eyeY + 0.022, 0.239);
+        lash.rotation.z = side * -0.14;
+        this.head.add(eye, pupil, lash, brow);
+        this.meshParts.push(eye, pupil, lash, brow);
+        this.normalEyes.push(eye, pupil, lash);
+      } else {
+        this.head.add(eye, pupil, brow);
+        this.meshParts.push(eye, pupil, brow);
+        this.normalEyes.push(eye, pupil);
+      }
 
       if (isItachi) {
-        const groove = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.082, 0.014), new THREE.MeshBasicMaterial({ color: 0x5c262d }));
-        groove.position.set(side * 0.056, -0.034, 0.236);
-        groove.rotation.z = side * 0.34;
+        const groove = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.14, 0.018), this.mat(0x6d323a, 0.6, 0.02));
+        groove.position.set(side * 0.095, -0.055, 0.4);
+        groove.rotation.z = side * 0.38;
         this.head.add(groove);
         this.meshParts.push(groove);
       }
     }
 
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(isAnimeHero ? 0.022 : 0.055, isAnimeHero ? 0.072 : 0.11, 6), skinMat);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(isGoku ? 0.022 : (isItachi ? 0.036 : 0.055), isGoku ? 0.072 : 0.11, 6), skinMat);
     nose.rotation.x = 0.72;
-    nose.position.set(0, isAnimeHero ? -0.026 : -0.055, isAnimeHero ? 0.252 : 0.455);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(isAnimeHero ? 0.068 : 0.12, isAnimeHero ? 0.012 : 0.025, 0.018), mouthMat);
-    mouth.position.set(0, isAnimeHero ? -0.102 : -0.19, isAnimeHero ? 0.224 : 0.434);
+    nose.position.set(0, isGoku ? -0.026 : (isItachi ? -0.045 : -0.055), isGoku ? 0.252 : (isItachi ? 0.425 : 0.455));
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(isGoku ? 0.068 : (isItachi ? 0.11 : 0.12), isGoku ? 0.012 : (isItachi ? 0.022 : 0.025), 0.018), mouthMat);
+    mouth.position.set(0, isGoku ? -0.102 : (isItachi ? -0.175 : -0.19), isGoku ? 0.224 : (isItachi ? 0.395 : 0.434));
     this.head.add(nose, mouth);
     this.meshParts.push(nose, mouth);
   }
@@ -1187,14 +1217,14 @@ class HumanoidFighter3D {
   // --- BUILD ARTICULATED 5-FINGER HUMAN HAND ---
   buildHand(side, skinMat) {
     const prefix = side === 1 ? 'right' : 'left';
-    const isAnimeHero = this.charId === 'goku' || this.charId === 'itachi';
-    const handScale = isAnimeHero ? 0.78 : 1.0;
+    const isGoku = this.charId === 'goku';
+    const handScale = isGoku ? 0.78 : 1.0;
     const handGroup = new THREE.Group();
-    handGroup.position.set(0, isAnimeHero ? -0.53 : -0.49, 0.01);
+    handGroup.position.set(0, isGoku ? -0.53 : -0.49, 0.01);
     handGroup.scale.set(handScale, handScale, handScale);
 
     // Sculpted Palm & Knuckle Ridge
-    const palm = this.addOutlinedMesh(handGroup, new THREE.SphereGeometry(0.102, 12, 10), skinMat, isAnimeHero ? 1.05 : 0, (p) => {
+    const palm = this.addOutlinedMesh(handGroup, new THREE.SphereGeometry(0.102, 12, 10), skinMat, isGoku ? 1.05 : 0, (p) => {
       p.scale.set(0.88, 1.05, 0.46);
       p.position.y = -0.065;
     });
@@ -1289,11 +1319,10 @@ class HumanoidFighter3D {
     const prefix = isRight ? 'right' : 'left';
     const isGoku = this.charId === 'goku';
     const isItachi = this.charId === 'itachi';
-    const isAnimeHero = isGoku || isItachi;
 
     // Shoulder Pivot
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * (isAnimeHero ? 0.48 : 0.6), isAnimeHero ? 0.8 : 0.72, 0);
+    shoulder.position.set(side * (isGoku ? 0.48 : 0.6), isGoku ? 0.8 : 0.72, 0);
     this.torso.add(shoulder);
     this.joints[`${prefix}Shoulder`] = shoulder;
 
@@ -1311,22 +1340,24 @@ class HumanoidFighter3D {
         und.position.y = -0.145;
       });
     } else {
-      this.addOutlinedMesh(shoulder, new THREE.SphereGeometry(isItachi ? 0.165 : 0.24, 12, 10), cuffMat, isAnimeHero ? 1.045 : 0, (s) => {
-        s.scale.set(0.98, 0.88, 0.92);
-      });
+      const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), cuffMat);
+      sleeve.scale.set(1.0, 0.9, 0.95);
+      sleeve.castShadow = true;
+      shoulder.add(sleeve);
+      this.meshParts.push(sleeve);
     }
 
-    const upperLen = isAnimeHero ? 0.58 : 0.55;
+    const upperLen = isGoku ? 0.58 : 0.54;
     const upperMat = isGoku ? skinMat : shirtMat;
     const armGeo = this.latheGeo(
       isItachi
-        ? [[0.155, -upperLen], [0.165, -0.34], [0.145, -0.14], [0.135, 0.0]]
+        ? [[0.2, -0.52], [0.21, -0.32], [0.18, -0.14], [0.17, 0.0]]
         : (isGoku
           ? [[0.108, -upperLen], [0.142, -0.34], [0.152, -0.18], [0.132, -0.06]]
           : [[0.13, -upperLen], [0.16, -0.35], [0.185, -0.18], [0.165, 0.0]]),
       14
     );
-    this.addOutlinedMesh(shoulder, armGeo, upperMat, isAnimeHero ? 1.045 : 0);
+    this.addOutlinedMesh(shoulder, armGeo, upperMat, isGoku ? 1.045 : 0);
 
     // Elbow Pivot
     const elbow = new THREE.Group();
@@ -1334,14 +1365,14 @@ class HumanoidFighter3D {
     shoulder.add(elbow);
     this.joints[`${prefix}Elbow`] = elbow;
 
-    const forearmLen = isAnimeHero ? 0.54 : 0.49;
+    const forearmLen = isGoku ? 0.54 : 0.49;
     const forearmGeo = this.latheGeo(
-      isAnimeHero
+      isGoku
         ? [[0.075, -forearmLen], [0.095, -0.34], [0.122, -0.16], [0.105, 0.0]]
         : [[0.095, -forearmLen], [0.118, -0.34], [0.15, -0.16], [0.13, 0.0]],
       14
     );
-    this.addOutlinedMesh(elbow, forearmGeo, skinMat, isAnimeHero ? 1.045 : 0);
+    this.addOutlinedMesh(elbow, forearmGeo, skinMat, isGoku ? 1.045 : 0);
 
     if (isGoku) {
       this.addOutlinedMesh(elbow, new THREE.CylinderGeometry(0.096, 0.086, 0.125, 14), this.mat(0x162e61, 0.6, 0.05), 1.045, (wb) => {
@@ -1354,29 +1385,26 @@ class HumanoidFighter3D {
     elbow.add(handGroup);
   }
 
-  // --- BUILD CONTOURED LEG & SCULPTED PIPED BOOT (7.5-HEAD RATIO FOR ANIME HEROES) ---
+  // --- BUILD CONTOURED LEG & SCULPTED PIPED BOOT ---
   buildLeg(side, pantsMat, shoeMat) {
     const isRight = side === 1;
     const prefix = isRight ? 'right' : 'left';
     const isGoku = this.charId === 'goku';
-    const isAnimeHero = isGoku || this.charId === 'itachi';
 
     // Hip Pivot
     const hip = new THREE.Group();
-    hip.position.set(side * (isAnimeHero ? 0.195 : 0.3), -0.09, 0);
+    hip.position.set(side * (isGoku ? 0.195 : 0.3), -0.09, 0);
     this.pelvis.add(hip);
     this.joints[`${prefix}Hip`] = hip;
 
-    const thighLen = isAnimeHero ? 0.8 : 0.67;
+    const thighLen = isGoku ? 0.8 : 0.67;
     const thighGeo = this.latheGeo(
       isGoku
         ? [[0.145, -thighLen], [0.21, -0.46], [0.225, -0.2], [0.195, 0.0]]
-        : (isAnimeHero
-          ? [[0.125, -thighLen], [0.165, -0.44], [0.19, -0.18], [0.175, 0.0]]
-          : [[0.17, -thighLen], [0.21, -0.38], [0.245, -0.15], [0.23, 0.0]]),
+        : [[0.17, -0.66], [0.21, -0.38], [0.245, -0.15], [0.23, 0.0]],
       16
     );
-    this.addOutlinedMesh(hip, thighGeo, pantsMat, isAnimeHero ? 1.042 : 0);
+    this.addOutlinedMesh(hip, thighGeo, pantsMat, isGoku ? 1.042 : 0);
 
     // Knee Pivot
     const kneePivot = new THREE.Group();
@@ -1384,11 +1412,11 @@ class HumanoidFighter3D {
     hip.add(kneePivot);
     this.joints[`${prefix}Knee`] = kneePivot;
 
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(isGoku ? 0.15 : (isAnimeHero ? 0.125 : 0.17), 10, 8), pantsMat);
+    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(isGoku ? 0.15 : 0.17, 10, 8), pantsMat);
     kneePivot.add(kneeCap);
     this.meshParts.push(kneeCap);
 
-    const calfLen = isAnimeHero ? 0.78 : 0.67;
+    const calfLen = isGoku ? 0.78 : 0.67;
     if (isGoku) {
       // Baggy bloused orange Gi pant cuff gathering cleanly over navy Turtle boot rim
       this.addOutlinedMesh(kneePivot, this.latheGeo([[0.135, -0.34], [0.215, -0.22], [0.205, -0.08], [0.168, 0.02]], 14), pantsMat, 1.045);
@@ -1399,18 +1427,16 @@ class HumanoidFighter3D {
       kneePivot.add(this._makeTrimMesh(new THREE.BoxGeometry(0.028, 0.42, 0.032), this.mat(0xf3a818, 0.45, 0.2), [0, -0.55, 0.128]));
       kneePivot.add(this._makeTrimMesh(new THREE.TorusGeometry(0.125, 0.016, 6, 16), this.mat(0xc1272d, 0.5, 0.1), [0, -0.68, 0], [Math.PI / 2, 0, 0]));
     } else {
-      const calfGeo = isAnimeHero
-        ? this.latheGeo([[0.095, -calfLen], [0.135, -0.44], [0.155, -0.18], [0.13, 0.0]], 14)
-        : this.latheGeo([[0.125, -0.63], [0.165, -0.36], [0.195, -0.16], [0.17, 0.0]], 14);
-      this.addOutlinedMesh(kneePivot, calfGeo, pantsMat, isAnimeHero ? 1.045 : 0);
+      const calfGeo = this.latheGeo([[0.125, -0.63], [0.165, -0.36], [0.195, -0.16], [0.17, 0.0]], 14);
+      this.addOutlinedMesh(kneePivot, calfGeo, pantsMat, 0);
     }
 
     // Sculpted Boot Foot
     const footGroup = new THREE.Group();
-    footGroup.position.set(0, -calfLen, isAnimeHero ? 0.08 : 0.1);
-    this.addOutlinedMesh(footGroup, new THREE.BoxGeometry(isAnimeHero ? 0.19 : 0.24, 0.12, isAnimeHero ? 0.36 : 0.42), shoeMat, isAnimeHero ? 1.05 : 0);
-    this.addOutlinedMesh(footGroup, new THREE.SphereGeometry(isAnimeHero ? 0.095 : 0.12, 10, 8), shoeMat, isAnimeHero ? 1.05 : 0, (toe) => {
-      toe.position.set(0, -0.01, isAnimeHero ? 0.17 : 0.2);
+    footGroup.position.set(0, -calfLen, isGoku ? 0.08 : 0.1);
+    this.addOutlinedMesh(footGroup, new THREE.BoxGeometry(isGoku ? 0.19 : 0.24, isGoku ? 0.12 : 0.14, isGoku ? 0.36 : 0.42), shoeMat, isGoku ? 1.05 : 0);
+    this.addOutlinedMesh(footGroup, new THREE.SphereGeometry(isGoku ? 0.095 : 0.12, 10, 8), shoeMat, isGoku ? 1.05 : 0, (toe) => {
+      toe.position.set(0, -0.01, isGoku ? 0.17 : 0.2);
       toe.scale.set(1.0, 0.62, 1.15);
     });
 
@@ -1433,7 +1459,7 @@ class HumanoidFighter3D {
   // --- FLASH IMPACT MATERIAL ---
   flashHitMaterial() {
     this.hitFlashTimer = 0.12;
-    const flashIntensity = (this.charId === 'goku' || this.charId === 'itachi') ? 0.35 : 0.95;
+    const flashIntensity = this.charId === 'goku' ? 0.35 : 0.95;
     this.meshParts.forEach((m) => {
       if (m.material && m.material.emissive) {
         m.material.emissive.setHex(0xff3333);
