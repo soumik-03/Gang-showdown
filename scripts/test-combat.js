@@ -616,29 +616,40 @@ function step(actor, opponent, count, delta = 0.05) {
   }
 
   // Verify assets/models/goku.glb loads cleanly into realistic PBR materials, sRGB albedo, linear data maps, morph targets & spring belt
-  const gokuGlbBuf = fs.readFileSync(path.join(root, 'assets/models/goku.glb'));
-  assert.equal(gokuGlbBuf.readUInt32LE(0), 0x46546C67, 'goku.glb must start with glTF magic header');
-  const jsonChunkLen = gokuGlbBuf.readUInt32LE(12);
-  const gokuJson = JSON.parse(gokuGlbBuf.toString('utf8', 20, 20 + jsonChunkLen));
+  const parseGlbJson = (relPath) => {
+    const cleanRel = relPath.split('?')[0];
+    const buf = fs.readFileSync(path.join(root, cleanRel));
+    assert.equal(buf.readUInt32LE(0), 0x46546C67, `${cleanRel} must start with glTF magic header`);
+    const jsonLen = buf.readUInt32LE(12);
+    return JSON.parse(buf.toString('utf8', 20, 20 + jsonLen));
+  };
+  const gokuJson = parseGlbJson('assets/models/goku.glb');
   const glbTris = gokuJson.meshes.reduce((acc, m) => acc + (gokuJson.accessors[m.primitives[0].indices].count / 3), 0);
   assert.ok(glbTris >= 22000 && glbTris <= 24000, `expected 22k-24k triangles in goku.glb, got ${glbTris}`);
   assert.equal(gokuJson.skins[0].joints.length, 31, 'expected 31 skeleton bones (Humanoid + 6 Hair + 2 Sash + 2 Fingers)');
   assert.equal(gokuJson.images.length, 3, 'expected 3 embedded 2K PBR images (Diffuse, Normal, Roughness)');
 
+  const itachiJson = parseGlbJson('assets/models/itachi.glb');
+  const itachiTris = itachiJson.meshes.reduce((acc, m) => acc + (itachiJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(itachiTris >= 25500 && itachiTris <= 27500, `expected ~26.5k triangles in itachi.glb, got ${itachiTris}`);
+  assert.equal(itachiJson.skins[0].joints.length, 41, 'expected 41 skeleton bones (Humanoid + 8 Cloak + 4 Ponytail/Headband + Seal Fingers/Thumbs)');
+  assert.equal(itachiJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Cloak D/N/R)');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
+      const targetJson = p.includes('itachi') ? itachiJson : gokuJson;
       const rootNode = new AnimeGroup();
-      const boneNames = gokuJson.skins[0].joints.map(ji => gokuJson.nodes[ji].name);
+      const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
       boneNames.forEach(bn => {
         const b = new AnimeGroup();
         b.isBone = true;
         b.name = bn;
         rootNode.add(b);
       });
-      gokuJson.meshes.forEach(m => {
+      targetJson.meshes.forEach(m => {
         const sm = new MockSkinnedMesh(new Geometry(), new AnimeMaterial({ map: {}, normalMap: {}, roughnessMap: {} }));
         sm.name = m.name;
-        if (m.name === 'Goku_Skin') {
+        if (m.name === 'Goku_Skin' || m.name === 'Itachi_Skin') {
           sm.morphTargetDictionary = { brow_angry: 0, mouth_shout: 1, eyes_squint: 2 };
           sm.morphTargetInfluences = [0, 0, 0];
         }
@@ -670,6 +681,36 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(meshesByName.Goku_Skin.morphTargetInfluences[1] > 0.5, 'mouth_shout morph target must activate during super_attack');
   assert.ok(Math.abs(gokuRigged.gokuSashL.rotation.z) > 0.01, 'velocity-driven spring sash bone must swing under vx/vy');
   assert.ok(gokuRigged.gokuHairMat.emissive.value === 0xffb700, 'Goku hair material must turn glowing SSJ gold on Kamehameha');
+
+  // Verify assets/models/itachi.glb loads cleanly into 6 PBR meshes, Sharingan eye anchoring, dual-seal fingers & cloak/ponytail dynamics
+  const itachiRigged = new AnimeModel(animeScene, { id: 'itachi', color: '#54243c', modelPath: 'assets/models/itachi.glb?v=1.0' });
+  assert.equal(itachiRigged.hasSkinnedGlb, true, 'itachi must bind skinned itachi.glb skeleton');
+  assert.equal(itachiRigged.pelvisRestOffset, 0.17, 'skinned itachi.glb must use 7.5-head pelvisRestOffset 0.17');
+
+  const itachiMeshes = {};
+  itachiRigged.meshParts.forEach(m => { itachiMeshes[m.name] = m; });
+  assert.ok(itachiMeshes.Itachi_Skin.material instanceof PhysicalMaterial && itachiMeshes.Itachi_Skin.material.roughness === 0.45, 'Itachi skin must use PBR PhysicalMaterial');
+  assert.ok(itachiMeshes.Itachi_Face_Eyes.material instanceof PhysicalMaterial && itachiMeshes.Itachi_Face_Eyes.material.clearcoat === 1.0, 'Itachi Sharingan eyes must use glossy clearcoat 1.0 PBR');
+  assert.equal(itachiMeshes.Itachi_Metal.material.metalness, 0.85, 'Itachi metal headband/necklace/ring must use brushed metalness 0.85');
+  assert.equal(itachiMeshes.Itachi_Metal.material.roughness, 0.28, 'Itachi metal material must use roughness 0.28');
+  assert.equal(itachiMeshes.Itachi_Cloak.material.roughness, 0.85, 'Itachi Akatsuki cloak must use woven cloth roughness 0.85');
+  assert.equal(itachiMeshes.Itachi_Gear_Cloth.material.roughness, 0.85, 'Itachi gear/trousers/wraps must use woven cloth roughness 0.85');
+  assert.equal(itachiMeshes.Itachi_Hair.material.alphaTest, 0.5, 'Itachi hair must set alphaTest 0.5');
+
+  itachiRigged.head.localToWorld = (v) => new Vector3(v.x, 2.83 + v.y, v.z);
+  const itachiEyes = itachiRigged.getEyeWorldPositions();
+  assert.ok(itachiEyes.left.y > 2.94 && itachiEyes.left.y < 2.99, `expected 7.5-head Itachi Sharingan eye world Y ~2.961, got ${itachiEyes.left.y}`);
+  assert.ok(Math.abs(itachiRigged.sharinganGroup.children[0].position.z - 0.232) < 0.01, 'Itachi Sharingan ring must sit flush on 7.5-head GLB iris');
+
+  itachiRigged.updateHandPose(1, 'seal', 1.0);
+  assert.ok(Math.abs(itachiRigged.itachiSealBones.rightIM.rotation.z) < 0.15, 'Itachi 2-finger shinobi seal must extend Index/Middle straight');
+  assert.ok(itachiRigged.itachiSealBones.rightRP.rotation.z < -1.0, 'Itachi 2-finger shinobi seal must curl Ring/Pinky inward');
+  for (let i = 0; i < 4; i++) {
+    itachiRigged.updateAnimation('walk_fwd', 1, 0.05, 0.1 + i * 0.05, 'amaterasu', 'idle', false, { vx: 4.5, vy: 0 });
+  }
+  assert.ok(Math.abs(itachiRigged.itachiCloakSkirtBones[0].bone.rotation.x) > 0.01, 'Itachi cloak skirt bones must sway dynamically on movement');
+  assert.ok(Math.abs(itachiRigged.itachiPonytailBones[0].rotation.x) + Math.abs(itachiRigged.itachiPonytailBones[0].rotation.z) > 0.01, 'Itachi ponytail root must sway with velocity');
+  assert.ok(Math.abs(itachiRigged.itachiHeadbandTailBone.rotation.z) + Math.abs(itachiRigged.itachiHeadbandTailBone.rotation.x) > 0.01, 'Itachi headband tails must flutter dynamically');
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {

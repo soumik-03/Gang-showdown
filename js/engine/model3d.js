@@ -63,8 +63,8 @@ class HumanoidFighter3D {
     this.buildAuraLight();
     this.buildCombatVFX();
 
-    // Load high-detail 22.8k-tri rigged 7.5-head .glb model for Goku when available
-    if (this.charId === 'goku' && this.config.modelPath) {
+    // Load high-detail 22k-26.5k-tri rigged 7.5-head .glb models (Goku & Itachi) when available
+    if ((this.charId === 'goku' || this.charId === 'itachi') && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
   }
@@ -187,6 +187,15 @@ class HumanoidFighter3D {
         metalness: 0.04,
         alphaTest: 0.5,
         transparent: false,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('metal') || label.includes('plate') || label.includes('ring')) {
+      pbrMat = new StandardCtor({
+        color: baseColor,
+        roughness: 0.28,
+        metalness: 0.85,
         side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
         skinning: isSkinned,
         ...sharedMaps
@@ -567,6 +576,13 @@ class HumanoidFighter3D {
     if (typeof this.head.updateWorldMatrix === 'function') {
       this.head.updateWorldMatrix(true, false);
     }
+    if (this.hasSkinnedGlb && this.charId === 'itachi') {
+      return {
+        center: this.head.localToWorld(new THREE.Vector3(0, 0.131, 0.238)),
+        left: this.head.localToWorld(new THREE.Vector3(-0.068, 0.131, 0.238)),
+        right: this.head.localToWorld(new THREE.Vector3(0.068, 0.131, 0.238))
+      };
+    }
     return {
       center: this.head.localToWorld(new THREE.Vector3(0, 0.052, 0.44)),
       left: this.head.localToWorld(new THREE.Vector3(-0.132, 0.052, 0.44)),
@@ -824,8 +840,55 @@ class HumanoidFighter3D {
           'Hair_Right_04', 'Hair_Back_05', 'Hair_Bangs_06'
         ].map(n => bonesByName[n]).filter(Boolean);
 
+        // Wire Itachi Uchiha cloak, sleeve flare, ponytail, headband tail & dual-seal finger bones
+        this.itachiCloakSkirtBones = [
+          { name: 'Cloak_Front_L', bone: bonesByName.Cloak_Front_L, xSign: 1, zSign: -1 },
+          { name: 'Cloak_Front_R', bone: bonesByName.Cloak_Front_R, xSign: 1, zSign: 1 },
+          { name: 'Cloak_Side_L', bone: bonesByName.Cloak_Side_L, xSign: 0.4, zSign: -1.35 },
+          { name: 'Cloak_Side_R', bone: bonesByName.Cloak_Side_R, xSign: 0.4, zSign: 1.35 },
+          { name: 'Cloak_Back_L', bone: bonesByName.Cloak_Back_L, xSign: -1.1, zSign: -0.75 },
+          { name: 'Cloak_Back_R', bone: bonesByName.Cloak_Back_R, xSign: -1.1, zSign: 0.75 }
+        ].filter(entry => !!entry.bone);
+        this.itachiCollarBones = [bonesByName.Cloak_Collar_L, bonesByName.Cloak_Collar_R].filter(Boolean);
+        this.itachiSleeveBones = {
+          left: bonesByName.Sleeve_Flare_L || null,
+          right: bonesByName.Sleeve_Flare_R || null
+        };
+        this.itachiPonytailBones = [
+          bonesByName.Ponytail_Root,
+          bonesByName.Ponytail_Mid,
+          bonesByName.Ponytail_Tip
+        ].filter(Boolean);
+        this.itachiHeadbandTailBone = bonesByName.Headband_Tails || null;
+        this.itachiSealBones = (bonesByName.LeftHandIndexMiddle || bonesByName.RightHandIndexMiddle) ? {
+          leftIM: bonesByName.LeftHandIndexMiddle || null,
+          leftRP: bonesByName.LeftHandRingPinky || null,
+          leftThumb: bonesByName.LeftHandThumb || null,
+          rightIM: bonesByName.RightHandIndexMiddle || null,
+          rightRP: bonesByName.RightHandRingPinky || null,
+          rightThumb: bonesByName.RightHandThumb || null
+        } : null;
+
+        if (this.charId === 'itachi' && this.sharinganGroup && this.head && typeof this.head.add === 'function') {
+          const ch = this.sharinganGroup.children || [];
+          if (ch[0]) {
+            ch[0].position.set(-0.068, 0.131, 0.232);
+            ch[0].rotation.y = -0.08;
+            if (ch[0].scale && typeof ch[0].scale.setScalar === 'function') ch[0].scale.setScalar(0.46);
+          }
+          if (ch[1]) {
+            ch[1].position.set(0.068, 0.131, 0.232);
+            ch[1].rotation.y = 0.08;
+            if (ch[1].scale && typeof ch[1].scale.setScalar === 'function') ch[1].scale.setScalar(0.46);
+          }
+          if (this.eyeLight && this.eyeLight.position) {
+            this.eyeLight.position.set(0, 0.131, 0.29);
+          }
+          this.head.add(this.sharinganGroup);
+        }
+
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, 0.92, 0.05);
+          this.dizzyStars.position.set(0, this.charId === 'itachi' ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
 
@@ -1481,6 +1544,17 @@ class HumanoidFighter3D {
     if (fingerBone) {
       const targetCurl = mode === 'fist' ? 0.95 : (mode === 'open' ? -0.32 : (mode === 'seal' ? 0.45 : 0.15));
       fingerBone.rotation.z += (-side * targetCurl - fingerBone.rotation.z) * factor;
+    }
+    if (this.itachiSealBones) {
+      const imBone = this.itachiSealBones[`${prefix}IM`];
+      const rpBone = this.itachiSealBones[`${prefix}RP`];
+      const thBone = this.itachiSealBones[`${prefix}Thumb`];
+      const imTarget = mode === 'fist' ? 0.95 : (mode === 'open' ? -0.32 : (mode === 'seal' ? -0.08 : 0.18));
+      const rpTarget = mode === 'fist' ? 1.00 : (mode === 'open' ? -0.28 : (mode === 'seal' ? 1.25 : 0.28));
+      const thTarget = mode === 'fist' ? 0.55 : (mode === 'open' ? -0.25 : (mode === 'seal' ? 0.72 : 0.16));
+      if (imBone) imBone.rotation.z += (-side * imTarget - imBone.rotation.z) * factor;
+      if (rpBone) rpBone.rotation.z += (-side * rpTarget - rpBone.rotation.z) * factor;
+      if (thBone) thBone.rotation.z += (side * thTarget - thBone.rotation.z) * factor;
     }
     const h = this.handJoints && this.handJoints[prefix];
     if (!h) return;
@@ -2732,6 +2806,43 @@ class HumanoidFighter3D {
         const targetSway = (isMoving ? 0.16 : 0.03) + Math.sin(this.animTime * 4.5 + idx) * 0.04;
         flap.rotation.x += (targetSway - flap.rotation.x) * 0.18;
       });
+    }
+    if (this.itachiCloakSkirtBones && this.itachiCloakSkirtBones.length) {
+      const flareBase = (isMoving ? 0.12 : 0.025) + (state === 'super_charge' || state === 'super_attack' ? 0.16 : 0);
+      const kneeKick = Math.max(0, j.leftHip ? -j.leftHip.rotation.x : 0, j.rightHip ? -j.rightHip.rotation.x : 0);
+      this.itachiCloakSkirtBones.forEach((entry, idx) => {
+        const wave = Math.sin(this.animTime * 5.0 + idx * 0.95) * 0.035;
+        const frontClearance = entry.xSign > 0 ? -kneeKick * 0.68 : 0;
+        const targetX = entry.xSign * (-flareBase + sashSwingX * 0.35 + wave) + frontClearance;
+        const targetZ = entry.zSign * (flareBase * 0.45 + velDragZ * 0.35 + wave * 0.6);
+        entry.bone.rotation.x += (targetX - entry.bone.rotation.x) * 0.28;
+        entry.bone.rotation.z += (targetZ - entry.bone.rotation.z) * 0.2;
+      });
+    }
+    if (this.itachiSleeveBones) {
+      if (this.itachiSleeveBones.left) {
+        const tgt = velDragZ * 0.28 + Math.sin(this.animTime * 4.4) * 0.03;
+        this.itachiSleeveBones.left.rotation.z += (tgt - this.itachiSleeveBones.left.rotation.z) * 0.2;
+      }
+      if (this.itachiSleeveBones.right) {
+        const tgt = velDragZ * 0.28 - Math.sin(this.animTime * 4.4) * 0.03;
+        this.itachiSleeveBones.right.rotation.z += (tgt - this.itachiSleeveBones.right.rotation.z) * 0.2;
+      }
+    }
+    if (this.itachiPonytailBones && this.itachiPonytailBones.length) {
+      this.itachiPonytailBones.forEach((pb, idx) => {
+        const flutter = (state === 'super_charge' || state === 'super_attack') ? Math.sin(this.animTime * 18 + idx) * 0.06 : 0;
+        const lagX = sashSwingX * (0.28 + idx * 0.18) + Math.sin(this.animTime * 4.6 + idx * 0.8) * 0.03;
+        const lagZ = velDragZ * (0.22 + idx * 0.15) + flutter;
+        pb.rotation.x += (lagX - pb.rotation.x) * 0.22;
+        pb.rotation.z += (lagZ - pb.rotation.z) * 0.22;
+      });
+    }
+    if (this.itachiHeadbandTailBone) {
+      const hbX = sashSwingX * 0.45 + Math.sin(this.animTime * 6.2) * 0.06;
+      const hbZ = velDragZ * 0.45 + Math.cos(this.animTime * 5.1) * 0.05;
+      this.itachiHeadbandTailBone.rotation.x += (hbX - this.itachiHeadbandTailBone.rotation.x) * 0.22;
+      this.itachiHeadbandTailBone.rotation.z += (hbZ - this.itachiHeadbandTailBone.rotation.z) * 0.22;
     }
   }
 

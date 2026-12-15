@@ -189,6 +189,7 @@ window.CHARACTERS = [
     nickname: "The Silent Flame",
     tagline: "A quiet stare, then flames that refuse to die.",
     avatar: "assets/avatars/itachi.svg",
+    modelPath: "assets/models/itachi.glb?v=1.1",
     themeColor: "#54243c",
     combat: { speed: 5.0, jumpForce: 9.1 },
     body: { type: "itachi", primary: "#17171d", secondary: "#292833", hat: "#383841", glow: "#b64259" },
