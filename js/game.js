@@ -27,6 +27,7 @@ class GameApp3D {
     this.p2Char = window.CHARACTERS[1];
     this.gameMode = 'cpu';
     this.aiDifficulty = 'medium';
+    this.selectedArena = 'disco';
 
     // Active Fighters
     this.p1 = new Fighter3D(this.scene3D, this.p1Char, -2.8, true);
@@ -153,9 +154,19 @@ class GameApp3D {
     }
   }
 
+  setArena(arenaType) {
+    this.selectedArena = arenaType || 'disco';
+    if (this.scene3D && typeof this.scene3D.setArena === 'function') {
+      this.scene3D.setArena(this.selectedArena);
+    }
+  }
+
   startFight() {
     if (this.superManager && this.superManager.active) this.superManager.finish(true);
     this.scene3D.clearStatusEffects();
+    const arenaSelect = document.getElementById('selectArena');
+    const chosenArena = arenaSelect ? arenaSelect.value : this.selectedArena;
+    this.setArena(chosenArena);
     this.isPaused = false;
     document.getElementById('screenTitle').classList.add('hidden');
     document.getElementById('screenSelect').classList.add('hidden');

@@ -47,17 +47,24 @@ class GameScene3D {
     this.targetCameraPos = new THREE.Vector3(0, 3.2, 13.5);
     this.targetLookAt = new THREE.Vector3(0, 1.8, 0);
 
-    // 4. Particles, 3D Projectiles & Diyas array (Initialize before building arena!)
+    // 4. Particles, 3D Projectiles, Arena Group & Diyas array (Initialize before building arena!)
     this.particles = [];
     this.projectiles3D = [];
     this.statusEffects = [];
     this.impactEffects = [];
     this.diyas = [];
+    this.discoProps = null;
+    this.fieldProps = null;
+    this.currentArena = 'disco';
+    this.baseLighting = { ambient: 0.26, main: 1.08, hemi: 0.56 };
+
+    this.arenaGroup = new THREE.Group();
+    this.scene.add(this.arenaGroup);
 
     // 5. Environment Map, Three-Point PBR Lighting & Stage
     this.setupEnvironment();
     this.setupLighting();
-    this.buildFestiveArena();
+    this.setArena(this.currentArena);
 
     window.addEventListener('resize', () => this.onResize());
   }
@@ -208,7 +215,7 @@ class GameScene3D {
     );
     this.platform.position.y = -stageThickness / 2;
     this.platform.receiveShadow = true;
-    this.scene.add(this.platform);
+    this.arenaGroup.add(this.platform);
 
     // 2. Central Rangoli Mandala Battle Emblem
     this.buildRangoliMandala();
@@ -229,7 +236,514 @@ class GameScene3D {
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -stageThickness - 0.05;
     ground.receiveShadow = true;
-    this.scene.add(ground);
+    this.arenaGroup.add(ground);
+  }
+
+  // ===================================================================
+  // ARENA SWITCHING & DISPOSAL
+  // ===================================================================
+  clearArena() {
+    if (this.arenaGroup) {
+      while (this.arenaGroup.children.length > 0) {
+        const child = this.arenaGroup.children[this.arenaGroup.children.length - 1];
+        this.disposeObjectResources(child);
+        if (typeof this.arenaGroup.remove === 'function') this.arenaGroup.remove(child);
+        else this.arenaGroup.children.pop();
+      }
+    }
+    this.diyas = [];
+    this.discoProps = null;
+    this.fieldProps = null;
+    this.platform = null;
+  }
+
+  applyArenaLighting(preset) {
+    this.baseLighting = { ambient: preset.ambient, main: preset.main, hemi: preset.hemi };
+    const setLightHex = (light, prop, hex) => {
+      if (light && light[prop] && typeof light[prop].setHex === 'function') {
+        light[prop].setHex(hex);
+      }
+    };
+    setLightHex(this.ambientLight, 'color', preset.ambientColor);
+    setLightHex(this.mainLight, 'color', preset.mainColor);
+    setLightHex(this.rimLight, 'color', preset.rimColor);
+    setLightHex(this.hemiLight, 'color', preset.hemiSky);
+    setLightHex(this.hemiLight, 'groundColor', preset.hemiGround);
+    if (this.rimLight) this.rimLight.intensity = preset.rim;
+
+    if (this.superLightTargetIntensity <= 0) {
+      if (this.ambientLight) this.ambientLight.intensity = preset.ambient;
+      if (this.mainLight) this.mainLight.intensity = preset.main;
+      if (this.hemiLight) this.hemiLight.intensity = preset.hemi;
+    }
+  }
+
+  setArena(arenaType = 'disco') {
+    const validArenas = { disco: true, field: true, festive: true };
+    const resolved = validArenas[arenaType] ? arenaType : 'disco';
+    this.currentArena = resolved;
+    this.clearArena();
+
+    if (resolved === 'disco') {
+      this.scene.background = new THREE.Color(0x0b0518);
+      this.scene.fog = new THREE.FogExp2(0x0b0518, 0.015);
+      this.applyArenaLighting({
+        ambient: 0.16, ambientColor: 0xdcc4ff,
+        main: 0.78, mainColor: 0xf7f2ff,
+        rim: 0.90, rimColor: 0x00e5ff,
+        hemi: 0.38, hemiSky: 0x8d52f5, hemiGround: 0x160a28
+      });
+      this.buildDiscoChamber();
+    } else if (resolved === 'field') {
+      this.scene.background = new THREE.Color(0x4ea8ee);
+      this.scene.fog = new THREE.FogExp2(0x7cc4f8, 0.0075);
+      this.applyArenaLighting({
+        ambient: 0.18, ambientColor: 0xffffff,
+        main: 0.96, mainColor: 0xfff5dc,
+        rim: 0.65, rimColor: 0xaadfff,
+        hemi: 0.42, hemiSky: 0x7bc8ff, hemiGround: 0x1b5e2c
+      });
+      this.buildPlayingField();
+    } else {
+      this.scene.background = new THREE.Color(0x160b2e);
+      this.scene.fog = new THREE.FogExp2(0x160b2e, 0.018);
+      this.applyArenaLighting({
+        ambient: 0.22, ambientColor: 0xffe8cc,
+        main: 1.15, mainColor: 0xfff1dc,
+        rim: 0.95, rimColor: 0x7ab8ff,
+        hemi: 0.58, hemiSky: 0xa4c6ff, hemiGround: 0x8d5a3a
+      });
+      this.buildFestiveArena();
+    }
+    return this.currentArena;
+  }
+
+  // ===================================================================
+  // BUILD DISCO CHAMBER ARENA (LED FLOOR, DISCO BALL, EQ BARS, SPOTLIGHTS)
+  // ===================================================================
+  buildDiscoChamber() {
+    const stageWidth = 26;
+    const stageDepth = 12;
+    const stageThickness = 0.6;
+
+    // 1. Illuminated Neon LED Grid Dance Floor
+    const floorCanvas = document.createElement('canvas');
+    floorCanvas.width = 1024;
+    floorCanvas.height = 512;
+    const fctx = floorCanvas.getContext('2d');
+    fctx.fillStyle = '#090614';
+    fctx.fillRect(0, 0, 1024, 512);
+
+    const tilePalette = ['#00f2ff', '#ff2a9d', '#9b59ff', '#ffd32a', '#00ffaa', '#ff5e57'];
+    const cols = 16;
+    const rows = 8;
+    const tw = 1024 / cols;
+    const th = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const col = tilePalette[(r * 3 + c * 5) % tilePalette.length];
+        fctx.fillStyle = col;
+        fctx.globalAlpha = ((r + c) % 2 === 0) ? 0.85 : 0.45;
+        fctx.fillRect(c * tw + 4, r * th + 4, tw - 8, th - 8);
+        fctx.globalAlpha = 0.28;
+        fctx.fillStyle = '#ffffff';
+        fctx.fillRect(c * tw + 10, r * th + 10, tw - 20, th - 20);
+      }
+    }
+    fctx.globalAlpha = 0.9;
+    fctx.strokeStyle = '#00f2ff';
+    fctx.lineWidth = 6;
+    fctx.beginPath();
+    fctx.arc(512, 256, 130, 0, Math.PI * 2);
+    fctx.stroke();
+    fctx.strokeStyle = '#ff2a9d';
+    fctx.beginPath();
+    fctx.arc(512, 256, 86, 0, Math.PI * 2);
+    fctx.stroke();
+    fctx.globalAlpha = 1;
+
+    const floorTex = new THREE.CanvasTexture(floorCanvas);
+    if (typeof THREE.sRGBEncoding !== 'undefined') floorTex.encoding = THREE.sRGBEncoding;
+
+    const danceMat = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      emissive: 0x261248,
+      emissiveMap: floorTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.22,
+      metalness: 0.35
+    });
+
+    this.platform = new THREE.Mesh(
+      new THREE.BoxGeometry(stageWidth, stageThickness, stageDepth),
+      danceMat
+    );
+    this.platform.position.y = -stageThickness / 2;
+    this.platform.receiveShadow = true;
+    this.arenaGroup.add(this.platform);
+
+    // Neon stage edge strips
+    [
+      { pos: [0, 0.02, stageDepth / 2 + 0.04], size: [stageWidth + 0.1, 0.08, 0.08], color: 0x00f2ff },
+      { pos: [0, 0.02, -stageDepth / 2 - 0.04], size: [stageWidth + 0.1, 0.08, 0.08], color: 0xff2a9d }
+    ].forEach(spec => {
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(spec.size[0], spec.size[1], spec.size[2]),
+        new THREE.MeshBasicMaterial({ color: spec.color })
+      );
+      strip.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+      this.arenaGroup.add(strip);
+    });
+
+    // Glossy dark club floor below stage
+    const subFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(120, 80),
+      new THREE.MeshStandardMaterial({ color: 0x070411, roughness: 0.3, metalness: 0.45 })
+    );
+    subFloor.rotation.x = -Math.PI / 2;
+    subFloor.position.y = -stageThickness - 0.05;
+    subFloor.receiveShadow = true;
+    this.arenaGroup.add(subFloor);
+
+    // 2. Ceiling Truss & Spinning Mirrored Disco Ball
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x222638, metalness: 0.85, roughness: 0.25 });
+    const truss = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 28, 10), trussMat);
+    truss.rotation.z = Math.PI / 2;
+    truss.position.set(0, 7.1, -2.2);
+    this.arenaGroup.add(truss);
+
+    const ballCanvas = document.createElement('canvas');
+    ballCanvas.width = 512;
+    ballCanvas.height = 256;
+    const bctx = ballCanvas.getContext('2d');
+    bctx.fillStyle = '#5e6678';
+    bctx.fillRect(0, 0, 512, 256);
+    for (let y = 0; y < 256; y += 16) {
+      for (let x = 0; x < 512; x += 16) {
+        const lum = 155 + ((x * 7 + y * 13) % 100);
+        bctx.fillStyle = `rgb(${lum}, ${lum + 5}, ${Math.min(255, lum + 18)})`;
+        bctx.fillRect(x + 1, y + 1, 14, 14);
+      }
+    }
+    const ballTex = new THREE.CanvasTexture(ballCanvas);
+    if (typeof THREE.sRGBEncoding !== 'undefined') ballTex.encoding = THREE.sRGBEncoding;
+
+    const ballRig = new THREE.Group();
+    ballRig.position.set(0, 5.75, -2.2);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 8), trussMat);
+    cable.position.y = 1.0;
+    ballRig.add(cable);
+
+    const discoBall = new THREE.Mesh(
+      new THREE.SphereGeometry(0.95, 22, 16),
+      new THREE.MeshStandardMaterial({ map: ballTex, metalness: 0.92, roughness: 0.12 })
+    );
+    ballRig.add(discoBall);
+
+    const ballRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.04, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x00f2ff })
+    );
+    ballRing.rotation.x = Math.PI / 2.6;
+    ballRig.add(ballRing);
+    this.arenaGroup.add(ballRig);
+
+    // 3. Sweeping Translucent Spotlight Beams
+    const beamConfigs = [
+      { x: -8.5, color: 0xff2a9d, baseTilt: 0.35, phase: 0 },
+      { x: -3.0, color: 0x00f2ff, baseTilt: 0.22, phase: 1.6 },
+      { x: 3.0, color: 0xa55eea, baseTilt: -0.22, phase: 3.1 },
+      { x: 8.5, color: 0xffd32a, baseTilt: -0.35, phase: 4.5 }
+    ];
+    const spotBeams = beamConfigs.map(cfg => {
+      const pivot = new THREE.Group();
+      pivot.position.set(cfg.x, 7.05, -2.2);
+
+      const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.45, 10), trussMat);
+      pivot.add(fixture);
+
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: cfg.color,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      if (typeof THREE.AdditiveBlending !== 'undefined') beamMat.blending = THREE.AdditiveBlending;
+
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(2.15, 8.6, 14), beamMat);
+      beam.position.y = -4.3;
+      pivot.add(beam);
+
+      pivot.rotation.z = cfg.baseTilt;
+      this.arenaGroup.add(pivot);
+      return { pivot, baseTilt: cfg.baseTilt, phase: cfg.phase };
+    });
+
+    // 4. Chamber Columns & Pulsing Vertical Equalizer Light Bars
+    const colMat = new THREE.MeshStandardMaterial({ color: 0x1e1836, metalness: 0.65, roughness: 0.32 });
+    const eqBars = [];
+    const eqColors = [0x00f2ff, 0xff2a9d, 0xffd32a, 0x00ffaa, 0x9b59ff];
+    const numCols = 11;
+    for (let i = 0; i < numCols; i++) {
+      const x = -13 + (i / (numCols - 1)) * 26;
+      const z = -6.8 - Math.cos(((i / (numCols - 1)) - 0.5) * Math.PI) * 2.4;
+
+      if (i % 2 === 0) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 11, 12), colMat);
+        col.position.set(x, 4.9, z);
+        this.arenaGroup.add(col);
+      }
+
+      const eqColor = eqColors[i % eqColors.length];
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 4.8, 0.25),
+        new THREE.MeshBasicMaterial({ color: eqColor })
+      );
+      bar.position.set(x, 2.4, z + 0.55);
+      this.arenaGroup.add(bar);
+      eqBars.push({ mesh: bar, phase: i * 0.65 });
+    }
+
+    // 5. Twin Giant Club Speaker Stacks (Left & Right backstage)
+    const speakerBoxMat = new THREE.MeshStandardMaterial({ color: 0x14121d, roughness: 0.65, metalness: 0.2 });
+    const speakerWoofers = [];
+    [-10.8, 10.8].forEach((sx, sIdx) => {
+      const cabinet = new THREE.Mesh(new THREE.BoxGeometry(2.0, 4.2, 1.6), speakerBoxMat);
+      cabinet.position.set(sx, 2.1, -4.4);
+      cabinet.rotation.y = sx < 0 ? 0.35 : -0.35;
+      cabinet.castShadow = true;
+      this.arenaGroup.add(cabinet);
+
+      [1.2, 3.0].forEach((wy, wIdx) => {
+        const woofer = new THREE.Mesh(
+          new THREE.TorusGeometry(0.62, 0.09, 8, 20),
+          new THREE.MeshBasicMaterial({ color: (sIdx + wIdx) % 2 === 0 ? 0xff2a9d : 0x00f2ff })
+        );
+        woofer.position.set(0, wy - 2.1, 0.84);
+        cabinet.add(woofer);
+        speakerWoofers.push({ mesh: woofer, phase: sIdx + wIdx * 0.5 });
+      });
+    });
+
+    // 6. Dynamic Pulsing Club PointLights
+    const clubLightLeft = new THREE.PointLight(0xff2a9d, 0.65, 20);
+    clubLightLeft.position.set(-6.0, 4.4, 1.5);
+    this.arenaGroup.add(clubLightLeft);
+
+    const clubLightRight = new THREE.PointLight(0x00f2ff, 0.65, 20);
+    clubLightRight.position.set(6.0, 4.4, 1.5);
+    this.arenaGroup.add(clubLightRight);
+
+    this.discoProps = {
+      discoBall,
+      ballRing,
+      spotBeams,
+      eqBars,
+      speakerWoofers,
+      lights: [clubLightLeft, clubLightRight]
+    };
+  }
+
+  // ===================================================================
+  // BUILD PLAYING FIELD ARENA (STADIUM TURF, GOALS, BLEACHERS, SKY)
+  // ===================================================================
+  buildPlayingField() {
+    const stageWidth = 26;
+    const stageDepth = 12;
+    const stageThickness = 0.6;
+
+    // 1. Mowed Green Grass Pitch with White Chalk Field Markings
+    const pitchCanvas = document.createElement('canvas');
+    pitchCanvas.width = 1024;
+    pitchCanvas.height = 512;
+    const pctx = pitchCanvas.getContext('2d');
+
+    const stripes = 12;
+    const sw = 1024 / stripes;
+    for (let i = 0; i < stripes; i++) {
+      pctx.fillStyle = i % 2 === 0 ? '#1f7a38' : '#289646';
+      pctx.fillRect(i * sw, 0, sw + 1, 512);
+    }
+
+    // Chalk lines
+    pctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    pctx.lineWidth = 8;
+    pctx.strokeRect(24, 24, 976, 464);
+    pctx.beginPath();
+    pctx.moveTo(512, 24);
+    pctx.lineTo(512, 488);
+    pctx.stroke();
+
+    pctx.beginPath();
+    pctx.arc(512, 256, 84, 0, Math.PI * 2);
+    pctx.stroke();
+    pctx.fillStyle = '#ffffff';
+    pctx.beginPath();
+    pctx.arc(512, 256, 8, 0, Math.PI * 2);
+    pctx.fill();
+
+    // Left & Right penalty boxes
+    pctx.strokeRect(24, 136, 128, 240);
+    pctx.strokeRect(872, 136, 128, 240);
+    pctx.strokeRect(24, 196, 52, 120);
+    pctx.strokeRect(948, 196, 52, 120);
+
+    const pitchTex = new THREE.CanvasTexture(pitchCanvas);
+    if (typeof THREE.sRGBEncoding !== 'undefined') pitchTex.encoding = THREE.sRGBEncoding;
+
+    const pitchMat = new THREE.MeshStandardMaterial({
+      map: pitchTex,
+      roughness: 0.88,
+      metalness: 0.0
+    });
+
+    this.platform = new THREE.Mesh(
+      new THREE.BoxGeometry(stageWidth, stageThickness, stageDepth),
+      pitchMat
+    );
+    this.platform.position.y = -stageThickness / 2;
+    this.platform.receiveShadow = true;
+    this.arenaGroup.add(this.platform);
+
+    // Lush outfield grass surround
+    const outfield = new THREE.Mesh(
+      new THREE.PlaneGeometry(150, 100),
+      new THREE.MeshStandardMaterial({ color: 0x1a5c2d, roughness: 0.94, metalness: 0.0 })
+    );
+    outfield.rotation.x = -Math.PI / 2;
+    outfield.position.y = -stageThickness - 0.04;
+    outfield.receiveShadow = true;
+    this.arenaGroup.add(outfield);
+
+    // 2. Left & Right Soccer Goalposts
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xf7f9fc, roughness: 0.35, metalness: 0.3 });
+    const netMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide
+    });
+
+    [-11.8, 11.8].forEach(gx => {
+      const inwardSign = gx < 0 ? 1 : -1;
+      const goal = new THREE.Group();
+      goal.position.set(gx, 0, -0.4);
+
+      const postLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8), postMat);
+      postLeft.position.set(0, 1.4, -1.8);
+      const postRight = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 8), postMat);
+      postRight.position.set(0, 1.4, 1.8);
+      const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.76, 8), postMat);
+      crossbar.rotation.x = Math.PI / 2;
+      crossbar.position.set(0, 2.8, 0);
+
+      const netBack = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.8), netMat);
+      netBack.rotation.y = Math.PI / 2;
+      netBack.position.set(-inwardSign * 0.95, 1.4, 0);
+      const netRoof = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 3.6), netMat);
+      netRoof.rotation.x = Math.PI / 2;
+      netRoof.position.set(-inwardSign * 0.475, 2.78, 0);
+
+      goal.add(postLeft, postRight, crossbar, netBack, netRoof);
+      this.arenaGroup.add(goal);
+    });
+
+    // 3. Stadium Perimeter Ad Boards along back touchline
+    const boardLabels = [
+      { bg: '#1e3799', fg: '#ffd32a', text: 'GANG SHOWDOWN CUP' },
+      { bg: '#c0392b', fg: '#ffffff', text: 'GROUT BHARDIYA FC' },
+      { bg: '#0fb9b1', fg: '#0a0c14', text: 'SHAKTI STADIUM' },
+      { bg: '#2f3640', fg: '#4cd137', text: 'CHAMPIONS PITCH' }
+    ];
+    boardLabels.forEach((cfg, idx) => {
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = 512;
+      bCanvas.height = 128;
+      const ctx = bCanvas.getContext('2d');
+      ctx.fillStyle = cfg.bg;
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = cfg.fg;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, 500, 116);
+      ctx.fillStyle = cfg.fg;
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.text, 256, 64);
+
+      const bTex = new THREE.CanvasTexture(bCanvas);
+      if (typeof THREE.sRGBEncoding !== 'undefined') bTex.encoding = THREE.sRGBEncoding;
+
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(5.8, 1.15, 0.25),
+        new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.45 })
+      );
+      board.position.set(-9.3 + idx * 6.2, 0.58, -6.5);
+      this.arenaGroup.add(board);
+    });
+
+    // 4. Stepped Stadium Bleachers & Cheering Crowd
+    const tierMat = new THREE.MeshStandardMaterial({ color: 0x3b495e, roughness: 0.85 });
+    [0, 1].forEach(tierIdx => {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 2.2), tierMat);
+      step.position.set(0, 0.6 + tierIdx * 1.2, -8.3 - tierIdx * 2.1);
+      this.arenaGroup.add(step);
+    });
+    const fanColors = [0xff4757, 0xffd32a, 0x1e90ff, 0xffffff, 0x2ed573, 0xff6b81];
+    for (let i = 0; i < 24; i++) {
+      const tier = i % 2;
+      const fx = -12 + i * 1.05;
+      const fy = 1.65 + tier * 1.2;
+      const fz = -8.2 - tier * 2.1;
+      const fanBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.9, 8),
+        new THREE.MeshStandardMaterial({ color: fanColors[i % fanColors.length], roughness: 0.8 })
+      );
+      fanBody.position.set(fx, fy, fz);
+      this.arenaGroup.add(fanBody);
+    }
+
+    // 5. Four Tall Stadium Floodlight Towers
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x5f6d82, metalness: 0.7, roughness: 0.4 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff4c8 });
+    [[-14, -9.8], [14, -9.8], [-17, -3.5], [17, -3.5]].forEach(([tx, tz]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 8.2, 8), towerMat);
+      pole.position.set(tx, 3.6, tz);
+      this.arenaGroup.add(pole);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.0, 0.4), towerMat);
+      head.position.set(tx, 7.6, tz);
+      this.arenaGroup.add(head);
+
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.78), bulbMat);
+      panel.position.set(tx, 7.6, tz + 0.22);
+      this.arenaGroup.add(panel);
+    });
+
+    // 6. Distant Green Hills & Drifting Sky Clouds
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x194d27, roughness: 0.95 });
+    [-18, 0, 18].forEach((hx, idx) => {
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(12, 14, 10), hillMat);
+      hill.scale.set(1.6, 0.38 + (idx === 1 ? 0.1 : 0), 0.7);
+      hill.position.set(hx, -0.5, -18);
+      this.arenaGroup.add(hill);
+    });
+
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const clouds = [];
+    for (let c = 0; c < 5; c++) {
+      const cloud = new THREE.Group();
+      cloud.position.set(-20 + c * 10, 7.6 + (c % 2) * 1.4, -15 - (c % 3) * 1.5);
+      [-0.9, 0, 0.9].forEach((cx, pIdx) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(pIdx === 1 ? 1.05 : 0.75, 10, 8), cloudMat);
+        puff.position.set(cx, pIdx === 1 ? 0.2 : 0, 0);
+        cloud.add(puff);
+      });
+      this.arenaGroup.add(cloud);
+      clouds.push({ group: cloud, speed: 0.45 + (c % 3) * 0.18 });
+    }
+    this.fieldProps = { clouds };
   }
 
   // --- PROCEDURAL VIBRANT RANGOLI MANDALA EMBLEM ---
@@ -306,7 +820,7 @@ class GameScene3D {
     const mandalaMesh = new THREE.Mesh(mandalaGeo, mandalaMat);
     mandalaMesh.rotation.x = -Math.PI / 2;
     mandalaMesh.position.set(0, 0.025, 0);
-    this.scene.add(mandalaMesh);
+    this.arenaGroup.add(mandalaMesh);
   }
 
   // --- EARTHEN DIYAS / CLAY LAMPS ALONG STAGE RIM ---
@@ -333,14 +847,14 @@ class GameScene3D {
       flame.position.y = 0.08;
       diyaGroup.add(flame);
 
-      this.scene.add(diyaGroup);
+      this.arenaGroup.add(diyaGroup);
       this.diyas.push(flame);
     }
 
     // Warm ambient perimeter point light
     const diyaLight = new THREE.PointLight(0xff9f1a, 1.2, 18);
     diyaLight.position.set(0, 1.2, stageD * 0.45);
-    this.scene.add(diyaLight);
+    this.arenaGroup.add(diyaLight);
   }
 
   // --- BACKGROUND GRAND COLONNADE ROTUNDA ---
@@ -367,7 +881,7 @@ class GameScene3D {
       col.position.set(x, pillarHeight / 2 - 1, z);
       col.castShadow = true;
       col.receiveShadow = true;
-      this.scene.add(col);
+      this.arenaGroup.add(col);
 
       // Hanging celebratory lantern (Kandil) on alternate pillars
       if (i % 2 === 1) {
@@ -379,7 +893,7 @@ class GameScene3D {
           lanternMat
         );
         lantern.position.set(x, 7.5, z + 0.8);
-        this.scene.add(lantern);
+        this.arenaGroup.add(lantern);
       }
     }
 
@@ -391,7 +905,7 @@ class GameScene3D {
     archRoof.rotation.x = Math.PI / 2;
     archRoof.rotation.z = Math.PI * 0.12;
     archRoof.position.set(0, pillarHeight - 1, -12);
-    this.scene.add(archRoof);
+    this.arenaGroup.add(archRoof);
   }
 
   // --- SPECTATOR CROWD & SATIRICAL PLACARDS ---
@@ -412,7 +926,7 @@ class GameScene3D {
         );
         person.position.set(x, 0.8, z);
         person.castShadow = true;
-        this.scene.add(person);
+        this.arenaGroup.add(person);
 
         // Head
         const head = new THREE.Mesh(
@@ -420,7 +934,7 @@ class GameScene3D {
           new THREE.MeshStandardMaterial({ color: 0x576574, roughness: 0.8 })
         );
         head.position.set(x, 1.8, z);
-        this.scene.add(head);
+        this.arenaGroup.add(head);
 
         // Signboard Placard on some spectators
         if (i % 3 === 0) {
@@ -447,7 +961,7 @@ class GameScene3D {
           );
           sign.position.set(x, 2.6, z);
           sign.rotation.y = baseX < 0 ? 0.35 : -0.35;
-          this.scene.add(sign);
+          this.arenaGroup.add(sign);
         }
       }
     };
@@ -618,12 +1132,40 @@ class GameScene3D {
       if (this.cameraShake < 0.01) this.cameraShake = 0;
     }
 
-    // Subtle flicker on perimeter diya flames
+    // Subtle flicker on perimeter diya flames + Disco / Field arena animations
     const time = Date.now() * 0.008;
     if (this.diyas && Array.isArray(this.diyas)) {
       this.diyas.forEach((flame, idx) => {
         const flicker = 1.0 + Math.sin(time + idx * 1.5) * 0.15;
         flame.scale.set(0.8 * flicker, 1.4 * flicker, 0.8 * flicker);
+      });
+    }
+
+    if (this.discoProps) {
+      const beat = time * 0.65;
+      this.discoProps.discoBall.rotation.y += 1.4 * delta;
+      this.discoProps.ballRing.rotation.z += 0.9 * delta;
+      this.discoProps.spotBeams.forEach(entry => {
+        entry.pivot.rotation.z = entry.baseTilt + Math.sin(beat * 0.75 + entry.phase) * 0.28;
+      });
+      this.discoProps.eqBars.forEach(bar => {
+        const h = 0.35 + 0.65 * Math.abs(Math.sin(beat * 1.4 + bar.phase));
+        bar.mesh.scale.y = h;
+        bar.mesh.position.y = 2.4 * h;
+      });
+      this.discoProps.speakerWoofers.forEach(w => {
+        const thump = 1.0 + Math.max(0, Math.sin(beat * 2.2 + w.phase)) * 0.14;
+        w.mesh.scale.set(thump, thump, 1);
+      });
+      this.discoProps.lights.forEach((pt, idx) => {
+        pt.intensity = 0.55 + 0.30 * Math.sin(beat * 1.8 + idx * Math.PI);
+      });
+    }
+
+    if (this.fieldProps && this.fieldProps.clouds) {
+      this.fieldProps.clouds.forEach(c => {
+        c.group.position.x += c.speed * delta;
+        if (c.group.position.x > 25) c.group.position.x = -25;
       });
     }
   }
@@ -644,11 +1186,12 @@ class GameScene3D {
     const blend = Math.min(1, delta * 8);
     this.superLight.intensity += (this.superLightTargetIntensity - this.superLight.intensity) * blend;
 
-    // Sansad Showdown dramatic dark background during ultimate attack
+    // Dramatic dark background during ultimate attack, returning to active arena lighting
+    const base = this.baseLighting || { ambient: 0.22, main: 1.15, hemi: 0.58 };
     const isSuperActive = this.superLightTargetIntensity > 0;
-    const targetAmbient = isSuperActive ? 0.08 : 0.22;
-    const targetMain = isSuperActive ? 0.24 : 1.15;
-    const targetHemi = isSuperActive ? 0.14 : 0.58;
+    const targetAmbient = isSuperActive ? 0.08 : base.ambient;
+    const targetMain = isSuperActive ? 0.24 : base.main;
+    const targetHemi = isSuperActive ? 0.14 : base.hemi;
     if (this.ambientLight) {
       this.ambientLight.intensity += (targetAmbient - this.ambientLight.intensity) * blend;
     }
@@ -1093,21 +1636,32 @@ class GameScene3D {
     }
   }
 
-  disposeEffect(object) {
+  disposeObjectResources(object) {
     if (!object) return;
-    this.scene.remove(object);
     const geometries = new Set();
     const materials = new Set();
-    object.traverse(child => {
+    const collect = (child) => {
       if (child.geometry) geometries.add(child.geometry);
       if (Array.isArray(child.material)) child.material.forEach(material => materials.add(material));
       else if (child.material) materials.add(child.material);
+    };
+    if (typeof object.traverse === 'function') object.traverse(collect);
+    else collect(object);
+    geometries.forEach(geometry => {
+      if (typeof geometry.dispose === 'function') geometry.dispose();
     });
-    geometries.forEach(geometry => geometry.dispose());
     materials.forEach(material => {
-      if (material.map && !(material.map.userData && material.map.userData.shared)) material.map.dispose();
-      material.dispose();
+      if (material.map && !(material.map.userData && material.map.userData.shared) && typeof material.map.dispose === 'function') {
+        material.map.dispose();
+      }
+      if (typeof material.dispose === 'function') material.dispose();
     });
+  }
+
+  disposeEffect(object) {
+    if (!object) return;
+    this.scene.remove(object);
+    this.disposeObjectResources(object);
   }
 
   onResize() {

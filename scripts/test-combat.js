@@ -11,6 +11,7 @@ class Vector3 {
   clone() { return new Vector3(this.x, this.y, this.z); }
   addScaledVector(vector, scale) { this.x += vector.x * scale; this.y += vector.y * scale; this.z += vector.z * scale; return this; }
   distanceTo(vector) { return Math.hypot(this.x - vector.x, this.y - vector.y, this.z - vector.z); }
+  lerp(vector, alpha) { this.x += (vector.x - this.x) * alpha; this.y += (vector.y - this.y) * alpha; this.z += (vector.z - this.z) * alpha; return this; }
 }
 class Color { constructor(value) { this.value = value; } getHex() { return 0x55aaff; } set(v) { this.value = v; return this; } }
 class Geometry { constructor(...args) { this.args = args; } dispose() {} }
@@ -18,6 +19,7 @@ class Material { constructor(options = {}) { Object.assign(this, options); this.
 class Group {
   constructor() { this.children = []; this.position = new Vector3(); this.rotation = { x:0, y:0, z:0 }; this.scale = { x:1, y:1, z:1, set(x,y,z) { this.x=x; this.y=y; this.z=z; }, setScalar(v) { this.x=v; this.y=v; this.z=v; } }; this.userData = {}; }
   add(child) { this.children.push(child); }
+  remove(child) { const idx = this.children.indexOf(child); if (idx !== -1) this.children.splice(idx, 1); }
   traverse(callback) { callback(this); this.children.forEach(callback); }
 }
 class Mesh extends Group { constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; } }
@@ -778,10 +780,10 @@ function step(actor, opponent, count, delta = 0.05) {
       Vector3, Group: AnimeGroup,
       Scene: class Scene { constructor() { this.children = []; } add(o) { this.children.push(o); } remove(o) { this.children = this.children.filter(c => c !== o); } },
       Color: MockColor, FogExp2: class {},
-      PerspectiveCamera: class { constructor() { this.position = new Vector3(); } },
+      PerspectiveCamera: class { constructor() { this.position = new Vector3(); } lookAt() {} },
       WebGLRenderer: MockWebGLRenderer,
       sRGBEncoding: 3001, LinearEncoding: 3000, ACESFilmicToneMapping: 4, PCFSoftShadowMap: 2, PCFShadowMap: 1,
-      RepeatWrapping: 1000, BackSide: 1, DoubleSide: 2,
+      RepeatWrapping: 1000, BackSide: 1, DoubleSide: 2, AdditiveBlending: 2,
       PMREMGenerator: class { compileEquirectangularShader() {} fromScene() { return envResult; } dispose() {} },
       AmbientLight: class { constructor(c, i) { this.color = new MockColor(c); this.intensity = i; } },
       HemisphereLight: class { constructor(s, g, i) { this.intensity = i; this.position = new Vector3(); } },
@@ -804,6 +806,27 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(pbrScene.mainLight.shadow.mapSize.width, 2048, 'key shadow map must be 2048x2048');
   assert.equal(pbrScene.mainLight.shadow.bias, -0.0005, 'key shadow bias must be -0.0005');
   assert.ok(pbrScene.rimLight && pbrScene.hemiLight && pbrScene.scene.environment === envResult.texture, '3-point rig + PMREM scene.environment must be active');
+
+  // Verify Arena Switching between Disco Chamber, Playing Field, and Festive Rotunda
+  assert.equal(pbrScene.currentArena, 'disco', 'default arena should start as Disco Chamber');
+  assert.ok(pbrScene.discoProps && pbrScene.discoProps.spotBeams.length === 4 && pbrScene.discoProps.eqBars.length === 11, 'Disco Chamber must build disco ball, spotlights, and EQ bars');
+  const prevBallY = pbrScene.discoProps.discoBall.rotation.y;
+  pbrScene.updateCamera(new Vector3(-2, 0, 0), new Vector3(2, 0, 0), false, 0.1);
+  assert.ok(pbrScene.discoProps.discoBall.rotation.y > prevBallY, 'Disco ball must spin during updateCamera');
+
+  pbrScene.setArena('field');
+  assert.equal(pbrScene.currentArena, 'field', 'setArena(field) must switch to Playing Field');
+  assert.equal(pbrScene.discoProps, null, 'Disco Chamber props must clear when switching to Playing Field');
+  assert.ok(pbrScene.fieldProps && pbrScene.fieldProps.clouds.length === 5, 'Playing Field must create drifting sky clouds');
+  assert.ok(pbrScene.ambientLight.intensity <= 0.25 && pbrScene.mainLight.intensity >= 0.9, 'Playing Field must apply balanced non-blown-out outdoor stadium lighting');
+  const prevCloudX = pbrScene.fieldProps.clouds[0].group.position.x;
+  pbrScene.updateCamera(new Vector3(-2, 0, 0), new Vector3(2, 0, 0), false, 0.2);
+  assert.ok(pbrScene.fieldProps.clouds[0].group.position.x > prevCloudX, 'Playing Field clouds must drift horizontally');
+
+  pbrScene.setArena('festive');
+  assert.equal(pbrScene.currentArena, 'festive', 'setArena(festive) must restore Festive Rotunda');
+  assert.equal(pbrScene.fieldProps, null, 'Playing Field props must clear when switching back to Festive Rotunda');
+  assert.ok(pbrScene.diyas.length === 14, 'Festive Rotunda must rebuild perimeter diyas');
 
   // Verify pooled fighter energyLight activates on charge and decays cleanly toward 0
   const lightScene = {
