@@ -183,7 +183,7 @@ function step(actor, opponent, count, delta = 0.05) {
   manager.finish(true);
 }
 
-// Itachi summons crimson Susanoo spectral fist punch periodically and reaches further with bonus impact.
+// Itachi summons crimson Susanoo for 5 seconds (~5s aura + extended giant fist punches).
 {
   const itachi = new Fighter(scene, { id:'itachi', name:'Itachi' }, 0);
   const foe = fighter(2.4, false);
@@ -192,11 +192,15 @@ function step(actor, opponent, count, delta = 0.05) {
   itachi.punch(); // punch 2
   itachi.state = 'idle'; itachi.stateTimer = 0;
   const beforeHp = foe.health;
-  itachi.punch(); // 3rd punch summons Susanoo!
-  assert.equal(itachi.susanooActive, true, '3rd Itachi punch must summon Susanoo punch');
+  itachi.punch(); // 3rd punch manifests Susanoo for 5.0 seconds!
+  assert.ok(itachi.susanooTimer >= 4.9 && itachi.susanooTimer <= 5.0, `expected 5s Susanoo timer, got ${itachi.susanooTimer}`);
   itachi.update(foe, 0.16);
   itachi.update(foe, 0.02);
   assert.ok(foe.health < beforeHp, 'Susanoo extended punch reach (2.85) must connect at 2.4m');
+  itachi.update(foe, 2.0);
+  assert.ok(itachi.susanooTimer > 2.5, 'Susanoo must stay active cleanly for multi-second duration (~5s)');
+  itachi.update(foe, 3.0);
+  assert.equal(itachi.susanooTimer, 0, 'Susanoo expires cleanly after 5 seconds');
 }
 
 // Status effects tick over time, damage the victim, and are cleared on expiration.
@@ -256,21 +260,19 @@ function step(actor, opponent, count, delta = 0.05) {
   cameraScene.updateCamera(attacker.pos, defender.pos, false, 0.05);
   assert.ok(cameraScene.targetCameraPos.z >= 10.5, 'normal camera should maintain full arena framing');
 
-  // 3. Verify defender is completely frozen/locked out (even mid-jump) and attacker has Ultimate super armor
+  // 3. Verify ONLY defender attacks are paused during an Ultimate (movement & gravity keep running, and caster has super armor)
   const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
   const manager = new Manager(game);
   attacker.superMeter = 100;
-  defender.vel.x = 2.5; defender.vel.y = 4.0; defender.state = 'jump'; defender.isGrounded = false;
+  defender.vel.x = 2.5; defender.state = 'punch_1'; defender.stateTimer = 0.25;
   assert.equal(manager.start(attacker, defender), true);
 
-  // Defender must be stopped, idle, frozen in place, and unable to move/attack
-  assert.equal(defender.vel.x, 0, 'defender horizontal velocity should be 0');
-  assert.equal(defender.vel.y, 0, 'defender vertical velocity should be frozen');
-  assert.equal(defender.state, 'idle', 'defender jump/attack must be cancelled to idle');
-  assert.equal(defender.isFrozenBySuper, true, 'defender must be marked isFrozenBySuper');
-  assert.equal(defender.canMove(), false, 'frozen defender cannot move');
-  assert.equal(defender.canAttack(), false, 'frozen defender cannot attack');
-  assert.equal(defender.isBlocking, false, 'defender blocking should be reset');
+  // Defender's attacks must be paused/cancelled, while movement stays unlocked!
+  assert.equal(defender.isAttackPausedBySuper, true, 'defender attacks must be paused during ultimate');
+  assert.equal(defender.canAttack(), false, 'defender cannot attack while other fighter casts ultimate');
+  assert.equal(defender.state, 'idle', 'in-progress defender attack must cancel to idle');
+  assert.equal(defender.canMove(), true, 'defender movement must NOT be frozen across fight');
+  assert.equal(defender.vel.x, 2.5, 'defender velocity should not be forcibly zeroed');
 
   // Normal hit attempt on caster during ultimate cannot cancel or stun the caster!
   const beforeHp = attacker.health;
@@ -278,11 +280,11 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(attacker.health, beforeHp, 'normal hit must not interrupt active ultimate');
   assert.equal(attacker.state, 'super_charge', 'caster must remain in super_charge despite normal attack');
 
-  defender.vel.x = 1.8;
   manager.update(0.05);
-  assert.equal(defender.vel.x, 0, 'manager update must keep defender stopped');
+  assert.equal(defender.canAttack(), false, 'manager update keeps defender attacks paused during ultimate');
   manager.finish(true);
-  assert.equal(defender.isFrozenBySuper, false, 'defender freeze flag clears when ultimate finishes');
+  assert.equal(defender.isAttackPausedBySuper, false, 'defender attack pause clears cleanly when ultimate finishes');
+  assert.equal(defender.canAttack(), true, 'defender can attack again right after ultimate finishes');
 }
 
 // Inspector Clue Mega Blaster builds charge, fires 3-layer mega beam, and blasts opponent away.
@@ -753,10 +755,12 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(Math.abs(itachiRigged.itachiPonytailBones[0].rotation.x) + Math.abs(itachiRigged.itachiPonytailBones[0].rotation.z) > 0.01, 'Itachi ponytail root must sway with velocity');
   assert.ok(Math.abs(itachiRigged.itachiHeadbandTailBone.rotation.z) + Math.abs(itachiRigged.itachiHeadbandTailBone.rotation.x) > 0.01, 'Itachi headband tails must flutter dynamically');
 
-  // Verify Sharingan bright red glow during super_charge & Susanoo spectral punch visibility on real HumanoidFighter3D
+  // Verify Sharingan bright red glow during super_charge & 5s Susanoo guardian stance + punch surge on real HumanoidFighter3D
   itachiRigged.updateAnimation('super_charge', 1, 0.05, 0.4, 'amaterasu', 'idle', false);
   assert.ok(itachiRigged.eyeLight.intensity >= 5.5, `Itachi eyeLight must glow intensely crimson on Amaterasu charge, got ${itachiRigged.eyeLight.intensity}`);
-  itachiRigged.updateAnimation('punch_3', 1, 0.05, 0.16, 'amaterasu', 'idle', false, { vx: 0, vy: 0, susanoo: true });
+  itachiRigged.updateAnimation('idle', 1, 0.05, 0.1, 'amaterasu', 'idle', false, { vx: 0, vy: 0, susanoo: true, susanooPunch: false, susanooTimeLeft: 4.2 });
+  assert.equal(itachiRigged.susanooGroup.visible, true, 'Susanoo guardian ribcage/arm must remain visible across 5s window while idling/moving');
+  itachiRigged.updateAnimation('punch_3', 1, 0.05, 0.16, 'amaterasu', 'idle', false, { vx: 0, vy: 0, susanoo: true, susanooPunch: true, susanooTimeLeft: 3.5 });
   assert.equal(itachiRigged.susanooGroup.visible, true, 'Susanoo spectral punch rig must activate cleanly on punch_3 susanoo proc');
   assert.ok(itachiRigged.susanooArm.position.x > 0.5, 'Susanoo arm must surge forward during strike');
 

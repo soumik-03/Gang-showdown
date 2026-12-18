@@ -2876,29 +2876,54 @@ class HumanoidFighter3D {
     // Facial morph-target expressions (no-op if .glb lacks morph targets)
     this.updateMorphExpressions(state, delta);
 
-    // Animate giant spectral Susanoo ribcage & punch on Itachi Susanoo strikes
-    const isSusanooPunch = !!(motion && motion.susanoo && (state.startsWith('punch') || state === 'uppercut'));
-    if (this.susanooGroup && isSusanooPunch) {
+    // Animate manifested crimson Susanoo ribcage + giant spectral arm/fist for full 5-second duration
+    const isSusanooActive = !!(motion && motion.susanoo && !isDead);
+    const isSusanooPunch = !!(isSusanooActive && motion.susanooPunch);
+    if (this.susanooGroup && isSusanooActive) {
       this.susanooGroup.visible = true;
       if (this.susanooGroup.scale && typeof this.susanooGroup.scale.set === 'function') {
         this.susanooGroup.scale.set(facing, 1, 1);
       }
-      const dur = state === 'punch_3' ? 0.4 : (state === 'uppercut' ? 0.35 : (state === 'punch_2' ? 0.35 : 0.28));
-      const phase = Math.min(1, actionTime / dur);
-      const strike = Math.sin(Math.min(1, phase * 1.15) * Math.PI);
-      const fade = Math.max(0.15, Math.sin(Math.min(1, phase) * Math.PI));
-      if (this.susanooArm) {
-        this.susanooArm.position.set(0.15 + strike * 1.48, state === 'uppercut' ? (1.42 + strike * 0.85) : 1.56, 0.08);
-        this.susanooArm.rotation.z = state === 'uppercut' ? (-0.25 + strike * 0.55) : (-0.12 + strike * 0.14);
+      const timeLeft = typeof motion.susanooTimeLeft === 'number' ? motion.susanooTimeLeft : 5.0;
+      const timerFade = timeLeft < 0.55 ? Math.max(0.12, timeLeft / 0.55) : 1.0;
+
+      if (this.susanooRibcage && this.susanooRibcage.scale && this.susanooRibcage.scale.setScalar) {
+        this.susanooRibcage.scale.setScalar(1.0 + Math.sin(this.animTime * 6.0) * 0.035);
       }
-      if (this.susanooFistWave && this.susanooFistWave.scale && this.susanooFistWave.scale.setScalar) {
-        this.susanooFistWave.scale.setScalar(0.55 + strike * 1.15);
-      }
-      if (this.susanooOuterMat) this.susanooOuterMat.opacity = 0.48 * fade;
-      if (this.susanooCoreMat) this.susanooCoreMat.opacity = 0.76 * fade;
-      if (this.auraLight) {
-        if (this.auraLight.color && this.auraLight.color.setHex) this.auraLight.color.setHex(0xff3818);
-        this.auraLight.intensity = 2.8 * fade;
+
+      if (isSusanooPunch) {
+        const dur = state === 'punch_3' ? 0.4 : (state === 'uppercut' ? 0.35 : (state === 'punch_2' ? 0.35 : 0.28));
+        const phase = Math.min(1, actionTime / dur);
+        const strike = Math.sin(Math.min(1, phase * 1.15) * Math.PI);
+        if (this.susanooArm) {
+          this.susanooArm.position.set(0.15 + strike * 1.48, state === 'uppercut' ? (1.42 + strike * 0.85) : 1.56, 0.08);
+          this.susanooArm.rotation.z = state === 'uppercut' ? (-0.25 + strike * 0.55) : (-0.12 + strike * 0.14);
+        }
+        if (this.susanooFistWave && this.susanooFistWave.scale && this.susanooFistWave.scale.setScalar) {
+          this.susanooFistWave.scale.setScalar(0.55 + strike * 1.15);
+        }
+        if (this.susanooOuterMat) this.susanooOuterMat.opacity = 0.50 * timerFade;
+        if (this.susanooCoreMat) this.susanooCoreMat.opacity = 0.78 * timerFade;
+        if (this.auraLight) {
+          if (this.auraLight.color && this.auraLight.color.setHex) this.auraLight.color.setHex(0xff3818);
+          this.auraLight.intensity = 2.8 * timerFade;
+        }
+      } else {
+        // Poised spectral guardian stance while manifested between punches across the 5-second window
+        const hover = Math.sin(this.animTime * 4.5) * 0.05;
+        if (this.susanooArm) {
+          this.susanooArm.position.set(0.06, 1.62 + hover, 0.12);
+          this.susanooArm.rotation.z = -0.18 + Math.sin(this.animTime * 3.8) * 0.05;
+        }
+        if (this.susanooFistWave && this.susanooFistWave.scale && this.susanooFistWave.scale.setScalar) {
+          this.susanooFistWave.scale.setScalar(0.45 + Math.sin(this.animTime * 6.5) * 0.08);
+        }
+        if (this.susanooOuterMat) this.susanooOuterMat.opacity = 0.36 * timerFade;
+        if (this.susanooCoreMat) this.susanooCoreMat.opacity = 0.56 * timerFade;
+        if (this.auraLight) {
+          if (this.auraLight.color && this.auraLight.color.setHex) this.auraLight.color.setHex(0xff3818);
+          this.auraLight.intensity = 1.45 * timerFade;
+        }
       }
     }
 

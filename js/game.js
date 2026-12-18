@@ -175,6 +175,8 @@ class GameApp3D {
 
     this.p1 = new Fighter3D(this.scene3D, this.p1Char, -3.5, true);
     this.p2 = new Fighter3D(this.scene3D, this.p2Char, 3.5, false);
+    this.superCinematic.active = false;
+    this.superCinematic.fighter = null;
 
     if (this.gameMode === 'cpu') {
       this.ai = new FighterAI(this.p2, this.p1, this.aiDifficulty);
@@ -359,36 +361,30 @@ class GameApp3D {
   }
 
   updateCinematicDefense(delta) {
-    // Ultimate Attack Lockout: Players cannot fight, attack, move, or block during the cinematic
+    // Pause ONLY attacks from the defending fighter while the other fighter executes an Ultimate
     const run = this.superManager.active;
     if (!run) return;
     const defender = run.opponent;
 
-    // Discard any queued button presses
+    // Discard only attack triggers so neither side can interrupt with punches/kicks/supers; allow movement/blocking normally
     if (window.inputController) {
       if (window.inputController.p1) {
         const p1 = window.inputController.p1;
         p1.punch = false; p1.kick = false; p1.grab = false; p1.super = false;
-        p1.up = false; p1.down = false; p1.left = false; p1.right = false; p1.block = false;
       }
       if (window.inputController.p2) {
         const p2 = window.inputController.p2;
         p2.punch = false; p2.kick = false; p2.grab = false; p2.super = false;
-        p2.up = false; p2.down = false; p2.left = false; p2.right = false; p2.block = false;
       }
     }
 
-    // Freeze defender in place completely - no moves, jumps, or attacks allowed!
-    if (this.superManager && typeof this.superManager.freezeOpponent === 'function') {
-      this.superManager.freezeOpponent(defender);
+    if (this.superManager && typeof this.superManager.pauseOpponentAttacks === 'function') {
+      this.superManager.pauseOpponentAttacks(defender);
     } else if (defender) {
-      defender.isFrozenBySuper = true;
-      if (typeof defender.stopMoving === 'function') defender.stopMoving();
-      if (defender.vel) { defender.vel.x = 0; defender.vel.y = 0; }
-      defender.isBlocking = false;
+      defender.isAttackPausedBySuper = true;
       defender.bufferedAction = null;
       defender.pendingMove = null;
-      if (['walk', 'walk_fwd', 'walk_back', 'crouch', 'jump', 'jump_prepare', 'block', 'low_block'].includes(defender.state) || (typeof defender.isAttackState === 'function' && defender.isAttackState())) {
+      if (typeof defender.isAttackState === 'function' && defender.isAttackState()) {
         defender.state = 'idle';
         defender.stateTimer = 0;
         defender.actionTime = 0;
@@ -485,9 +481,13 @@ class GameApp3D {
           else this.onFighterKilled(this.p1);
           return;
         }
+      } else {
+        this.updateCinematicDefense(delta);
+      }
 
-        // P1 Controls
-        const p1In = window.inputController.p1;
+      // Movement & block controls run throughout the fight; attacks are paused only on the defending fighter during an Ultimate
+      const p1In = window.inputController.p1;
+      if (this.p1.canMove()) {
         this.p1.isBlocking = !!p1In.block || (this.p1.facing === 1 && p1In.left && !p1In.down) || (this.p1.facing === -1 && p1In.right && !p1In.down);
         if (p1In.left) this.p1.moveLeft();
         else if (p1In.right) this.p1.moveRight();
@@ -495,34 +495,38 @@ class GameApp3D {
 
         if (p1In.up) this.p1.jump();
         this.p1.crouch(p1In.down);
-
+      }
+      if (!this.superCinematic.active && !this.p1.isAttackPausedBySuper) {
         if (p1In.punch) { this.p1.pendingMove = this.p1.isGrounded && p1In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p1.punch(); p1In.punch = false; }
         if (p1In.kick) { this.p1.pendingMove = this.p1.isGrounded && p1In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p1.isGrounded ? { airType: p1In.down ? 'air_dive_kick' : ((p1In.left && this.p1.facing === -1 || p1In.right && this.p1.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p1.kick(); p1In.kick = false; }
         if (p1In.grab) { this.p1.grab(); p1In.grab = false; }
         if (p1In.super) { this.p1.triggerSuper(); p1In.super = false; }
+      } else {
+        p1In.punch = false; p1In.kick = false; p1In.grab = false; p1In.super = false;
+      }
 
-        // P2 Controls / AI (skip on same frame if P1 just activated an Ultimate!)
-        if (!this.superCinematic.active) {
-          if (this.gameMode === 'local2p') {
-            const p2In = window.inputController.p2;
-            this.p2.isBlocking = !!p2In.block || (this.p2.facing === 1 && p2In.left && !p2In.down) || (this.p2.facing === -1 && p2In.right && !p2In.down);
-            if (p2In.left) this.p2.moveLeft();
-            else if (p2In.right) this.p2.moveRight();
-            else this.p2.stopMoving();
+      if (this.gameMode === 'local2p') {
+        const p2In = window.inputController.p2;
+        if (this.p2.canMove()) {
+          this.p2.isBlocking = !!p2In.block || (this.p2.facing === 1 && p2In.left && !p2In.down) || (this.p2.facing === -1 && p2In.right && !p2In.down);
+          if (p2In.left) this.p2.moveLeft();
+          else if (p2In.right) this.p2.moveRight();
+          else this.p2.stopMoving();
 
-            if (p2In.up) this.p2.jump();
-            this.p2.crouch(p2In.down);
-
-            if (p2In.punch) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p2.punch(); p2In.punch = false; }
-            if (p2In.kick) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p2.isGrounded ? { airType: p2In.down ? 'air_dive_kick' : ((p2In.left && this.p2.facing === -1 || p2In.right && this.p2.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p2.kick(); p2In.kick = false; }
-            if (p2In.grab) { this.p2.grab(); p2In.grab = false; }
-            if (p2In.super) { this.p2.triggerSuper(); p2In.super = false; }
-          } else if (this.ai) {
-            this.ai.update(delta);
-          }
+          if (p2In.up) this.p2.jump();
+          this.p2.crouch(p2In.down);
         }
-
-      } else this.updateCinematicDefense(delta);
+        if (!this.superCinematic.active && !this.p2.isAttackPausedBySuper) {
+          if (p2In.punch) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p2.punch(); p2In.punch = false; }
+          if (p2In.kick) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p2.isGrounded ? { airType: p2In.down ? 'air_dive_kick' : ((p2In.left && this.p2.facing === -1 || p2In.right && this.p2.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p2.kick(); p2In.kick = false; }
+          if (p2In.grab) { this.p2.grab(); p2In.grab = false; }
+          if (p2In.super) { this.p2.triggerSuper(); p2In.super = false; }
+        } else {
+          p2In.punch = false; p2In.kick = false; p2In.grab = false; p2In.super = false;
+        }
+      } else if (this.ai) {
+        this.ai.update(delta);
+      }
 
       this.p1.update(this.p2, delta);
       this.p2.update(this.p1, delta);

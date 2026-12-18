@@ -769,8 +769,8 @@ class SuperAttackManager {
     owner.superMeter = Math.max(0, owner.superMeter - meterCost); owner.state = 'super_charge'; owner.stateTimer = 0;
     owner.actionTime = 0; owner.vel.x = 0; owner.currentMove = null;
 
-    // Immediately freeze and lockout opponent completely - cannot fight, move, or interrupt ultimate!
-    this.freezeOpponent(opponent);
+    // Pause only opponent attacks while the caster performs an ultimate (movement & physics stay normal!)
+    this.pauseOpponentAttacks(opponent);
     if (opponent && typeof opponent.sayBubble === 'function' && !opponent.bubbleText) {
       const surpriseQuotes = [
         "BAAP RE! 😱",
@@ -834,8 +834,8 @@ class SuperAttackManager {
     if (!run) { this.game.scene3D.updateSuperLighting(delta); return; }
     if (!run.released && run.owner.state !== 'super_charge') { this.finish(true); return; }
 
-    // Keep opponent completely locked out throughout the ultimate attack
-    this.freezeOpponent(run.opponent);
+    // Keep opponent's attacks paused while the ultimate attack runs
+    this.pauseOpponentAttacks(run.opponent);
 
     run.elapsed += delta;
     this.game.superCinematic.timer = Math.max(0, run.sequence.charge + run.sequence.flight + run.sequence.recovery - run.elapsed);
@@ -924,25 +924,17 @@ class SuperAttackManager {
       bars.classList.remove('active');
       setTimeout(() => bars.classList.add('hidden'), 320);
     }
-    if (run.opponent) run.opponent.isFrozenBySuper = false;
+    if (run.opponent) run.opponent.isAttackPausedBySuper = false;
     this.active = null;
   }
 
-  freezeOpponent(opponent) {
+  pauseOpponentAttacks(opponent) {
     if (!opponent) return;
-    opponent.isFrozenBySuper = true;
-    if (typeof opponent.stopMoving === 'function') opponent.stopMoving();
-    if (opponent.vel) {
-      opponent.vel.x = 0;
-      opponent.vel.y = 0;
-    }
-    opponent.isBlocking = false;
-    opponent.susanooActive = false;
+    opponent.isAttackPausedBySuper = true;
     opponent.bufferedAction = null;
     opponent.pendingMove = null;
     opponent.hasHitOpponent = false;
-    const lockableStates = ['walk', 'walk_fwd', 'walk_back', 'crouch', 'jump', 'jump_prepare', 'landing_recovery', 'block', 'low_block'];
-    if (lockableStates.includes(opponent.state) || (typeof opponent.isAttackState === 'function' && opponent.isAttackState())) {
+    if (typeof opponent.isAttackState === 'function' && opponent.isAttackState()) {
       opponent.state = 'idle';
       opponent.stateTimer = 0;
       opponent.actionTime = 0;

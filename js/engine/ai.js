@@ -34,17 +34,17 @@ class FighterAI {
     f.stopMoving();
     f.crouch(false);
 
-    // 1. Unleash Super when ready
-    if (f.superMeter >= 100 && Math.random() < (this.difficulty === 'hard' ? 0.85 : 0.5)) {
+    // 1. Unleash Super when ready (paused only while opponent casts an Ultimate)
+    if (!f.isAttackPausedBySuper && f.superMeter >= 100 && Math.random() < (this.difficulty === 'hard' ? 0.85 : 0.5)) {
       f.triggerSuper();
       return;
     }
 
     // 2. Defensive Block
-    const isOppAttacking = opp.state.startsWith('punch') || opp.state.startsWith('kick') || opp.state === 'grab';
+    const isOppAttacking = opp.state.startsWith('punch') || opp.state.startsWith('kick') || opp.state === 'grab' || opp.state === 'super_charge' || opp.state === 'super_attack';
     const blockChance = this.difficulty === 'hard' ? 0.75 : (this.difficulty === 'medium' ? 0.45 : 0.2);
 
-    if (isOppAttacking && dist < 2.4 && Math.random() < blockChance) {
+    if (isOppAttacking && dist < 2.8 && Math.random() < blockChance) {
       f.isBlocking = true;
       if (Math.random() < 0.3) f.crouch(true);
       return;
@@ -52,8 +52,8 @@ class FighterAI {
       f.isBlocking = false;
     }
 
-    // 3. Close Range Combat (dist < 2.2)
-    if (dist < 2.2) {
+    // 3. Close Range Combat (dist < 2.2) - skipped while attacks are paused by opponent's Ultimate
+    if (!f.isAttackPausedBySuper && dist < 2.2) {
       const roll = Math.random();
       if (roll < 0.35) {
         // Quick Jab or combo
@@ -67,11 +67,11 @@ class FighterAI {
       } else if (roll < 0.92) {
         // Duck & Uppercut
         f.crouch(true);
-        setTimeout(() => { if (!f.isDead) f.punch(); }, 120);
+        setTimeout(() => { if (!f.isDead && !f.isAttackPausedBySuper) f.punch(); }, 120);
       } else {
         // Jump attack
         f.jump();
-        setTimeout(() => { if (!f.isDead) f.kick(); }, 180);
+        setTimeout(() => { if (!f.isDead && !f.isAttackPausedBySuper) f.kick(); }, 180);
       }
       return;
     }
