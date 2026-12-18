@@ -13,6 +13,22 @@ class SoundEngine {
     this.bgmPlaying = false;
     this.bgmTimer = null;
     this.beatStep = 0;
+    this.voiceCache = new Map();
+    this.rawAudioCache = new Map();
+    this.blobUrlCache = new Map();
+    this.decodedBuffers = new Map();
+    this.rawFetchPromises = new Map();
+    this.decodePromises = new Map();
+    this.activeVoices = new Set();
+
+    // Unlock AudioContext on first user interaction & preload Goku's Kamehameha MP3 immediately
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      const unlock = () => this.init();
+      document.addEventListener('pointerdown', unlock, { passive: true });
+      document.addEventListener('keydown', unlock, { passive: true });
+    }
+    this.preloadVoiceClip('assets/audio/goku_kamehameha.mp3?v=1.0');
+    this.preloadVoiceClip('assets/audio/itachi_amaterasu.mp3?v=1.0');
   }
 
   init() {
@@ -23,16 +39,135 @@ class SoundEngine {
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      const res = this.ctx.resume();
+      if (res && typeof res.catch === 'function') res.catch(() => {});
+    }
+    if (this.ctx && typeof this.ctx.decodeAudioData === 'function') {
+      this.rawAudioCache.forEach((buf, src) => {
+        if (!this.decodedBuffers.has(src) && !this.decodePromises.has(src)) {
+          this._decodeBuffer(src, buf);
+        }
+      });
+    }
+  }
+
+  preloadVoiceClip(src) {
+    if (!src) return null;
+    if (this.rawAudioCache.has(src)) {
+      if (this.ctx && !this.decodedBuffers.has(src) && !this.decodePromises.has(src)) {
+        return this._decodeBuffer(src, this.rawAudioCache.get(src));
+      }
+      return Promise.resolve(this.decodedBuffers.get(src) || null);
+    }
+    if (this.rawFetchPromises.has(src)) return this.rawFetchPromises.get(src);
+    if (typeof fetch !== 'function') return null;
+
+    const fetchPromise = fetch(src)
+      .then((res) => (res && res.ok ? res.arrayBuffer() : null))
+      .then((arr) => {
+        if (!arr) return null;
+        this.rawAudioCache.set(src, arr);
+        if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && !this.blobUrlCache.has(src)) {
+          this.blobUrlCache.set(src, URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' })));
+        }
+        if (this.ctx && typeof this.ctx.decodeAudioData === 'function') {
+          return this._decodeBuffer(src, arr);
+        }
+        return null;
+      })
+      .catch(() => null);
+    this.rawFetchPromises.set(src, fetchPromise);
+    return fetchPromise;
+  }
+
+  _decodeBuffer(src, arr) {
+    if (!this.ctx || typeof this.ctx.decodeAudioData !== 'function' || !arr) return Promise.resolve(null);
+    if (this.decodedBuffers.has(src)) return Promise.resolve(this.decodedBuffers.get(src));
+    if (this.decodePromises.has(src)) return this.decodePromises.get(src);
+    try {
+      const copy = arr.slice(0);
+      const decPromise = this.ctx.decodeAudioData(copy).then((decoded) => {
+        if (decoded) this.decodedBuffers.set(src, decoded);
+        return decoded || null;
+      }).catch(() => null);
+      this.decodePromises.set(src, decPromise);
+      return decPromise;
+    } catch (_) {
+      return Promise.resolve(null);
     }
   }
 
   toggleMute() {
     this.isMuted = !this.isMuted;
-    if (this.isMuted && this.bgmPlaying) {
-      this.stopBGM();
+    if (this.isMuted) {
+      if (this.bgmPlaying) this.stopBGM();
+      this.activeVoices.forEach((entry) => {
+        try {
+          if (typeof entry.stop === 'function') entry.stop();
+          else if (typeof entry.pause === 'function') { entry.pause(); entry.currentTime = 0; }
+        } catch (_) {}
+      });
+      this.activeVoices.clear();
     }
     return this.isMuted;
+  }
+
+  _playDecodedBuffer(buffer, gainValue = 1.75) {
+    if (this.isMuted || !this.ctx || !buffer || typeof this.ctx.createBufferSource !== 'function') return false;
+    const startSource = () => {
+      if (this.isMuted) return;
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(gainValue, this.ctx.currentTime);
+      source.connect(gain);
+      gain.connect(this.ctx.destination);
+      this.activeVoices.add(source);
+      source.onended = () => { this.activeVoices.delete(source); };
+      source.start(0);
+    };
+    if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+      const res = this.ctx.resume();
+      if (res && typeof res.then === 'function') { res.then(startSource).catch(() => {}); return true; }
+    }
+    startSource();
+    return true;
+  }
+
+  _playHtmlAudio(src, volume = 1.0) {
+    if (this.isMuted || !src || typeof Audio !== 'function') return false;
+    try {
+      const playUrl = this.blobUrlCache.get(src) || src;
+      const clip = new Audio(playUrl);
+      clip.volume = Math.max(0, Math.min(1, volume));
+      this.activeVoices.add(clip);
+      clip.onended = () => { this.activeVoices.delete(clip); };
+      const p = clip.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  playVoiceClip(src, volume = 1.75) {
+    if (this.isMuted || !src) return false;
+    this.init();
+
+    // 1. Synchronous Web Audio decoded buffer playback (zero latency, zero HTTP Range issues, gain-boosted)
+    const decoded = this.decodedBuffers.get(src);
+    if (decoded && this._playDecodedBuffer(decoded, volume)) {
+      return true;
+    }
+
+    // 2. Synchronous in-memory Blob HTMLAudio playback if fetch finished before decodeAudioData completed/failed
+    if (this.blobUrlCache.has(src)) {
+      return this._playHtmlAudio(src, Math.min(1, volume));
+    }
+
+    // 3. Kick off preload for next time and immediately play via HTMLAudio fallback inside user gesture
+    this.preloadVoiceClip(src);
+    return this._playHtmlAudio(src, Math.min(1, volume));
   }
 
   // --- SOUND EFFECTS ---
@@ -220,19 +355,25 @@ class SoundEngine {
 
   playKamehamehaCharge() {
     if (this.isMuted) return;
-    this.init(); const now = this.ctx.currentTime;
+    this.playVoiceClip('assets/audio/goku_kamehameha.mp3?v=1.0', 1.85);
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
     osc.type = 'triangle'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(720, now + 0.95);
-    gain.gain.setValueAtTime(0.025, now); gain.gain.linearRampToValueAtTime(0.13, now + 0.8); gain.gain.exponentialRampToValueAtTime(0.01, now + 1.05);
+    gain.gain.setValueAtTime(0.015, now); gain.gain.linearRampToValueAtTime(0.06, now + 0.8); gain.gain.exponentialRampToValueAtTime(0.005, now + 1.05);
     osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 1.05);
   }
 
   playAmaterasu() {
     if (this.isMuted) return;
-    this.init(); const now = this.ctx.currentTime;
+    this.playVoiceClip('assets/audio/itachi_amaterasu.mp3?v=1.0', 1.85);
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
     osc.type = 'sine'; osc.frequency.setValueAtTime(92, now); osc.frequency.exponentialRampToValueAtTime(38, now + 0.75);
-    gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.8);
+    gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.005, now + 0.8);
     osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.8);
   }
 

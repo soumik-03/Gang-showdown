@@ -40,11 +40,11 @@ class FighterAI {
       return;
     }
 
-    // 2. Defensive Block
-    const isOppAttacking = opp.state.startsWith('punch') || opp.state.startsWith('kick') || opp.state === 'grab' || opp.state === 'super_charge' || opp.state === 'super_attack';
+    // 2. Defensive Block (against normal attacks only so ultimates connect naturally unless player manually blocks)
+    const isOppAttacking = opp.state.startsWith('punch') || opp.state.startsWith('kick') || opp.state === 'grab';
     const blockChance = this.difficulty === 'hard' ? 0.75 : (this.difficulty === 'medium' ? 0.45 : 0.2);
 
-    if (isOppAttacking && dist < 2.8 && Math.random() < blockChance) {
+    if (isOppAttacking && dist < 2.4 && Math.random() < blockChance) {
       f.isBlocking = true;
       if (Math.random() < 0.3) f.crouch(true);
       return;

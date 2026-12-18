@@ -823,4 +823,43 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(fEnergy.energyLight.intensity < 1.0, 'energyLight must smoothly fade back toward 0 when inactive');
 }
 
+// Verify SoundEngine plays Goku Kamehameha + Itachi Amaterasu voice clips (via Web Audio buffer or Audio fallback) and stops cleanly on mute
+{
+  const mp3Stat = fs.statSync(path.join(root, 'assets/audio/goku_kamehameha.mp3'));
+  const amaterasuStat = fs.statSync(path.join(root, 'assets/audio/itachi_amaterasu.mp3'));
+  assert.ok(mp3Stat.size > 10000, 'goku_kamehameha.mp3 must exist cleanly');
+  assert.ok(amaterasuStat.size > 10000, 'itachi_amaterasu.mp3 must exist cleanly');
+  const played = [];
+  class MockAudio {
+    constructor(src) { this.src = src; this.paused = false; this.volume = 1; this.currentTime = 0; }
+    pause() { this.paused = true; }
+    play() { this.paused = false; played.push(this.src); return Promise.resolve(); }
+  }
+  const audioCtx = { window: { AudioContext: null }, Audio: MockAudio };
+  vm.createContext(audioCtx);
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/audio.js'), 'utf8'), audioCtx);
+  audioCtx.window.soundEngine.playKamehamehaCharge();
+  assert.equal(played[0], 'assets/audio/goku_kamehameha.mp3?v=1.0', 'playKamehamehaCharge fallback must play Goku voice clip');
+  audioCtx.window.soundEngine.playAmaterasu();
+  assert.equal(played[1], 'assets/audio/itachi_amaterasu.mp3?v=1.0', 'playAmaterasu fallback must play Itachi voice clip');
+
+  let started = 0;
+  const decodedMock = { duration: 3.0 };
+  audioCtx.window.soundEngine.ctx = {
+    state: 'running', currentTime: 0, destination: {},
+    decodeAudioData: () => Promise.resolve(decodedMock),
+    createOscillator: () => ({ type: 'triangle', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }),
+    createGain: () => ({ gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }),
+    createBufferSource: () => ({ buffer: null, connect() {}, start() { started++; }, stop() {} })
+  };
+  audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/goku_kamehameha.mp3?v=1.0', decodedMock);
+  audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/itachi_amaterasu.mp3?v=1.0', decodedMock);
+  audioCtx.window.soundEngine.playKamehamehaCharge();
+  audioCtx.window.soundEngine.playAmaterasu();
+  assert.equal(started, 2, 'decoded Web Audio buffers must play immediately for both Goku & Itachi');
+
+  audioCtx.window.soundEngine.toggleMute();
+  assert.equal(audioCtx.window.soundEngine.activeVoices.size, 0, 'muting soundEngine must pause/clear active voice clips');
+}
+
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');

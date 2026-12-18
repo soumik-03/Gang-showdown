@@ -632,34 +632,35 @@ class SuperAttackManager {
   createAmaterasuTarget(run) {
     const group = new THREE.Group();
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.84, 0.044, 8, 32),
-      new THREE.MeshBasicMaterial({ color: 0xbf1b3e, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending })
+      new THREE.TorusGeometry(0.88, 0.06, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0x050208, transparent: true, opacity: 0.0 })
     );
     ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.06;
     group.add(ring);
 
     const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(1.12, 0.028, 6, 36),
-      new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending })
+      new THREE.TorusGeometry(1.06, 0.04, 6, 36),
+      new THREE.MeshBasicMaterial({ color: 0xff1a3c, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending })
     );
     halo.rotation.x = Math.PI / 2;
-    halo.position.y = 1.35;
+    halo.position.y = 0.08;
     group.add(halo);
 
     const cinders = new THREE.Group();
     const emberMats = [];
-    for (let i = 0; i < 14; i++) {
-      const angle = i / 14 * Math.PI * 2;
+    for (let i = 0; i < 12; i++) {
+      const angle = i / 12 * Math.PI * 2;
+      const isBlackFlame = i % 3 !== 0;
       const mat = new THREE.MeshBasicMaterial({
-        color: i % 3 === 0 ? 0x16091a : (i % 2 ? 0xff1e42 : 0xff6236),
+        color: isBlackFlame ? 0x040207 : 0xff1e3a,
         transparent: true,
-        opacity: 0.0,
-        blending: THREE.AdditiveBlending
+        opacity: 0.0
       });
       emberMats.push(mat);
-      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.036, 5, 4), mat);
-      ember.position.set(Math.cos(angle) * 0.85, 1.2 + Math.sin(angle) * 0.55, 0.14);
-      cinders.add(ember);
+      const tongue = new THREE.Mesh(new THREE.ConeGeometry(isBlackFlame ? 0.14 : 0.06, isBlackFlame ? 0.72 : 0.35, 6), mat);
+      tongue.position.set(Math.cos(angle) * 0.68, 0.35 + (i % 3) * 0.32, Math.sin(angle) * 0.42);
+      cinders.add(tongue);
     }
     group.add(cinders);
 
@@ -674,31 +675,33 @@ class SuperAttackManager {
   updateAmaterasuTarget(run, delta) {
     if (!run.effect) return;
     const targetX = run.opponent.pos.x;
-    const targetY = run.opponent.pos.y + 1.35;
+    const targetY = run.opponent.pos.y + 1.25;
     const targetZ = 0.15;
 
     run.effect.position.set(targetX, run.opponent.pos.y, targetZ);
-    const ringPulse = 0.90 + Math.sin(run.elapsed * 14) * 0.08;
+    const ringPulse = 0.94 + Math.sin(run.elapsed * 14) * 0.08;
     const eruptAlpha = run.released ? 1.0 : 0.0;
 
     if (run.effect.userData.ring) {
       run.effect.userData.ring.rotation.z += delta * 1.8;
       run.effect.userData.ring.scale.setScalar(ringPulse);
-      if (run.effect.userData.ring.material) run.effect.userData.ring.material.opacity = 0.85 * eruptAlpha;
+      if (run.effect.userData.ring.material) run.effect.userData.ring.material.opacity = 0.92 * eruptAlpha;
     }
     if (run.effect.userData.halo) {
       run.effect.userData.halo.rotation.z -= delta * 2.6;
       run.effect.userData.halo.scale.setScalar(ringPulse);
-      if (run.effect.userData.halo.material) run.effect.userData.halo.material.opacity = 0.52 * eruptAlpha;
+      if (run.effect.userData.halo.material) run.effect.userData.halo.material.opacity = 0.78 * eruptAlpha;
     }
     if (run.effect.userData.cinders) {
-      run.effect.userData.cinders.rotation.z += delta * 3.2;
+      run.effect.userData.cinders.rotation.y += delta * 3.4;
+      const flameBob = 1.0 + Math.sin(run.elapsed * 20) * 0.16;
+      run.effect.userData.cinders.scale.set(1, flameBob, 1);
     }
     if (run.effect.userData.emberMats) {
-      run.effect.userData.emberMats.forEach(mat => { mat.opacity = 0.92 * eruptAlpha; });
+      run.effect.userData.emberMats.forEach(mat => { mat.opacity = 0.94 * eruptAlpha; });
     }
 
-    // Spawn bright crimson Sharingan sparks around Itachi's eyes during charge, then roaring black flame bursts on target upon release
+    // Spawn bright crimson Sharingan sparks around Itachi's eyes during charge, then dark soot/crimson sparks on target upon release
     const progress = Math.min(1, run.elapsed / (run.sequence.charge || 1));
     if (!run.released && progress > 0.35 && Math.random() < delta * 14) {
       const eyes = (run.owner.model && typeof run.owner.model.getEyeWorldPositions === 'function')
@@ -707,8 +710,8 @@ class SuperAttackManager {
       if (eyes && eyes.center) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(eyes.center.x, eyes.center.y, (eyes.center.z || 0.25) + 0.06), 0xff0a2e, 2);
       }
-    } else if (run.released && Math.random() < delta * 22) {
-      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(targetX, targetY, 0.22), Math.random() < 0.5 ? 0xff1e42 : 0x16091c, 4);
+    } else if (run.released && Math.random() < delta * 14) {
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(targetX, targetY, 0.22), Math.random() < 0.6 ? 0x050208 : 0xff1a3c, 3);
     }
   }
 
@@ -868,18 +871,18 @@ class SuperAttackManager {
   releaseAmaterasu(run) {
     const { definition: move, opponent, owner } = run;
     const distance = Math.abs(opponent.pos.x - owner.pos.x);
-    if (distance > (move.range || 8.5)) return;
+    if (distance > (move.range || 14.0)) return;
     const blocked = opponent.isBlocking;
     const dot = blocked ? null : {
       damage: move.tickDamage || 7, interval: move.tickInterval || 0.55,
-      duration: move.duration || 2.8, initialDamage: move.damage || 22
+      duration: move.duration || 3.6, initialDamage: move.damage || 22
     };
     opponent.takeDamage(blocked ? (move.blockDamage || 8) * 4 : (move.damage || 22), owner, false, false);
     if (!blocked && dot && !opponent.isDead) this.game.scene3D.applyBlackFlames(opponent, dot);
     if (this.game.scene3D) {
-      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(opponent.pos.x, opponent.pos.y + 1.25, 0.2), blocked ? 0x705080 : 0x27172e, blocked ? 18 : 30);
-      this.game.scene3D.spawnImpactFlash(new THREE.Vector3(opponent.pos.x, opponent.pos.y + 1.35, 0.2), blocked ? 0xff7a9d : 0x5a183c, blocked ? 'FLAMES BLOCKED!' : 'AMATERASU!');
-      this.game.scene3D.triggerShake(blocked ? 0.22 : 0.42);
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(opponent.pos.x, opponent.pos.y + 1.25, 0.2), blocked ? 0x705080 : 0x050208, blocked ? 14 : 24);
+      this.game.scene3D.spawnImpactFlash(new THREE.Vector3(opponent.pos.x, opponent.pos.y + 1.35, 0.2), blocked ? 0xff7a9d : 0x26081a, blocked ? 'FLAMES BLOCKED!' : 'AMATERASU!');
+      this.game.scene3D.triggerShake(blocked ? 0.22 : 0.45);
     }
     if (window.soundEngine) blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
   }

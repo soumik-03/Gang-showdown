@@ -801,21 +801,26 @@ class GameScene3D {
         };
 
         if (type === 'black') {
-          const outerGrad = ctx.createLinearGradient(0, h * 0.9, 0, h * 0.08);
-          outerGrad.addColorStop(0, 'rgba(28, 10, 38, 0.85)');
-          outerGrad.addColorStop(0.45, 'rgba(8, 5, 14, 0.98)');
-          outerGrad.addColorStop(0.85, 'rgba(12, 8, 20, 0.75)');
-          outerGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          drawTongue(w * 0.5, h * 0.9, w * 0.46, h * 0.1, w * 0.44, outerGrad);
-          drawTongue(w * 0.36, h * 0.86, w * 0.24, h * 0.32, w * 0.22, outerGrad);
-          drawTongue(w * 0.64, h * 0.86, w * 0.76, h * 0.28, w * 0.22, outerGrad);
+          // Bold pitch-black Amaterasu flame tongue rimmed with fiery crimson-white glow so it pops on dark stages
+          ctx.shadowBlur = 14;
+          ctx.shadowColor = 'rgba(255, 42, 72, 0.95)';
+          const rimGrad = ctx.createLinearGradient(0, h * 0.94, 0, h * 0.08);
+          rimGrad.addColorStop(0, 'rgba(255, 72, 58, 0.95)');
+          rimGrad.addColorStop(0.5, 'rgba(210, 22, 56, 0.85)');
+          rimGrad.addColorStop(1, 'rgba(120, 12, 48, 0)');
+          drawTongue(w * 0.5, h * 0.94, w * 0.47, h * 0.06, w * 0.44, rimGrad);
+          drawTongue(w * 0.34, h * 0.90, w * 0.22, h * 0.26, w * 0.24, rimGrad);
+          drawTongue(w * 0.66, h * 0.90, w * 0.78, h * 0.22, w * 0.24, rimGrad);
 
-          // Subtle crimson-violet inner fire rim near base
-          const rimGrad = ctx.createRadialGradient(w * 0.5, h * 0.78, 2, w * 0.5, h * 0.72, w * 0.28);
-          rimGrad.addColorStop(0, 'rgba(255, 52, 110, 0.45)');
-          rimGrad.addColorStop(0.5, 'rgba(120, 28, 175, 0.25)');
-          rimGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          drawTongue(w * 0.5, h * 0.88, w * 0.5, h * 0.42, w * 0.24, rimGrad);
+          ctx.shadowBlur = 4;
+          ctx.shadowColor = 'rgba(0, 0, 0, 1)';
+          const blackCore = ctx.createLinearGradient(0, h * 0.92, 0, h * 0.12);
+          blackCore.addColorStop(0, 'rgba(6, 2, 10, 1)');
+          blackCore.addColorStop(0.65, 'rgba(2, 1, 5, 1)');
+          blackCore.addColorStop(1, 'rgba(4, 1, 8, 0.92)');
+          drawTongue(w * 0.5, h * 0.91, w * 0.48, h * 0.11, w * 0.34, blackCore);
+          drawTongue(w * 0.35, h * 0.88, w * 0.24, h * 0.31, w * 0.17, blackCore);
+          drawTongue(w * 0.65, h * 0.88, w * 0.76, h * 0.28, w * 0.17, blackCore);
         } else {
           const emberGrad = ctx.createLinearGradient(0, h * 0.9, 0, h * 0.12);
           emberGrad.addColorStop(0, 'rgba(255, 225, 235, 0.92)');
@@ -852,10 +857,10 @@ class GameScene3D {
     const particles = [];
 
     if (canUseSprites) {
-      // Rising roaring black flame tongues + glowing crimson/violet inner fire licks + dark smoke wisps
+      // Dense pitch-black roaring Amaterasu flame tongues (renderOrder 4 in front) backlit by crimson embers
       const counts = [
-        { kind: 'black', count: 16 },
-        { kind: 'ember', count: 10 },
+        { kind: 'black', count: 24 },
+        { kind: 'ember', count: 8 },
         { kind: 'smoke', count: 6 }
       ];
       counts.forEach(({ kind, count }) => {
@@ -863,30 +868,31 @@ class GameScene3D {
           const mat = new THREE.SpriteMaterial({
             map: textures[kind],
             transparent: true,
-            opacity: kind === 'smoke' ? 0.52 : (kind === 'ember' ? 0.82 : 0.94),
+            opacity: kind === 'smoke' ? 0.55 : (kind === 'ember' ? 0.75 : 1.0),
             blending: kind === 'ember' ? THREE.AdditiveBlending : THREE.NormalBlending,
             depthWrite: false
           });
           const sprite = new THREE.Sprite(mat);
-          const baseW = kind === 'smoke' ? (0.8 + (i % 3) * 0.25) : (kind === 'ember' ? (0.42 + (i % 3) * 0.14) : (0.62 + (i % 4) * 0.18));
-          const baseH = kind === 'smoke' ? baseW : (kind === 'ember' ? (0.9 + (i % 3) * 0.28) : (1.18 + (i % 4) * 0.32));
+          sprite.renderOrder = kind === 'black' ? 4 : (kind === 'ember' ? 2 : 1);
+          const baseW = kind === 'smoke' ? (0.85 + (i % 3) * 0.25) : (kind === 'ember' ? (0.46 + (i % 3) * 0.14) : (0.76 + (i % 4) * 0.22));
+          const baseH = kind === 'smoke' ? baseW : (kind === 'ember' ? (0.92 + (i % 3) * 0.24) : (1.50 + (i % 4) * 0.36));
           sprite.scale.set(baseW, baseH, 1);
           group.add(sprite);
           particles.push({
             mesh: sprite,
             kind,
             life: (i / count + Math.random() * 0.25) % 1,
-            maxLife: kind === 'smoke' ? (1.1 + (i % 3) * 0.25) : (0.55 + (i % 4) * 0.14),
-            baseX: ((i % 5) - 2) * 0.22 + (Math.random() - 0.5) * 0.22,
-            baseZ: (Math.random() - 0.5) * 0.48,
-            startY: kind === 'smoke' ? 0.95 : (0.12 + (i % 4) * 0.22),
-            riseHeight: kind === 'smoke' ? 1.75 : (1.45 + (i % 3) * 0.35),
+            maxLife: kind === 'smoke' ? (1.1 + (i % 3) * 0.25) : (0.52 + (i % 4) * 0.14),
+            baseX: ((i % 6) - 2.5) * 0.22 + (Math.random() - 0.5) * 0.18,
+            baseZ: kind === 'black' ? (0.06 + (Math.random() - 0.3) * 0.42) : ((Math.random() - 0.5) * 0.32 - 0.12),
+            startY: kind === 'smoke' ? 1.15 : (0.08 + (i % 4) * 0.24),
+            riseHeight: kind === 'smoke' ? 1.85 : (1.65 + (i % 3) * 0.38),
             swayPhase: i * 1.37 + Math.random() * 2,
-            swayFreq: 6.5 + (i % 4) * 1.8,
-            swayAmp: 0.08 + (i % 3) * 0.05,
+            swayFreq: 7.2 + (i % 4) * 1.8,
+            swayAmp: 0.08 + (i % 3) * 0.04,
             baseW,
             baseH,
-            maxOpacity: kind === 'smoke' ? 0.48 : (kind === 'ember' ? 0.82 : 0.96)
+            maxOpacity: kind === 'smoke' ? 0.52 : (kind === 'ember' ? 0.72 : 1.0)
           });
         }
       });
