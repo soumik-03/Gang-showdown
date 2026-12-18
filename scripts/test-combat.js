@@ -287,6 +287,44 @@ function step(actor, opponent, count, delta = 0.05) {
   manager.finish(true);
   assert.equal(defender.isAttackPausedBySuper, false, 'defender attack pause clears cleanly when ultimate finishes');
   assert.equal(defender.canAttack(), true, 'defender can attack again right after ultimate finishes');
+
+  // 4. Verify 1 HP opponent stays alive (deferred KO) while caster completes Kamehameha, then dies only when ultimate finishes
+  const koLog = [];
+  const koGame = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 }, onFighterKilled(loser) { koLog.push(loser); } };
+  window.gameInstance = koGame;
+  const koMgr = new Manager(koGame);
+  const gokuFinisher = new Fighter(scene, {
+    id: 'goku', name: 'Goku',
+    superMove: { type: 'kamehameha', damage: 78, speed: 18, duration: 1.12, range: 20, blockable: true, reaction: 'solar_launch', cinematic: { charge: 0.2, flight: 0.3, recovery: 0.2 } }
+  }, -2, true);
+  const itachiOneHp = fighter(0.8, false);
+  itachiOneHp.health = 1;
+  gokuFinisher.superMeter = 100;
+  assert.equal(koMgr.start(gokuFinisher, itachiOneHp), true);
+  assert.equal(itachiOneHp.deferKOForSuper, true, '1 HP defender must have KO deferred during active ultimate');
+
+  // Release Kamehameha beam and step so beam hits Itachi at 1 HP mid-ultimate
+  koMgr.update(0.2); // releases beam
+  Scene3D.prototype.updateProjectiles.call(scene, [gokuFinisher, itachiOneHp], 0.05);
+  assert.equal(itachiOneHp.health, 0, 'Kamehameha hit drops opponent HP to 0');
+  assert.equal(itachiOneHp.pendingSuperKO, true, 'lethal super hit flags pendingSuperKO instead of killing early');
+  assert.equal(itachiOneHp.isDead, false, '1 HP opponent must NOT die before ultimate finishes');
+  assert.equal(koLog.length, 0, 'KO announcement must NOT fire while Kamehameha is still executing');
+  assert.ok(koMgr.active !== null, 'Goku ultimate must NOT be interrupted or cancelled by early KO');
+
+  // Update partway through flight + recovery: still alive until total duration completes
+  koMgr.update(0.25);
+  itachiOneHp.update(gokuFinisher, 0.25);
+  assert.equal(itachiOneHp.isDead, false, 'opponent must stay alive through flight phase until recovery finishes');
+  assert.equal(koLog.length, 0, 'KO must wait until full ultimate finish');
+
+  // Finish the remaining duration -> KO resolves cleanly right as Kamehameha ends
+  koMgr.update(0.30);
+  assert.equal(koMgr.active, null, 'ultimate should finish cleanly at full duration');
+  assert.equal(itachiOneHp.isDead, true, 'opponent must die immediately after Kamehameha completes');
+  assert.equal(koLog.length, 1, 'KO callback must trigger right when the ultimate completes');
+  assert.equal(koLog[0], itachiOneHp);
+  delete window.gameInstance;
 }
 
 // Inspector Clue Mega Blaster builds charge, fires 3-layer mega beam, and blasts opponent away.

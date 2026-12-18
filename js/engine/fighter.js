@@ -58,6 +58,8 @@ class Fighter3D {
     this.susanooCounter = 0;
     this.susanooTimer = 0;
     this.isAttackPausedBySuper = false;
+    this.deferKOForSuper = false;
+    this.pendingSuperKO = false;
 
     // Comic Speech Bubble State
     this.bubbleText = '';
@@ -372,11 +374,12 @@ class Fighter3D {
   }
 
   canMove() {
+    if (this.pendingSuperKO) return false;
     return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
-    if (this.isAttackPausedBySuper) return false;
+    if (this.isAttackPausedBySuper || this.pendingSuperKO) return false;
     return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
@@ -407,7 +410,7 @@ class Fighter3D {
         this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.pos.x, this.pos.y + 1.4, 0), 0x00d2d3, 10);
       }
       if (window.soundEngine) window.soundEngine.playBlock();
-      if (this.health <= 0) this.die();
+      this.handleZeroHealth();
       return;
     }
 
@@ -446,12 +449,25 @@ class Fighter3D {
       if (window.soundEngine) window.soundEngine.playSuperCharge();
     }
 
-    if (this.health <= 0) {
-      this.die();
+    this.handleZeroHealth();
+  }
+
+  /**
+   * Resolves zero-HP KO immediately unless an enemy ultimate attack is active,
+   * in which case KO waits until the ultimate sequence completes.
+   */
+  handleZeroHealth() {
+    if (this.health > 0) return;
+    if (this.deferKOForSuper) {
+      this.pendingSuperKO = true;
+      return;
     }
+    this.die();
   }
 
   die() {
+    this.pendingSuperKO = false;
+    this.deferKOForSuper = false;
     this.health = 0;
     this.isDead = true;
     this.susanooTimer = 0;
@@ -502,7 +518,7 @@ class Fighter3D {
           } else {
             this.vel.y = 0;
             this.isGrounded = true;
-            if (!this.isDead) {
+            if (!this.isDead && !this.pendingSuperKO) {
               this.state = 'getup'; this.stateTimer = 0.48; this.actionTime = 0;
             }
           }
@@ -553,7 +569,7 @@ class Fighter3D {
       const active = windows[this.state];
       if (!this.isAttackPausedBySuper && active && this.actionTime >= active[0] && this.actionTime <= active[1] && !this.hasHitOpponent) this.checkAttackCollision(opponent);
 
-      if (this.stateTimer <= 0 && !this.isDead && this.state !== 'victory_dance') {
+      if (this.stateTimer <= 0 && !this.isDead && !this.pendingSuperKO && this.state !== 'victory_dance') {
         if (this.state === 'knockdown') { if (this.isGrounded) { this.state='getup'; this.stateTimer=0.48; this.actionTime=0; } }
         else if (this.state === 'swept_fall') { /* gravity completes the fall */ }
         else if (this.state === 'swept_ground') { this.state='getup'; this.stateTimer=0.42; this.actionTime=0; }

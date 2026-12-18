@@ -927,13 +927,23 @@ class SuperAttackManager {
       bars.classList.remove('active');
       setTimeout(() => bars.classList.add('hidden'), 320);
     }
-    if (run.opponent) run.opponent.isAttackPausedBySuper = false;
+    const opponent = run.opponent;
+    const resolvePendingKO = !interrupted && opponent && opponent.pendingSuperKO && !opponent.isDead;
+    if (opponent) {
+      opponent.isAttackPausedBySuper = false;
+      opponent.deferKOForSuper = false;
+      opponent.pendingSuperKO = false;
+    }
     this.active = null;
+    if (resolvePendingKO && typeof opponent.die === 'function') {
+      opponent.die();
+    }
   }
 
   pauseOpponentAttacks(opponent) {
     if (!opponent) return;
     opponent.isAttackPausedBySuper = true;
+    opponent.deferKOForSuper = true;
     opponent.bufferedAction = null;
     opponent.pendingMove = null;
     opponent.hasHitOpponent = false;
