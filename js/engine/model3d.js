@@ -62,6 +62,7 @@ class HumanoidFighter3D {
     // Aura lighting & Combat VFX
     this.buildAuraLight();
     this.buildCombatVFX();
+    if (this.charId === 'itachi') this.buildSusanooRig();
 
     // Load high-detail 22k-26.5k-tri rigged 7.5-head .glb models (Goku & Itachi) when available
     if ((this.charId === 'goku' || this.charId === 'itachi') && this.config.modelPath) {
@@ -557,6 +558,10 @@ class HumanoidFighter3D {
     this.sharinganGroup = sharinganGroup;
     this.sharinganLeft = left.iris;
     this.sharinganRight = right.iris;
+    this.sharinganGlowL = left.glow;
+    this.sharinganGlowR = right.glow;
+    this.sharinganIrisMat = irisMat;
+    this.sharinganGlowMat = glowMat;
     if (typeof this.head.add === 'function') this.head.add(sharinganGroup);
   }
 
@@ -1734,6 +1739,92 @@ class HumanoidFighter3D {
     return m;
   }
 
+  // --- SPECTRAL CRIMSON SUSANOO RIBCAGE & GIANT FIST (FOR ITACHI PUNCHES) ---
+  buildSusanooRig() {
+    if (typeof THREE === 'undefined' || !this.root) return;
+    const susanooGroup = new THREE.Group();
+    susanooGroup.visible = false;
+
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: 0xff2b14,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2
+    });
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: 0xff8a30,
+      transparent: true,
+      opacity: 0.68,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Spectral Uchiha Susanoo Ribcage around Itachi
+    const ribcage = new THREE.Group();
+    [1.15, 1.48, 1.82].forEach((ry, idx) => {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.66 - idx * 0.04, 0.055, 8, 22), outerMat);
+      rib.position.set(-0.08, ry, 0);
+      rib.rotation.x = Math.PI * 0.5;
+      rib.rotation.y = (idx - 1) * 0.08;
+      ribcage.add(rib);
+    });
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 1.25, 10), coreMat);
+    spine.position.set(-0.48, 1.5, 0);
+    ribcage.add(spine);
+    susanooGroup.add(ribcage);
+
+    // Giant Spectral Susanoo Arm & Massive Clenched Fist punching along +X (scaled by facing)
+    const armGroup = new THREE.Group();
+    armGroup.position.set(0.25, 1.62, 0.08);
+
+    const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), outerMat);
+    pauldron.position.set(-0.18, 0.08, 0);
+    armGroup.add(pauldron);
+
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.25, 1.15, 12), outerMat);
+    forearm.rotation.z = -Math.PI / 2;
+    forearm.position.set(0.45, 0, 0);
+    armGroup.add(forearm);
+
+    const boneCore = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.22), coreMat);
+    boneCore.position.set(0.45, 0, 0);
+    armGroup.add(boneCore);
+
+    // Colossal Spectral Fist & Knuckles
+    const fistGroup = new THREE.Group();
+    fistGroup.position.set(1.16, 0, 0);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.44), coreMat);
+    fistGroup.add(palm);
+    const auraShell = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), outerMat);
+    fistGroup.add(auraShell);
+    [-0.14, -0.05, 0.05, 0.14].forEach((kz) => {
+      const knuckle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.09), coreMat);
+      knuckle.position.set(0.24, 0.06, kz);
+      fistGroup.add(knuckle);
+    });
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.14), coreMat);
+    thumb.position.set(0.10, 0.23, 0.14);
+    fistGroup.add(thumb);
+
+    const fistWave = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 8, 24), coreMat);
+    fistWave.rotation.y = Math.PI / 2;
+    fistWave.position.set(0.26, 0, 0);
+    fistGroup.add(fistWave);
+
+    armGroup.add(fistGroup);
+    susanooGroup.add(armGroup);
+
+    this.root.add(susanooGroup);
+    this.susanooGroup = susanooGroup;
+    this.susanooRibcage = ribcage;
+    this.susanooArm = armGroup;
+    this.susanooFistWave = fistWave;
+    this.susanooOuterMat = outerMat;
+    this.susanooCoreMat = coreMat;
+  }
+
   // --- FLASH IMPACT MATERIAL ---
   flashHitMaterial() {
     this.hitFlashTimer = 0.12;
@@ -1811,6 +1902,7 @@ class HumanoidFighter3D {
 
     if (this.blockShield) this.blockShield.visible = false;
     if (this.attackSpark) { this.attackSpark.visible = false; this.attackSpark.scale.set(1, 1, 1); }
+    if (this.susanooGroup) this.susanooGroup.visible = false;
     if (this.superAura) this.superAura.visible = false;
     if (this.megaBlaster) this.megaBlaster.visible = false;
     if (this.dizzyStars) {
@@ -1848,12 +1940,29 @@ class HumanoidFighter3D {
       if (this.sharinganGroup) {
         this.sharinganGroup.visible = isSharingan;
         if (isSharingan) {
-          if (this.sharinganLeft) this.sharinganLeft.rotation.z += delta * 5.2;
-          if (this.sharinganRight) this.sharinganRight.rotation.z += delta * 5.2;
+          const isBlazing = state === 'super_charge' || state === 'super_attack';
+          const pulse = isBlazing ? (1.12 + Math.sin(this.animTime * 22) * 0.14) : 1.0;
+          if (this.sharinganLeft) this.sharinganLeft.rotation.z += delta * (isBlazing ? 9.5 : 5.2);
+          if (this.sharinganRight) this.sharinganRight.rotation.z += delta * (isBlazing ? 9.5 : 5.2);
+          if (this.sharinganGlowL && this.sharinganGlowL.scale && this.sharinganGlowL.scale.setScalar) {
+            this.sharinganGlowL.scale.setScalar(pulse * 1.35);
+          }
+          if (this.sharinganGlowR && this.sharinganGlowR.scale && this.sharinganGlowR.scale.setScalar) {
+            this.sharinganGlowR.scale.setScalar(pulse * 1.35);
+          }
+          if (this.sharinganGlowMat) {
+            this.sharinganGlowMat.opacity = isBlazing ? 1.0 : 0.72;
+            if (this.sharinganGlowMat.color && this.sharinganGlowMat.color.setHex) {
+              this.sharinganGlowMat.color.setHex(0xff0022);
+            }
+          }
+          if (this.sharinganIrisMat && this.sharinganIrisMat.color && this.sharinganIrisMat.color.setHex) {
+            this.sharinganIrisMat.color.setHex(isBlazing ? 0xff3b52 : 0xffffff);
+          }
         }
       }
       if (this.eyeLight) {
-        this.eyeLight.intensity = !isSharingan ? 0 : (state === 'super_attack' ? 4.8 : (state === 'super_charge' ? 3.4 : 1.4));
+        this.eyeLight.intensity = !isSharingan ? 0 : (state === 'super_attack' ? 7.2 : (state === 'super_charge' ? 5.8 : 1.8));
       }
       if (this.normalEyes) {
         this.normalEyes.forEach(mesh => { mesh.visible = !isSharingan; });
@@ -2766,6 +2875,32 @@ class HumanoidFighter3D {
 
     // Facial morph-target expressions (no-op if .glb lacks morph targets)
     this.updateMorphExpressions(state, delta);
+
+    // Animate giant spectral Susanoo ribcage & punch on Itachi Susanoo strikes
+    const isSusanooPunch = !!(motion && motion.susanoo && (state.startsWith('punch') || state === 'uppercut'));
+    if (this.susanooGroup && isSusanooPunch) {
+      this.susanooGroup.visible = true;
+      if (this.susanooGroup.scale && typeof this.susanooGroup.scale.set === 'function') {
+        this.susanooGroup.scale.set(facing, 1, 1);
+      }
+      const dur = state === 'punch_3' ? 0.4 : (state === 'uppercut' ? 0.35 : (state === 'punch_2' ? 0.35 : 0.28));
+      const phase = Math.min(1, actionTime / dur);
+      const strike = Math.sin(Math.min(1, phase * 1.15) * Math.PI);
+      const fade = Math.max(0.15, Math.sin(Math.min(1, phase) * Math.PI));
+      if (this.susanooArm) {
+        this.susanooArm.position.set(0.15 + strike * 1.48, state === 'uppercut' ? (1.42 + strike * 0.85) : 1.56, 0.08);
+        this.susanooArm.rotation.z = state === 'uppercut' ? (-0.25 + strike * 0.55) : (-0.12 + strike * 0.14);
+      }
+      if (this.susanooFistWave && this.susanooFistWave.scale && this.susanooFistWave.scale.setScalar) {
+        this.susanooFistWave.scale.setScalar(0.55 + strike * 1.15);
+      }
+      if (this.susanooOuterMat) this.susanooOuterMat.opacity = 0.48 * fade;
+      if (this.susanooCoreMat) this.susanooCoreMat.opacity = 0.76 * fade;
+      if (this.auraLight) {
+        if (this.auraLight.color && this.auraLight.color.setHex) this.auraLight.color.setHex(0xff3818);
+        this.auraLight.intensity = 2.8 * fade;
+      }
+    }
 
     // Secondary damped spring/pendulum dynamics on belt/sash tails + hair plumes driven by fighter velocity
     const isMoving = state === 'walk_fwd' || state === 'walk_back' || state === 'jump' || state === 'super_charge' || state === 'super_attack';

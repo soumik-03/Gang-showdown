@@ -378,14 +378,17 @@ class GameApp3D {
       }
     }
 
-    // Freeze defender in place completely - no moves or fighting allowed!
-    if (defender) {
+    // Freeze defender in place completely - no moves, jumps, or attacks allowed!
+    if (this.superManager && typeof this.superManager.freezeOpponent === 'function') {
+      this.superManager.freezeOpponent(defender);
+    } else if (defender) {
+      defender.isFrozenBySuper = true;
       if (typeof defender.stopMoving === 'function') defender.stopMoving();
-      if (defender.vel) defender.vel.x = 0;
+      if (defender.vel) { defender.vel.x = 0; defender.vel.y = 0; }
       defender.isBlocking = false;
       defender.bufferedAction = null;
       defender.pendingMove = null;
-      if (defender.state === 'walk' || defender.state === 'crouch' || (typeof defender.isAttackState === 'function' && defender.isAttackState())) {
+      if (['walk', 'walk_fwd', 'walk_back', 'crouch', 'jump', 'jump_prepare', 'block', 'low_block'].includes(defender.state) || (typeof defender.isAttackState === 'function' && defender.isAttackState())) {
         defender.state = 'idle';
         defender.stateTimer = 0;
         defender.actionTime = 0;
@@ -498,23 +501,25 @@ class GameApp3D {
         if (p1In.grab) { this.p1.grab(); p1In.grab = false; }
         if (p1In.super) { this.p1.triggerSuper(); p1In.super = false; }
 
-        // P2 Controls / AI
-        if (this.gameMode === 'local2p') {
-          const p2In = window.inputController.p2;
-          this.p2.isBlocking = !!p2In.block || (this.p2.facing === 1 && p2In.left && !p2In.down) || (this.p2.facing === -1 && p2In.right && !p2In.down);
-          if (p2In.left) this.p2.moveLeft();
-          else if (p2In.right) this.p2.moveRight();
-          else this.p2.stopMoving();
+        // P2 Controls / AI (skip on same frame if P1 just activated an Ultimate!)
+        if (!this.superCinematic.active) {
+          if (this.gameMode === 'local2p') {
+            const p2In = window.inputController.p2;
+            this.p2.isBlocking = !!p2In.block || (this.p2.facing === 1 && p2In.left && !p2In.down) || (this.p2.facing === -1 && p2In.right && !p2In.down);
+            if (p2In.left) this.p2.moveLeft();
+            else if (p2In.right) this.p2.moveRight();
+            else this.p2.stopMoving();
 
-          if (p2In.up) this.p2.jump();
-          this.p2.crouch(p2In.down);
+            if (p2In.up) this.p2.jump();
+            this.p2.crouch(p2In.down);
 
-          if (p2In.punch) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p2.punch(); p2In.punch = false; }
-          if (p2In.kick) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p2.isGrounded ? { airType: p2In.down ? 'air_dive_kick' : ((p2In.left && this.p2.facing === -1 || p2In.right && this.p2.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p2.kick(); p2In.kick = false; }
-          if (p2In.grab) { this.p2.grab(); p2In.grab = false; }
-          if (p2In.super) { this.p2.triggerSuper(); p2In.super = false; }
-        } else if (this.ai) {
-          this.ai.update(delta);
+            if (p2In.punch) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p2.punch(); p2In.punch = false; }
+            if (p2In.kick) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p2.isGrounded ? { airType: p2In.down ? 'air_dive_kick' : ((p2In.left && this.p2.facing === -1 || p2In.right && this.p2.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p2.kick(); p2In.kick = false; }
+            if (p2In.grab) { this.p2.grab(); p2In.grab = false; }
+            if (p2In.super) { this.p2.triggerSuper(); p2In.super = false; }
+          } else if (this.ai) {
+            this.ai.update(delta);
+          }
         }
 
       } else this.updateCinematicDefense(delta);

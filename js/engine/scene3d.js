@@ -527,33 +527,59 @@ class GameScene3D {
           weaponPos = owner.getHandsCenter();
         }
 
-        const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * (superType === 'amaterasu' ? 0.08 : 0.18));
-        const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (superType === 'amaterasu' ? faceY - 0.02 : faceY - 0.14);
-        const lookZ = weaponPos ? (faceZ * 0.72 + weaponPos.z * 0.28) : faceZ;
+        if (superType === 'amaterasu') {
+          // Extreme Sharingan eye close-up on Itachi while his eyes ignite bright crimson red
+          let eyeTarget = { x: faceX + facing * 0.04, y: faceY + 0.04, z: faceZ };
+          if (owner && owner.model && typeof owner.model.getEyeWorldPositions === 'function') {
+            const eyes = owner.model.getEyeWorldPositions();
+            if (eyes && eyes.center) eyeTarget = eyes.center;
+          }
+          const eyeDist = 2.45 - progress * 0.48;
+          this.targetCameraPos.set(
+            eyeTarget.x + camDirX * eyeDist * 0.65,
+            eyeTarget.y - 0.02,
+            (eyeTarget.z || 0.2) + camDirZ * eyeDist
+          );
+          this.targetLookAt.set(eyeTarget.x, eyeTarget.y, eyeTarget.z || 0.2);
+          lerpSpeed = 0.38;
+        } else {
+          const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
+          const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
+          const lookZ = weaponPos ? (faceZ * 0.72 + weaponPos.z * 0.28) : faceZ;
 
-        // Roomy upper-body close-up (tighter eye focus for Amaterasu Sharingan transformation)
-        const camDist = superType === 'amaterasu' ? (4.05 - progress * 0.42) : (5.15 - progress * 0.45);
-        const camX = lookX + camDirX * camDist;
-        const camY = lookY - (superType === 'amaterasu' ? 0.0 : 0.04) + progress * 0.03;
-        const camZ = lookZ + camDirZ * camDist;
+          // Roomy upper-body close-up
+          const camDist = 5.15 - progress * 0.45;
+          const camX = lookX + camDirX * camDist;
+          const camY = lookY - 0.04 + progress * 0.03;
+          const camZ = lookZ + camDirZ * camDist;
 
-        this.targetCameraPos.set(camX, camY, camZ);
-        this.targetLookAt.set(lookX, lookY, lookZ);
+          this.targetCameraPos.set(camX, camY, camZ);
+          this.targetLookAt.set(lookX, lookY, lookZ);
 
-        // Snappy, dramatic cut-in zoom speed onto face + weapon
-        lerpSpeed = 0.28;
-      } else {
-        // --- RELEASE PHASE: MID-ARENA SHOT ---
-        // Show both attacker pose/face and the attack hitting & launching the opponent
-        let focusX = (ownerPos.x + opponentPos.x) / 2;
-        if (cinematic.projectile && cinematic.projectile.mesh) {
-          focusX = ownerPos.x * 0.35 + cinematic.projectile.mesh.position.x * 0.65;
+          // Snappy, dramatic cut-in zoom speed onto face + weapon
+          lerpSpeed = 0.28;
         }
-        const releaseZ = Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
-        this.targetCameraPos.set(focusX * 0.65, targetY + 0.1, releaseZ);
-        this.targetLookAt.set(focusX, midY + 1.55, 0);
+      } else {
+        // --- RELEASE PHASE ---
+        const superType = owner && owner.config && owner.config.superMove && owner.config.superMove.type;
+        if (superType === 'amaterasu') {
+          // Hard cut straight from Itachi's red eyes onto the opponent burning in black flames!
+          const sideOff = ownerPos.x <= opponentPos.x ? -0.95 : 0.95;
+          this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.85, 5.45);
+          this.targetLookAt.set(opponentPos.x, opponentPos.y + 1.35, 0.12);
+          lerpSpeed = 0.48;
+        } else {
+          // Mid-arena shot: show both attacker pose/face and the attack hitting & launching the opponent
+          let focusX = (ownerPos.x + opponentPos.x) / 2;
+          if (cinematic.projectile && cinematic.projectile.mesh) {
+            focusX = ownerPos.x * 0.35 + cinematic.projectile.mesh.position.x * 0.65;
+          }
+          const releaseZ = Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
+          this.targetCameraPos.set(focusX * 0.65, targetY + 0.1, releaseZ);
+          this.targetLookAt.set(focusX, midY + 1.55, 0);
 
-        lerpSpeed = 0.14;
+          lerpSpeed = 0.14;
+        }
       }
     } else if (cinematic && cinematic.intro && cinematic.focusPos) {
       // Pre-fight Character Intro Spotlight Camera

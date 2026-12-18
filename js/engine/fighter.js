@@ -55,6 +55,9 @@ class Fighter3D {
     this.hitReactionType = 'hit_high';
     this.lastAirAction = null;
     this.lastAirActionTime = -1;
+    this.susanooCounter = 0;
+    this.susanooActive = false;
+    this.isFrozenBySuper = false;
 
     // Comic Speech Bubble State
     this.bubbleText = '';
@@ -172,6 +175,16 @@ class Fighter3D {
     }
 
     this.hasHitOpponent = false;
+    this.susanooActive = false;
+    if (this.config && this.config.id === 'itachi') {
+      this.susanooCounter++;
+      if (this.state === 'punch_3' || this.state === 'uppercut' || this.susanooCounter % 3 === 0) {
+        this.susanooActive = true;
+        if (Math.random() < 0.45 && typeof this.sayBubble === 'function') {
+          this.sayBubble("SUSANOO! 🔥", 1.1);
+        }
+      }
+    }
     if (window.soundEngine) window.soundEngine.playWhoosh();
   }
 
@@ -195,6 +208,7 @@ class Fighter3D {
     }
 
     this.hasHitOpponent = false;
+    this.susanooActive = false;
     if (window.soundEngine) window.soundEngine.playWhoosh();
   }
 
@@ -360,10 +374,12 @@ class Fighter3D {
   }
 
   canMove() {
+    if (this.isFrozenBySuper) return false;
     return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
+    if (this.isFrozenBySuper) return false;
     return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
@@ -381,6 +397,10 @@ class Fighter3D {
   // --- DAMAGE & IMPACT ---
   takeDamage(amount, attacker, isSuper = false, isUppercut = false, hitType = 'hit_high') {
     if (this.isDead) return;
+    // Ultimate Super Armor: ongoing ultimates cannot be interrupted or cancelled by normal hits or projectiles
+    if ((this.state === 'super_charge' || this.state === 'super_attack') && !isSuper) return;
+
+    this.susanooActive = false;
 
     if (this.isBlocking && !isSuper) {
       this.health = Math.max(0, this.health - (amount * 0.25));
@@ -448,17 +468,25 @@ class Fighter3D {
   }
 
   update(opponent, delta) {
+    if (this.isFrozenBySuper) {
+      this.vel.x = 0;
+      this.vel.y = 0;
+      this.isBlocking = false;
+      this.susanooActive = false;
+    }
     if (this.isBlocking && this.isGrounded && this.canMove()) this.state = this.isCrouching ? 'low_block' : 'block';
     else if (!this.isBlocking && (this.state === 'block' || this.state === 'low_block')) this.state = 'idle';
     if (this.canMove()) {
       this.facing = opponent.pos.x > this.pos.x ? 1 : -1;
     }
 
-    this.pos.x += this.vel.x * delta;
-    this.pos.y += this.vel.y * delta;
+    if (!this.isFrozenBySuper) {
+      this.pos.x += this.vel.x * delta;
+      this.pos.y += this.vel.y * delta;
+    }
 
     // Airborne Gravity & Ground Impact Bounce
-    if (!this.isGrounded) {
+    if (!this.isGrounded && !this.isFrozenBySuper) {
       this.vel.y -= this.gravity * delta;
       if (this.pos.y <= 0) {
         this.pos.y = 0;
@@ -522,7 +550,7 @@ class Fighter3D {
 
       const windows = { punch_1:[0.12,0.22], punch_2:[0.15,0.27], punch_3:[0.15,0.28], uppercut:[0.15,0.28], kick_1:[0.16,0.31], kick_2:[0.16,0.3], sweep:[0.22,0.4], air_punch:[0.08,0.25], air_kick:[0.1,0.3], air_forward_kick:[0.12,0.32], air_dive_kick:[0.08,0.3], air_combo_kick:[0.13,0.34], air_combo_punch:[0.1,0.32], grab:[0.15,0.32] };
       const active = windows[this.state];
-      if (active && this.actionTime >= active[0] && this.actionTime <= active[1] && !this.hasHitOpponent) this.checkAttackCollision(opponent);
+      if (!this.isFrozenBySuper && active && this.actionTime >= active[0] && this.actionTime <= active[1] && !this.hasHitOpponent) this.checkAttackCollision(opponent);
 
       if (this.stateTimer <= 0 && !this.isDead && this.state !== 'victory_dance') {
         if (this.state === 'knockdown') { if (this.isGrounded) { this.state='getup'; this.stateTimer=0.48; this.actionTime=0; } }
@@ -537,7 +565,7 @@ class Fighter3D {
             this.lastCompletedAttack = this.state;
             this.comboChainTimer = 0.35;
           }
-          this.state = 'idle'; this.currentMove=null;
+          this.state = 'idle'; this.currentMove=null; this.susanooActive=false;
         }
       }
     }
@@ -549,7 +577,7 @@ class Fighter3D {
 
     if (this.bufferedAction) {
       this.bufferTimer -= delta;
-      if (this.bufferTimer <= 0 || this.isDead) this.bufferedAction = null;
+      if (this.bufferTimer <= 0 || this.isDead || this.isFrozenBySuper) this.bufferedAction = null;
       else if (this.canAttack()) {
         const action = this.bufferedAction; this.bufferedAction = null;
         if (this.isGrounded) this[action](); else this.startAirAttack(action === 'punch' ? 'air_punch' : 'air_kick');
@@ -587,7 +615,7 @@ class Fighter3D {
       this.config.superMove && this.config.superMove.type,
       this.hitReactionType,
       this.isDead,
-      { vx: this.vel.x, vy: this.vel.y }
+      { vx: this.vel.x, vy: this.vel.y, susanoo: !!(this.susanooActive && (this.state.startsWith('punch') || this.state === 'uppercut')) }
     );
     this.updateModelTransform();
 
@@ -608,7 +636,7 @@ class Fighter3D {
     if (sweep && (!opponent.isGrounded || opponent.pos.y > 0.12)) return;
     if (aerial && (this.isGrounded || this.pos.y < 0.25)) return;
     const ranges = { air_punch:1.65, air_kick:1.95, air_forward_kick:2.45, air_dive_kick:2.05, air_combo_kick:2.3, air_combo_punch:1.9 };
-    const range = isGrab ? 1.6 : (ranges[this.state] || (sweep ? 2.45 : (isPunch ? 1.85 : 2.2)));
+    const range = isGrab ? 1.6 : (ranges[this.state] || (sweep ? 2.45 : ((this.susanooActive && isPunch) ? 2.85 : (isPunch ? 1.85 : 2.2))));
 
     const inFront = (this.facing === 1 && opponent.pos.x > this.pos.x) || (this.facing === -1 && opponent.pos.x < this.pos.x);
 
@@ -658,6 +686,11 @@ class Fighter3D {
         hitType = 'hit_heavy';
       }
 
+      if (this.susanooActive && isPunch) {
+        damage += 7;
+        hitType = 'hit_heavy';
+      }
+
       if (sweep && !opponent.isBlocking) {
         opponent.takeDamage(damage, this, false, false, 'hit_heavy');
         if (!opponent.isDead) {
@@ -676,13 +709,15 @@ class Fighter3D {
       const impactY = hitType === 'hit_body' ? this.pos.y + 1.08 : (hitType === 'hit_heavy' ? this.pos.y + 1.48 : this.pos.y + 1.65);
       const hitPos = new THREE.Vector3((this.pos.x + opponent.pos.x) / 2, impactY, 0.12);
       if (this.scene3D) {
-        const isHeavyImpact = !opponent.isBlocking && (hitType === 'hit_heavy' || isUppercut || sweep);
-        this.scene3D.spawn3DHitSparks(hitPos, isHeavyImpact ? 0xffd32a : (this.isPlayer1 ? 0xff4757 : 0x3742fa), isHeavyImpact ? 26 : 18);
+        const isSusanoo = !!(this.susanooActive && isPunch);
+        const isHeavyImpact = !opponent.isBlocking && (hitType === 'hit_heavy' || isUppercut || sweep || isSusanoo);
+        const sparkColor = isSusanoo ? 0xff3b1f : (isHeavyImpact ? 0xffd32a : (this.isPlayer1 ? 0xff4757 : 0x3742fa));
+        this.scene3D.spawn3DHitSparks(hitPos, sparkColor, isSusanoo ? 32 : (isHeavyImpact ? 26 : 18));
         if (isHeavyImpact) {
-          this.scene3D.spawn3DHitSparks(hitPos, 0x00d2d3, 10);
+          this.scene3D.spawn3DHitSparks(hitPos, isSusanoo ? 0xff8a2b : 0x00d2d3, 12);
           if (this.scene3D.spawnGroundDust) this.scene3D.spawnGroundDust(opponent.pos.x, -this.facing);
         }
-        this.scene3D.triggerShake(isUppercut ? 0.55 : (isHeavyImpact ? 0.44 : (isPunch ? 0.26 : 0.38)));
+        this.scene3D.triggerShake(isUppercut ? 0.55 : (isSusanoo ? 0.52 : (isHeavyImpact ? 0.44 : (isPunch ? 0.26 : 0.38))));
       }
       if (!opponent.isBlocking && typeof window !== 'undefined' && window.gameInstance && typeof window.gameInstance.triggerHitStop === 'function') {
         if (hitType === 'hit_heavy' || isUppercut || sweep) window.gameInstance.triggerHitStop(0.048);

@@ -140,11 +140,12 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(scene.projectiles3D.length,0);
 }
 
-// Amaterasu transforms Sharingan in-eye and originates dual crimson gaze lines from eye height (not waist/chest).
+// Amaterasu glows Sharingan bright red during eye close-up (NO eye lasers), then erupts onto target.
 {
   const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
   const manager = new Manager(game);
-  const itachi = fighter(0); itachi.config.superMove = { type:'amaterasu', cinematic:{ charge:1 } }; itachi.superMeter=100;
+  const itachi = new Fighter(scene, { id:'itachi', name:'Itachi', superMove:{ type:'amaterasu', cinematic:{ charge:1, flight:0.8, recovery:0.5 } } }, 0);
+  itachi.superMeter = 100;
   itachi.model.getEyeWorldPositions = () => ({
     center: new Vector3(0.22, 2.83, 0.35),
     left: new Vector3(0.14, 2.83, 0.38),
@@ -156,17 +157,46 @@ function step(actor, opponent, count, delta = 0.05) {
   const effect = manager.active.effect;
   assert.ok(effect);
   assert.equal(effect.userData.eye, undefined, 'Sharingan emblem must live inside Itachi eyes, not float outside');
-  assert.equal(effect.userData.rayOuter.scale.y > 3, true);
-  assert.equal(effect.userData.rayOuter2.scale.y > 3, true);
-  // Ray midpoint must bridge eye (~2.83) to target torso (~1.35) => ~2.09 (> 1.9), never starting from down below!
-  assert.ok(effect.userData.rayOuter.position.y > 1.9, `expected beam midpoint above waist (> 1.9), got ${effect.userData.rayOuter.position.y}`);
-  assert.ok(effect.userData.rayOuter.rotation.z < 0, `expected cylinder +Y rotated right-down (-theta) toward opponent, got ${effect.userData.rayOuter.rotation.z}`);
+  assert.equal(effect.userData.rayOuter, undefined, 'Amaterasu must NOT emit eye laser cylinders');
+  assert.equal(effect.userData.rayOuter2, undefined, 'Amaterasu must NOT emit second eye laser cylinder');
+  assert.equal(effect.userData.ring.material.opacity, 0, 'target combustion ring waits until release cut');
 
-  // setSuperLighting must also anchor superLight near Itachi's eyes rather than waist (y=1.4)
+  // Camera cuts tightly to Itachi Sharingan eyes on charge, then cuts directly onto burning opponent on release
+  const amaterasuCam = Object.create(Scene3D.prototype);
+  amaterasuCam.camera = { position: { x:0, y:0, z:12, lerp(target, alpha) { this.x += (target.x-this.x)*alpha; this.y += (target.y-this.y)*alpha; this.z += (target.z-this.z)*alpha; } }, lookAt() {} };
+  amaterasuCam.targetCameraPos = new Vector3();
+  amaterasuCam.targetLookAt = new Vector3();
+  amaterasuCam.cameraShake = 0; amaterasuCam.diyas = [];
+  amaterasuCam.updateCamera(itachi.pos, target.pos, { active:true, phase:'charge', owner:itachi, opponent:target, elapsed:0.5, chargeTime:1.0 }, 0.05);
+  assert.ok(amaterasuCam.targetCameraPos.z < 3.6, `expected tight Sharingan eye close-up z < 3.6, got ${amaterasuCam.targetCameraPos.z}`);
+  assert.ok(amaterasuCam.targetLookAt.y > 2.6, `expected camera focused on Itachi eye height, got ${amaterasuCam.targetLookAt.y}`);
+
+  manager.update(0.6); // triggers release
+  assert.ok(effect.userData.ring.material.opacity > 0.5, 'target flame ring must erupt upon release');
+  amaterasuCam.updateCamera(itachi.pos, target.pos, { active:true, phase:'release', owner:itachi, opponent:target, elapsed:1.1, chargeTime:1.0 }, 0.05);
+  assert.ok(Math.abs(amaterasuCam.targetLookAt.x - target.pos.x) < 0.15, 'release camera must cut straight onto opponent burning in black flames');
+
+  // setSuperLighting must anchor superLight near Itachi's eyes rather than waist (y=1.4)
   const lightScene = { superLight: { color: { set() {} }, position: new Vector3() }, superLightTargetIntensity: 0 };
   Scene3D.prototype.setSuperLighting.call(lightScene, '#d91b42', 1.8, itachi.pos, itachi);
   assert.ok(lightScene.superLight.position.y > 2.5, `expected superLight at eye height (> 2.5), got ${lightScene.superLight.position.y}`);
   manager.finish(true);
+}
+
+// Itachi summons crimson Susanoo spectral fist punch periodically and reaches further with bonus impact.
+{
+  const itachi = new Fighter(scene, { id:'itachi', name:'Itachi' }, 0);
+  const foe = fighter(2.4, false);
+  itachi.punch(); // punch 1
+  itachi.state = 'idle'; itachi.stateTimer = 0;
+  itachi.punch(); // punch 2
+  itachi.state = 'idle'; itachi.stateTimer = 0;
+  const beforeHp = foe.health;
+  itachi.punch(); // 3rd punch summons Susanoo!
+  assert.equal(itachi.susanooActive, true, '3rd Itachi punch must summon Susanoo punch');
+  itachi.update(foe, 0.16);
+  itachi.update(foe, 0.02);
+  assert.ok(foe.health < beforeHp, 'Susanoo extended punch reach (2.85) must connect at 2.4m');
 }
 
 // Status effects tick over time, damage the victim, and are cleared on expiration.
@@ -226,22 +256,33 @@ function step(actor, opponent, count, delta = 0.05) {
   cameraScene.updateCamera(attacker.pos, defender.pos, false, 0.05);
   assert.ok(cameraScene.targetCameraPos.z >= 10.5, 'normal camera should maintain full arena framing');
 
-  // 3. Verify defender is frozen/locked out when super starts and updates
+  // 3. Verify defender is completely frozen/locked out (even mid-jump) and attacker has Ultimate super armor
   const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
   const manager = new Manager(game);
   attacker.superMeter = 100;
-  defender.vel.x = 2.5; defender.state = 'walk';
+  defender.vel.x = 2.5; defender.vel.y = 4.0; defender.state = 'jump'; defender.isGrounded = false;
   assert.equal(manager.start(attacker, defender), true);
 
-  // Defender must be stopped, idle, and cannot move
-  assert.equal(defender.vel.x, 0, 'defender velocity should be 0');
-  assert.equal(defender.state, 'idle', 'defender should be forced to idle');
+  // Defender must be stopped, idle, frozen in place, and unable to move/attack
+  assert.equal(defender.vel.x, 0, 'defender horizontal velocity should be 0');
+  assert.equal(defender.vel.y, 0, 'defender vertical velocity should be frozen');
+  assert.equal(defender.state, 'idle', 'defender jump/attack must be cancelled to idle');
+  assert.equal(defender.isFrozenBySuper, true, 'defender must be marked isFrozenBySuper');
+  assert.equal(defender.canMove(), false, 'frozen defender cannot move');
+  assert.equal(defender.canAttack(), false, 'frozen defender cannot attack');
   assert.equal(defender.isBlocking, false, 'defender blocking should be reset');
 
-  // Defender tries to attack during super
+  // Normal hit attempt on caster during ultimate cannot cancel or stun the caster!
+  const beforeHp = attacker.health;
+  attacker.takeDamage(20, defender, false);
+  assert.equal(attacker.health, beforeHp, 'normal hit must not interrupt active ultimate');
+  assert.equal(attacker.state, 'super_charge', 'caster must remain in super_charge despite normal attack');
+
   defender.vel.x = 1.8;
   manager.update(0.05);
   assert.equal(defender.vel.x, 0, 'manager update must keep defender stopped');
+  manager.finish(true);
+  assert.equal(defender.isFrozenBySuper, false, 'defender freeze flag clears when ultimate finishes');
 }
 
 // Inspector Clue Mega Blaster builds charge, fires 3-layer mega beam, and blasts opponent away.
@@ -711,6 +752,13 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(Math.abs(itachiRigged.itachiCloakSkirtBones[0].bone.rotation.x) > 0.01, 'Itachi cloak skirt bones must sway dynamically on movement');
   assert.ok(Math.abs(itachiRigged.itachiPonytailBones[0].rotation.x) + Math.abs(itachiRigged.itachiPonytailBones[0].rotation.z) > 0.01, 'Itachi ponytail root must sway with velocity');
   assert.ok(Math.abs(itachiRigged.itachiHeadbandTailBone.rotation.z) + Math.abs(itachiRigged.itachiHeadbandTailBone.rotation.x) > 0.01, 'Itachi headband tails must flutter dynamically');
+
+  // Verify Sharingan bright red glow during super_charge & Susanoo spectral punch visibility on real HumanoidFighter3D
+  itachiRigged.updateAnimation('super_charge', 1, 0.05, 0.4, 'amaterasu', 'idle', false);
+  assert.ok(itachiRigged.eyeLight.intensity >= 5.5, `Itachi eyeLight must glow intensely crimson on Amaterasu charge, got ${itachiRigged.eyeLight.intensity}`);
+  itachiRigged.updateAnimation('punch_3', 1, 0.05, 0.16, 'amaterasu', 'idle', false, { vx: 0, vy: 0, susanoo: true });
+  assert.equal(itachiRigged.susanooGroup.visible, true, 'Susanoo spectral punch rig must activate cleanly on punch_3 susanoo proc');
+  assert.ok(itachiRigged.susanooArm.position.x > 0.5, 'Susanoo arm must surge forward during strike');
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {
