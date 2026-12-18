@@ -4,7 +4,7 @@
  * ===================================================================
  *  - 3D scene orchestration with festive arena & tracking camera
  *  - Real-time comic speech bubble projection over 3D fighter heads
- *  - Dynamic combo hit counter & "Ghee Khatam" knockout announcements
+ *  - Dynamic combo hit counter & "Grout Bhardiya" knockout announcements
  *  - Golden health bars with round win dots & Shakti super meter
  *  - Post-fight victory dance celebration
  * ===================================================================
@@ -233,7 +233,7 @@ class GameApp3D {
     // Show big bold K.O. Announcement
     const koText = document.getElementById('koOverlayText');
     if (koText) {
-      koText.textContent = "GHEE KHATAM!";
+      koText.textContent = "GROUT BHARDIYA!";
       koText.classList.remove('hidden');
     }
   }

@@ -457,7 +457,7 @@ class Fighter3D {
     this.susanooTimer = 0;
     this.state = 'knockdown';
     this.stateTimer = 999;
-    this.sayBubble("GHEE KHATAM... 😵", 3.0);
+    this.sayBubble("GROUT BHARDIYA... 😵", 3.0);
     if (window.soundEngine) window.soundEngine.playKOBell();
     if (this.scene3D) this.scene3D.triggerShake(0.85);
     if (window.gameInstance) window.gameInstance.onFighterKilled(this);
