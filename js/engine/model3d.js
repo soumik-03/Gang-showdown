@@ -2762,6 +2762,15 @@ class HumanoidFighter3D {
         lElbow.x = -1.35; rElbow.x = -1.35;
         lHip.x = -0.42; rHip.x = -0.42; lKnee.x = 0.72; rKnee.x = 0.72;
         lerpSpeed = 0.55;
+      } else if (superType === 'candy_rush') {
+        // Candy MAL: Heavyweight low sumo windup pulling neon sugar orbs into his chest
+        pelvisY = 1.26; mPos.y = -0.05 + Math.sin(this.animTime * 18) * 0.018;
+        torsoRot.x = 0.16; headRot.x = -0.08;
+        lShoulder.x = -0.92; rShoulder.x = -0.92; lShoulder.z = -0.32; rShoulder.z = 0.32;
+        lElbow.x = -1.55; rElbow.x = -1.55;
+        lHip.x = -0.46; rHip.x = -0.46; lKnee.x = 0.78; rKnee.x = 0.78;
+        leftHandMode = 'fist'; rightHandMode = 'fist';
+        lerpSpeed = 0.54;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -2825,6 +2834,22 @@ class HumanoidFighter3D {
           lHip.x = 0.4; rHip.x = 0.4;
         }
         lerpSpeed = 0.82;
+      } else if (superType === 'candy_rush') {
+        // Candy MAL: Heavy jump -> dual-fist Sugar Meteor ground smash!
+        const rushT = Math.min(1, actionTime / 0.36);
+        if (rushT < 0.45) {
+          mPos.y = Math.sin((rushT / 0.45) * Math.PI * 0.5) * 0.95;
+          torsoRot.x = -0.22;
+          lShoulder.x = -2.35; rShoulder.x = -2.35; lElbow.x = -0.45; rElbow.x = -0.45;
+        } else {
+          pelvisY = 1.04; mPos.x = facing * 0.28; mPos.y = -0.14;
+          torsoRot.x = 0.48; headRot.x = -0.18;
+          lShoulder.x = -0.58; rShoulder.x = -0.58; lShoulder.z = -0.25; rShoulder.z = 0.25;
+          lElbow.x = -0.35; rElbow.x = -0.35;
+          lHip.x = -0.55; rHip.x = 0.28; lKnee.x = 0.85; rKnee.x = 0.45;
+        }
+        leftHandMode = 'fist'; rightHandMode = 'fist';
+        lerpSpeed = 0.8;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -2850,10 +2875,10 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08;
         lShoulder.x = -0.45; rShoulder.x = -0.45; lElbow.x = -1.3; rElbow.x = -1.3;
         lerpSpeed = 0.28;
-      } else if (superType === 'spicy_slam') {
-        pelvisY = 1.15; torsoRot.x = 0.38; mPos.y = -0.14; headRot.x = 0.2;
-        lShoulder.x = -0.3; rShoulder.x = -0.3; lElbow.x = -1.1; rElbow.x = -1.1;
-        lerpSpeed = 0.24;
+      } else if (superType === 'spicy_slam' || superType === 'candy_rush') {
+        pelvisY = 1.18; torsoRot.x = 0.32; mPos.y = -0.10; headRot.x = 0.16;
+        lShoulder.x = -0.35; rShoulder.x = -0.35; lElbow.x = -1.15; rElbow.x = -1.15;
+        lerpSpeed = 0.26;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
         lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;
