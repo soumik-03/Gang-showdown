@@ -526,16 +526,16 @@ class HumanoidFighter3D {
       roughness: 0.32,
       metalness: 0.45
     });
-    const packetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.048), packetMat);
-    packetMesh.position.set(-0.22, -0.24, 0.36);
-    packetMesh.rotation.z = 0.22;
+    const packetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.052), packetMat);
+    packetMesh.position.set(-0.08, -0.26, 0.44);
+    packetMesh.rotation.z = 0.14;
     propGroup.add(packetMesh);
 
     const goliMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.068, 12, 10),
+      new THREE.SphereGeometry(0.072, 12, 10),
       new THREE.MeshStandardMaterial({ color: 0x265422, roughness: 0.42, metalness: 0.05 })
     );
-    goliMesh.position.set(0.18, -0.20, 0.38);
+    goliMesh.position.set(0.14, -0.22, 0.42);
     propGroup.add(goliMesh);
 
     this.umangPropGroup = propGroup;
@@ -1998,18 +1998,29 @@ class HumanoidFighter3D {
       const isEating = state === 'super_charge' && superType === 'umang_goli' && !isDead;
       this.umangPropGroup.visible = isEating;
       if (isEating) {
-        const eatP = Math.min(1, actionTime / 1.55);
+        const eatP = Math.min(1, actionTime / 1.85);
+        const liftT = Math.max(0, Math.min(1, (eatP - 0.32) / 0.44));
+        const swallowT = Math.max(0, Math.min(1, (eatP - 0.76) / 0.24));
         if (this.umangPacket) {
-          this.umangPacket.rotation.y = Math.sin(this.animTime * 4) * 0.25;
+          // Stage 1: Hold full packet prominently in front; Stage 2: Raise & tip packet straight into mouth!
+          this.umangPacket.position.set(
+            -0.06 * (1 - liftT),
+            -0.28 + liftT * 0.22,
+            0.44 - liftT * 0.14
+          );
+          this.umangPacket.rotation.z = 0.14 - liftT * 1.35;
+          this.umangPacket.rotation.y = Math.sin(this.animTime * 3.5) * 0.12 * (1 - liftT);
+          const pScale = swallowT > 0 ? Math.max(0.01, 1.15 * (1 - swallowT)) : (1.15 + Math.sin(eatP * Math.PI) * 0.08);
+          if (this.umangPacket.scale && this.umangPacket.scale.setScalar) this.umangPacket.scale.setScalar(pScale);
         }
         if (this.umangGoli) {
-          const swallow = Math.max(0, Math.min(1, (eatP - 0.28) / 0.52));
+          const pour = Math.max(0, Math.min(1, (eatP - 0.36) / 0.40));
           this.umangGoli.position.set(
-            0.18 * (1 - swallow),
-            -0.20 + swallow * 0.08,
-            0.38 - swallow * 0.13
+            0.10 * (1 - pour),
+            -0.24 + pour * 0.14,
+            0.42 - pour * 0.16
           );
-          const sc = eatP > 0.80 ? Math.max(0.01, 1.0 - (eatP - 0.80) * 6.0) : 1.0;
+          const sc = eatP > 0.76 ? Math.max(0.01, 1.0 - (eatP - 0.76) * 5.5) : 1.0;
           if (this.umangGoli.scale && this.umangGoli.scale.setScalar) this.umangGoli.scale.setScalar(sc);
         }
       }
@@ -2864,14 +2875,16 @@ class HumanoidFighter3D {
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.54;
       } else if (superType === 'umang_goli') {
-        // Eating the Umang Vati green bhaang goli pill right out of the packet!
-        const eatP = Math.min(1, actionTime / 1.55);
+        // Stage 1: Hold full Umang Vati packet out; Stage 2: Tilt head back & tip whole packet into mouth!
+        const eatP = Math.min(1, actionTime / 1.85);
+        const liftT = Math.max(0, Math.min(1, (eatP - 0.32) / 0.44));
         const gulpTilt = eatP > 0.72 ? (eatP - 0.72) / 0.28 : 0;
         pelvisY = 1.42;
-        torsoRot.x = -0.10 - gulpTilt * 0.22; torsoRot.y = -facing * 0.10;
-        headRot.x = -0.12 - gulpTilt * 0.42;
-        lShoulder.x = -0.92; lShoulder.z = -0.12; lElbow.x = -1.25;
-        rShoulder.x = -1.28 - eatP * 0.42; rShoulder.z = 0.14; rElbow.x = -1.55 - eatP * 0.35;
+        torsoRot.x = 0.05 - liftT * 0.22 - gulpTilt * 0.20;
+        torsoRot.y = -facing * 0.08;
+        headRot.x = 0.12 - liftT * 0.45 - gulpTilt * 0.32;
+        lShoulder.x = -0.95 - liftT * 0.55; lShoulder.z = -0.05; lElbow.x = -1.35 - liftT * 0.45;
+        rShoulder.x = -1.05 - liftT * 0.65; rShoulder.z = 0.05; rElbow.x = -1.40 - liftT * 0.48;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.58;
       } else {

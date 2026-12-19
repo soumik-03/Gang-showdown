@@ -450,6 +450,16 @@ class Fighter3D {
     }
 
     this.health = Math.max(0, this.health - amount);
+    // While in Umang Vati drunken overdrive, shrug through light normal hits without breaking combos
+    if (this.drunkFrenzyTimer > 0 && !isSuper && !isUppercut && amount <= 25) {
+      if (attacker) {
+        attacker.superMeter = Math.min(100, attacker.superMeter + 10);
+        attacker.comboHits++;
+        attacker.comboTimer = 75;
+      }
+      this.handleZeroHealth();
+      return;
+    }
     this.hitReactionType = hitType || 'hit_high';
     this.actionTime = 0;
 

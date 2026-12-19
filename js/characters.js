@@ -215,8 +215,8 @@ window.CHARACTERS = [
     superMove: {
       id: "candymal_umang_goli", name: "UMANG VATI OVERDRIVE", shout: "UMANG VATI KHA LIYA BHAI!! 🌿😵‍💫",
       type: "umang_goli", category: "drunken_frenzy", auraColor: "#38d96c", damage: 15,
-      blockDamage: 5, frenzyDuration: 12.0, reaction: "drunk_tumble", impactLabel: "HIC!! BHANG PUNCH!",
-      cinematic: { charge: 1.55, flight: 0.35, recovery: 0.30, zoom: 1.18 }
+      blockDamage: 5, frenzyDuration: 13.0, reaction: "drunk_tumble", impactLabel: "HIC!! BHANG PUNCH!",
+      cinematic: { charge: 1.85, flight: 0.38, recovery: 0.30, zoom: 1.18 }
     }
   }
 ];

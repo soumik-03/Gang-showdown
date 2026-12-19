@@ -561,13 +561,14 @@ class SuperAttackManager {
     if (run.effect) {
       const ox = run.owner.pos ? run.owner.pos.x : 0;
       const oy = run.owner.pos ? run.owner.pos.y : 0;
-      run.effect.position.set(ox, oy + 1.5, 0.25);
-      const sc = run.released ? Math.max(0.05, 1.3 - (run.elapsed - run.sequence.charge) * 3.2) : (0.75 + progress * 0.55 + Math.sin(run.elapsed * 18) * 0.04);
+      // Keep aura ring low around feet so the Umang Vati packet & face remain 100% clear!
+      run.effect.position.set(ox, oy + 0.16, 0.2);
+      const sc = run.released ? Math.max(0.05, 1.2 - (run.elapsed - run.sequence.charge) * 3.2) : (0.8 + progress * 0.45 + Math.sin(run.elapsed * 16) * 0.04);
       run.effect.scale.setScalar(sc);
       if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.z += delta * 5.5;
       if (run.effect.userData.herbRing) run.effect.userData.herbRing.rotation.x += delta * 4.5;
-      if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 2.1, 0.3), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 3);
+      if (!run.released && Math.random() < delta * 14) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.9, oy + 0.45, 0.25), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 2);
       }
     }
     if (run.shockwave) {
@@ -749,13 +750,14 @@ class SuperAttackManager {
     if (run.effect) {
       const ox = run.owner.pos ? run.owner.pos.x : 0;
       const oy = run.owner.pos ? run.owner.pos.y : 0;
-      run.effect.position.set(ox, oy + 1.5, 0.25);
-      const sc = run.released ? Math.max(0.05, 1.3 - (run.elapsed - run.sequence.charge) * 3.2) : (0.75 + progress * 0.55 + Math.sin(run.elapsed * 18) * 0.04);
+      // Keep aura ring low around feet so the Umang Vati packet & face remain 100% clear!
+      run.effect.position.set(ox, oy + 0.16, 0.2);
+      const sc = run.released ? Math.max(0.05, 1.2 - (run.elapsed - run.sequence.charge) * 3.2) : (0.8 + progress * 0.45 + Math.sin(run.elapsed * 16) * 0.04);
       run.effect.scale.setScalar(sc);
       if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.z += delta * 5.5;
       if (run.effect.userData.herbRing) run.effect.userData.herbRing.rotation.x += delta * 4.5;
-      if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 2.1, 0.3), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 3);
+      if (!run.released && Math.random() < delta * 14) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.9, oy + 0.45, 0.25), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 2);
       }
     }
     if (run.shockwave) {
@@ -954,13 +956,14 @@ class SuperAttackManager {
     if (run.effect) {
       const ox = run.owner.pos ? run.owner.pos.x : 0;
       const oy = run.owner.pos ? run.owner.pos.y : 0;
-      run.effect.position.set(ox, oy + 1.5, 0.25);
-      const sc = run.released ? Math.max(0.05, 1.3 - (run.elapsed - run.sequence.charge) * 3.2) : (0.75 + progress * 0.55 + Math.sin(run.elapsed * 18) * 0.04);
+      // Keep aura ring low around feet so the Umang Vati packet & face remain 100% clear!
+      run.effect.position.set(ox, oy + 0.16, 0.2);
+      const sc = run.released ? Math.max(0.05, 1.2 - (run.elapsed - run.sequence.charge) * 3.2) : (0.8 + progress * 0.45 + Math.sin(run.elapsed * 16) * 0.04);
       run.effect.scale.setScalar(sc);
       if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.z += delta * 5.5;
       if (run.effect.userData.herbRing) run.effect.userData.herbRing.rotation.x += delta * 4.5;
-      if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 2.1, 0.3), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 3);
+      if (!run.released && Math.random() < delta * 14) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.9, oy + 0.45, 0.25), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 2);
       }
     }
     if (run.shockwave) {

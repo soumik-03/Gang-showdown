@@ -1056,6 +1056,14 @@ class GameScene3D {
           );
           this.targetLookAt.set(eyeTarget.x, eyeTarget.y, eyeTarget.z || 0.2);
           lerpSpeed = 0.38;
+        } else if (superType === 'umang_goli') {
+          // Clear front-3/4 close-up on Candy MAL holding & eating the full Umang Vati packet
+          const focusY = faceY - 0.22;
+          const camDist = 3.55 - progress * 0.35;
+          const angleX = -facing * 0.22;
+          this.targetCameraPos.set(faceX + angleX * camDist, focusY + 0.08, (faceZ || 0.15) + camDist);
+          this.targetLookAt.set(faceX, focusY, faceZ || 0.15);
+          lerpSpeed = 0.34;
         } else {
           const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
           const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
