@@ -595,6 +595,26 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(t4.health, 220 - 85);
   assert.ok(t4.vel.x > 9 && t4.vel.y > 8, 'candy rush launches victim with sugar crash reaction');
   m4.finish(true);
+
+  // 5. Candy MAL Umang Vati Bhaang Goli (eat packet -> 12s unstable drunken rampage pulling absurd moves continuously)
+  const game5 = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const m5 = new Manager(game5);
+  const bhangCandy = new Fighter(scene, {
+    id: 'candymal', name: 'Candy MAL',
+    superMove: { type: 'umang_goli', damage: 15, blockDamage: 5, frenzyDuration: 12.0, reaction: 'drunk_tumble', cinematic: { charge: 0.1, flight: 0.1, recovery: 0.1 } }
+  }, 0);
+  const t5 = fighter(1.4, false); bhangCandy.superMeter = 100;
+  assert.equal(m5.start(bhangCandy, t5), true);
+  m5.update(0.1);
+  assert.ok(bhangCandy.drunkFrenzyTimer >= 11.5 && bhangCandy.drunkFrenzyTimer <= 12.0, 'Umang Vati must start ~12s continuous drunken frenzy');
+  m5.finish(false);
+  const seenMoves = new Set();
+  for (let i = 0; i < 40; i++) {
+    bhangCandy.update(t5, 0.1);
+    if (bhangCandy.state.startsWith('drunk_')) seenMoves.add(bhangCandy.state);
+  }
+  assert.ok(seenMoves.size >= 3, `Drunken rampage must cycle through absurd moves continuously, saw: ${[...seenMoves].join(', ')}`);
+  assert.ok(t5.health < 220, 'Drunken frenzy continuous moves must damage opponent');
 }
 
 // Verify 7.5-head cel-shaded anime Goku & Itachi construction, curved hair shells, toon shader & BackSide ink outlines.
@@ -841,8 +861,13 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(candyMeshes.Candy_Sneakers.material.roughness, 0.55, 'Candy MAL sneakers must use roughness 0.55');
   assert.equal(candyMeshes.Candy_Metal.material.metalness, 0.85, 'Candy MAL zippers must use brushed metalness 0.85');
   assert.equal(candyRigged.candyHoodieFlaps.length, 2, 'Candy MAL must bind both hoodie flap cloth bones');
-  candyRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'candy_rush', 'idle', false, { vx: 4.0, vy: 0 });
+  candyRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'umang_goli', 'idle', false, { vx: 4.0, vy: 0 });
   assert.ok(Math.abs(candyRigged.candyHoodieFlaps[0].rotation.x) > 0.01, 'Candy MAL open hoodie flaps must sway during movement');
+  assert.ok(candyRigged.umangPropGroup && candyRigged.umangPacket && candyRigged.umangGoli, 'Candy MAL must initialize Umang Vati packet & green goli prop');
+  candyRigged.updateAnimation('super_charge', 1, 0.1, 0.6, 'umang_goli', 'idle', false, { vx: 0, vy: 0 });
+  assert.equal(candyRigged.umangPropGroup.visible, true, 'Umang Vati packet & goli must be visible while eating');
+  candyRigged.updateAnimation('drunk_windmill', 1, 0.1, 0.2, 'umang_goli', 'idle', false, { vx: 3.0, vy: 0, drunk: true, drunkTimeLeft: 10.5 });
+  assert.equal(candyRigged.dizzyStars.visible, true, 'Spinning dizzy stars must appear overhead during drunken frenzy');
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {

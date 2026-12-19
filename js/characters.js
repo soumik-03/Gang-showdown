@@ -210,13 +210,13 @@ window.CHARACTERS = [
     modelPath: "assets/models/candymal.glb?v=1.2",
     themeColor: "#32496d",
     combat: { speed: 4.8, jumpForce: 8.8 },
-    body: { type: "candymal", primary: "#283447", secondary: "#576049", hat: "#6b4c35", glow: "#ff6bc9" },
-    quotes: { intro: "Wait till you taste the Sugar Rush!", super: "CANDY CRASH AVALANCHE!!", win: "Never underestimate the snack boss!", roast: "Bro folded faster than a candy wrapper." },
+    body: { type: "candymal", primary: "#283447", secondary: "#576049", hat: "#6b4c35", glow: "#38d96c" },
+    quotes: { intro: "Wait till you taste the Sugar Rush!", super: "UMANG VATI KHA LIYA BHAI!! 🌿😵‍💫", win: "Hic... sab gol gol ghum raha hai!", roast: "One Umang Vati and you still couldn't stand?" },
     superMove: {
-      id: "candymal_sugar_rush", name: "SUGAR RUSH AVALANCHE", shout: "CANDY CRASH AVALANCHE!! 🍭💥",
-      type: "candy_rush", category: "heavy_crash", auraColor: "#ff6bc9", damage: 85,
-      blockDamage: 26, range: 13.0, blockable: true, reaction: "sugar_crash", impactLabel: "SUGAR CRASH!!",
-      cinematic: { charge: 1.15, flight: 0.92, recovery: 0.82, zoom: 1.14 }
+      id: "candymal_umang_goli", name: "UMANG VATI OVERDRIVE", shout: "UMANG VATI KHA LIYA BHAI!! 🌿😵‍💫",
+      type: "umang_goli", category: "drunken_frenzy", auraColor: "#38d96c", damage: 15,
+      blockDamage: 5, frenzyDuration: 12.0, reaction: "drunk_tumble", impactLabel: "HIC!! BHANG PUNCH!",
+      cinematic: { charge: 1.55, flight: 0.35, recovery: 0.30, zoom: 1.18 }
     }
   }
 ];

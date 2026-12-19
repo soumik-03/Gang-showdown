@@ -57,6 +57,11 @@ class Fighter3D {
     this.lastAirActionTime = -1;
     this.susanooCounter = 0;
     this.susanooTimer = 0;
+    this.drunkFrenzyTimer = 0;
+    this.drunkMoveIndex = 0;
+    this.drunkCooldown = 0;
+    this.drunkQuoteTimer = 0;
+    this.drunkSwagPhase = 0;
     this.isAttackPausedBySuper = false;
     this.deferKOForSuper = false;
     this.pendingSuperKO = false;
@@ -235,7 +240,35 @@ class Fighter3D {
   }
 
   isAttackState() {
-    return ['punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','grab_throw'].includes(this.state);
+    return ['punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','grab_throw','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state);
+  }
+
+  startDrunkFrenzy(duration = 12.0) {
+    this.drunkFrenzyTimer = Math.max(0.5, duration);
+    this.drunkMoveIndex = 0;
+    this.drunkCooldown = 0.08;
+    this.drunkQuoteTimer = 0.5;
+    this.drunkSwagPhase = 0;
+    this.sayBubble("HIC!! UMANG KHA LIYA!! 🌿😵‍💫", 2.2);
+  }
+
+  triggerNextDrunkMove() {
+    const cycle = [
+      { state: 'drunk_windmill', timer: 0.44, lunge: 4.4 },
+      { state: 'drunk_belly', timer: 0.36, lunge: 5.2 },
+      { state: 'drunk_flurry', timer: 0.42, lunge: 4.2 },
+      { state: 'drunk_spinkick', timer: 0.46, lunge: 4.8 },
+      { state: 'drunk_uppercut', timer: 0.40, lunge: 3.8 }
+    ];
+    const move = cycle[this.drunkMoveIndex % cycle.length];
+    this.drunkMoveIndex++;
+    this.state = move.state;
+    this.stateTimer = move.timer;
+    this.actionTime = 0;
+    this.hasHitOpponent = false;
+    this.isCrouching = false;
+    this.vel.x = this.facing * move.lunge;
+    if (window.soundEngine) window.soundEngine.playWhoosh();
   }
 
   grab() {
@@ -358,6 +391,7 @@ class Fighter3D {
       gps_bounce: { vx: 6.8, vy: 9.6, timer: 1.15, bubble: 'WRONG TURN!! 📍😵' },
       spicy_launch: { vx: 9.2, vy: 9.0, timer: 1.2, bubble: 'TOO SPICY!! 🌶️😭' },
       sugar_crash: { vx: 11.2, vy: 8.8, timer: 1.2, bubble: 'TOO SWEET!! 🍭💥' },
+      drunk_tumble: { vx: 7.4, vy: 5.2, timer: 0.75, bubble: 'BHANG EFFECT?! 🌿😵' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     const profile = launchProfiles[reaction];
@@ -376,7 +410,7 @@ class Fighter3D {
 
   canMove() {
     if (this.pendingSuperKO) return false;
-    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
+    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
@@ -472,6 +506,7 @@ class Fighter3D {
     this.health = 0;
     this.isDead = true;
     this.susanooTimer = 0;
+    this.drunkFrenzyTimer = 0;
     this.state = 'knockdown';
     this.stateTimer = 999;
     this.sayBubble("GROUT BHARDIYA... 😵", 3.0);
@@ -483,6 +518,33 @@ class Fighter3D {
   update(opponent, delta) {
     if (this.susanooTimer > 0 && !this.isDead) {
       this.susanooTimer = Math.max(0, this.susanooTimer - delta);
+    }
+    if (this.drunkFrenzyTimer > 0 && !this.isDead) {
+      this.drunkFrenzyTimer = Math.max(0, this.drunkFrenzyTimer - delta);
+      this.drunkSwagPhase += delta;
+      if (this.drunkFrenzyTimer === 0) {
+        this.sayBubble("Whew... bhaang utar gayi 😅", 1.8);
+      } else {
+        this.drunkQuoteTimer -= delta;
+        if (this.drunkQuoteTimer <= 0) {
+          this.drunkQuoteTimer = 2.3;
+          const drunkQuotes = ["HIC! 😵‍💫🌿", "SAB GOL GOL GHUM RAHA HAI! 🌀", "BHANG POWER!! 💥", "WAIT... DO-DO DIKH RAHE HAIN! 🤪"];
+          this.sayBubble(drunkQuotes[this.drunkMoveIndex % drunkQuotes.length], 1.7);
+        }
+        // Unstable drunken sway/stumble velocity while active
+        if (this.isGrounded && !['super_charge','super_attack','knockdown','swept_fall','swept_ground','hit'].includes(this.state)) {
+          const oppDist = opponent ? Math.abs(opponent.pos.x - this.pos.x) : 0;
+          const staggerBias = oppDist > 1.8 ? this.facing * 4.8 : Math.sin(this.drunkSwagPhase * 5.2) * 2.2;
+          this.vel.x += (staggerBias - this.vel.x) * Math.min(1, delta * 6);
+        }
+        if (!this.isAttackPausedBySuper && !['super_charge','super_attack'].includes(this.state)) {
+          this.drunkCooldown -= delta;
+          if (this.drunkCooldown <= 0 && this.canAttack() && this.isGrounded) {
+            this.triggerNextDrunkMove();
+            this.drunkCooldown = 0.08;
+          }
+        }
+      }
     }
     if (this.isAttackPausedBySuper) {
       this.bufferedAction = null;
@@ -566,7 +628,7 @@ class Fighter3D {
         if (window.soundEngine) window.soundEngine.playJump();
       }
 
-      const windows = { punch_1:[0.12,0.22], punch_2:[0.15,0.27], punch_3:[0.15,0.28], uppercut:[0.15,0.28], kick_1:[0.16,0.31], kick_2:[0.16,0.3], sweep:[0.22,0.4], air_punch:[0.08,0.25], air_kick:[0.1,0.3], air_forward_kick:[0.12,0.32], air_dive_kick:[0.08,0.3], air_combo_kick:[0.13,0.34], air_combo_punch:[0.1,0.32], grab:[0.15,0.32] };
+      const windows = { punch_1:[0.12,0.22], punch_2:[0.15,0.27], punch_3:[0.15,0.28], uppercut:[0.15,0.28], kick_1:[0.16,0.31], kick_2:[0.16,0.3], sweep:[0.22,0.4], air_punch:[0.08,0.25], air_kick:[0.1,0.3], air_forward_kick:[0.12,0.32], air_dive_kick:[0.08,0.3], air_combo_kick:[0.13,0.34], air_combo_punch:[0.1,0.32], grab:[0.15,0.32], drunk_windmill:[0.08,0.36], drunk_belly:[0.08,0.28], drunk_flurry:[0.06,0.34], drunk_spinkick:[0.10,0.38], drunk_uppercut:[0.10,0.32] };
       const active = windows[this.state];
       if (!this.isAttackPausedBySuper && active && this.actionTime >= active[0] && this.actionTime <= active[1] && !this.hasHitOpponent) this.checkAttackCollision(opponent);
 
@@ -610,6 +672,9 @@ class Fighter3D {
           if (this.energyLight.color && typeof this.energyLight.color.set === 'function') this.energyLight.color.set(auraColor);
         } else if (this.state === 'super_attack') {
           this.energyLightTarget = 3.6;
+        } else if (!this.isDead && this.drunkFrenzyTimer > 0) {
+          this.energyLightTarget = 2.1 + Math.sin(this.actionTime * 11) * 0.5;
+          if (this.energyLight.color && typeof this.energyLight.color.set === 'function') this.energyLight.color.set('#38d96c');
         } else if (!this.isDead && this.superMeter >= 100) {
           this.energyLightTarget = 0.75 + Math.sin(this.actionTime * 7.5) * 0.25;
           if (this.energyLight.color && typeof this.energyLight.color.set === 'function') this.energyLight.color.set(auraColor);
@@ -638,7 +703,9 @@ class Fighter3D {
         vy: this.vel.y,
         susanoo: this.susanooTimer > 0 && !this.isDead && !['super_charge', 'super_attack'].includes(this.state),
         susanooPunch: this.susanooTimer > 0 && (this.state.startsWith('punch') || this.state === 'uppercut'),
-        susanooTimeLeft: this.susanooTimer
+        susanooTimeLeft: this.susanooTimer,
+        drunk: this.drunkFrenzyTimer > 0 && !this.isDead,
+        drunkTimeLeft: this.drunkFrenzyTimer
       }
     );
     this.updateModelTransform();
@@ -653,14 +720,15 @@ class Fighter3D {
     const dist = Math.abs(this.pos.x - opponent.pos.x);
     const heightDiff = Math.abs(this.pos.y - opponent.pos.y);
 
-    const isPunch = this.state.startsWith('punch') || this.state === 'uppercut';
+    const isPunch = this.state.startsWith('punch') || this.state === 'uppercut' || this.state.startsWith('drunk_');
     const isGrab = this.state === 'grab';
     const aerial = this.state.startsWith('air_');
     const sweep = this.state === 'sweep';
     if (sweep && (!opponent.isGrounded || opponent.pos.y > 0.12)) return;
     if (aerial && (this.isGrounded || this.pos.y < 0.25)) return;
     const isSusanooPunch = isPunch && this.susanooTimer > 0;
-    const ranges = { air_punch:1.65, air_kick:1.95, air_forward_kick:2.45, air_dive_kick:2.05, air_combo_kick:2.3, air_combo_punch:1.9 };
+    const isDrunkMove = this.state.startsWith('drunk_');
+    const ranges = { air_punch:1.65, air_kick:1.95, air_forward_kick:2.45, air_dive_kick:2.05, air_combo_kick:2.3, air_combo_punch:1.9, drunk_windmill:2.45, drunk_belly:2.35, drunk_flurry:2.40, drunk_spinkick:2.65, drunk_uppercut:2.35 };
     const range = isGrab ? 1.6 : (ranges[this.state] || (sweep ? 2.45 : (isSusanooPunch ? 2.85 : (isPunch ? 1.85 : 2.2))));
 
     const inFront = (this.facing === 1 && opponent.pos.x > this.pos.x) || (this.facing === -1 && opponent.pos.x < this.pos.x);
@@ -714,6 +782,11 @@ class Fighter3D {
       if (isSusanooPunch) {
         damage += 7;
         hitType = 'hit_heavy';
+      }
+      if (isDrunkMove) {
+        damage = this.state === 'drunk_uppercut' || this.state === 'drunk_spinkick' ? 18 : 14;
+        isUppercut = this.state === 'drunk_uppercut';
+        hitType = this.state === 'drunk_belly' ? 'hit_body' : 'hit_heavy';
       }
 
       if (sweep && !opponent.isBlocking) {

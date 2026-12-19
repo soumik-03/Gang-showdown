@@ -475,7 +475,73 @@ class HumanoidFighter3D {
       this.buildSharinganEyes();
     }
 
+    if (this.charId === 'candymal') {
+      this.buildUmangVatiProp();
+    }
+
     this.buildDizzyStars();
+  }
+
+  buildUmangVatiProp() {
+    if (!this.head || typeof THREE === 'undefined') return;
+    const propGroup = new THREE.Group();
+    propGroup.visible = false;
+
+    let packetTex = null;
+    if (typeof document !== 'undefined' && document.createElement && typeof THREE.CanvasTexture === 'function') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 100);
+      topGrad.addColorStop(0, '#c82d6b');
+      topGrad.addColorStop(0.45, '#e87f24');
+      topGrad.addColorStop(1, '#f4ba32');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, 256, 105);
+
+      ctx.fillStyle = '#0f2416';
+      ctx.fillRect(0, 96, 256, 108);
+
+      ctx.fillStyle = '#ffd138';
+      ctx.font = 'bold 54px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('उमंग', 128, 134);
+
+      ctx.fillStyle = '#f5f7f8';
+      ctx.font = 'bold 30px sans-serif';
+      ctx.fillText('वटी', 160, 178);
+
+      ctx.fillStyle = '#9c1b2d';
+      ctx.fillRect(0, 204, 256, 36);
+      ctx.fillStyle = '#d6dce0';
+      ctx.fillRect(0, 240, 256, 16);
+
+      packetTex = new THREE.CanvasTexture(c);
+      if (typeof THREE.sRGBEncoding !== 'undefined') packetTex.encoding = THREE.sRGBEncoding;
+    }
+
+    const packetMat = new THREE.MeshStandardMaterial({
+      ...(packetTex ? { map: packetTex } : { color: 0xe87f24 }),
+      roughness: 0.32,
+      metalness: 0.45
+    });
+    const packetMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.048), packetMat);
+    packetMesh.position.set(-0.22, -0.24, 0.36);
+    packetMesh.rotation.z = 0.22;
+    propGroup.add(packetMesh);
+
+    const goliMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.068, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0x265422, roughness: 0.42, metalness: 0.05 })
+    );
+    goliMesh.position.set(0.18, -0.20, 0.38);
+    propGroup.add(goliMesh);
+
+    this.umangPropGroup = propGroup;
+    this.umangPacket = packetMesh;
+    this.umangGoli = goliMesh;
+    this.head.add(propGroup);
   }
 
   buildSharinganEyes() {
@@ -899,6 +965,10 @@ class HumanoidFighter3D {
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
           this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
+        }
+        if (this.umangPropGroup && this.head && typeof this.head.add === 'function') {
+          this.umangPropGroup.position.set(0, 0.05, 0.04);
+          this.head.add(this.umangPropGroup);
         }
 
         this.morphTargetMeshes = [];
@@ -1911,15 +1981,37 @@ class HumanoidFighter3D {
     if (this.susanooGroup) this.susanooGroup.visible = false;
     if (this.superAura) this.superAura.visible = false;
     if (this.megaBlaster) this.megaBlaster.visible = false;
+    const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
     if (this.dizzyStars) {
-      const showStars = state === 'knockdown' && !!isDead;
+      const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy;
       this.dizzyStars.visible = showStars;
       if (showStars) {
-        this.dizzyStars.rotation.y += delta * 4.6;
+        this.dizzyStars.rotation.y += delta * (isDrunkFrenzy ? 6.4 : 4.6);
         this.dizzyStars.children.forEach((star, idx) => {
           star.rotation.y += delta * 5.2;
           star.position.y = Math.sin(this.animTime * 6 + idx * 2.1) * 0.045;
         });
+      }
+    }
+
+    if (this.umangPropGroup) {
+      const isEating = state === 'super_charge' && superType === 'umang_goli' && !isDead;
+      this.umangPropGroup.visible = isEating;
+      if (isEating) {
+        const eatP = Math.min(1, actionTime / 1.55);
+        if (this.umangPacket) {
+          this.umangPacket.rotation.y = Math.sin(this.animTime * 4) * 0.25;
+        }
+        if (this.umangGoli) {
+          const swallow = Math.max(0, Math.min(1, (eatP - 0.28) / 0.52));
+          this.umangGoli.position.set(
+            0.18 * (1 - swallow),
+            -0.20 + swallow * 0.08,
+            0.38 - swallow * 0.13
+          );
+          const sc = eatP > 0.80 ? Math.max(0.01, 1.0 - (eatP - 0.80) * 6.0) : 1.0;
+          if (this.umangGoli.scale && this.umangGoli.scale.setScalar) this.umangGoli.scale.setScalar(sc);
+        }
       }
     }
 
@@ -2771,6 +2863,17 @@ class HumanoidFighter3D {
         lHip.x = -0.46; rHip.x = -0.46; lKnee.x = 0.78; rKnee.x = 0.78;
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.54;
+      } else if (superType === 'umang_goli') {
+        // Eating the Umang Vati green bhaang goli pill right out of the packet!
+        const eatP = Math.min(1, actionTime / 1.55);
+        const gulpTilt = eatP > 0.72 ? (eatP - 0.72) / 0.28 : 0;
+        pelvisY = 1.42;
+        torsoRot.x = -0.10 - gulpTilt * 0.22; torsoRot.y = -facing * 0.10;
+        headRot.x = -0.12 - gulpTilt * 0.42;
+        lShoulder.x = -0.92; lShoulder.z = -0.12; lElbow.x = -1.25;
+        rShoulder.x = -1.28 - eatP * 0.42; rShoulder.z = 0.14; rElbow.x = -1.55 - eatP * 0.35;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.58;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -2850,6 +2953,17 @@ class HumanoidFighter3D {
         }
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.8;
+      } else if (superType === 'umang_goli') {
+        // Burp / hiccup head-back stagger as bhaang kicks in!
+        const kickIn = Math.sin(this.animTime * 18);
+        pelvisY = 1.32;
+        torsoRot.x = -0.32; torsoRot.z = kickIn * 0.18;
+        headRot.x = -0.48; headRot.z = -kickIn * 0.22;
+        lShoulder.x = -0.65; lShoulder.z = -0.75; lElbow.x = -0.85;
+        rShoulder.x = -0.65; rShoulder.z = 0.75; rElbow.x = -0.85;
+        lHip.x = -0.35; rHip.x = 0.28; lKnee.x = 0.58; rKnee.x = 0.45;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.68;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -2875,7 +2989,7 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08;
         lShoulder.x = -0.45; rShoulder.x = -0.45; lElbow.x = -1.3; rElbow.x = -1.3;
         lerpSpeed = 0.28;
-      } else if (superType === 'spicy_slam' || superType === 'candy_rush') {
+      } else if (superType === 'spicy_slam' || superType === 'candy_rush' || superType === 'umang_goli') {
         pelvisY = 1.18; torsoRot.x = 0.32; mPos.y = -0.10; headRot.x = 0.16;
         lShoulder.x = -0.35; rShoulder.x = -0.35; lElbow.x = -1.15; rElbow.x = -1.15;
         lerpSpeed = 0.26;
@@ -2883,6 +2997,78 @@ class HumanoidFighter3D {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
         lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;
       }
+    }
+    // -----------------------------------------------------------------
+    // 17. ABSURD DRUNKEN BHAANG FRENZY MOVES (12s NON-STOP RAMPAGE!)
+    // -----------------------------------------------------------------
+    else if (state === 'drunk_windmill') {
+      const spin = this.animTime * 15.0;
+      pelvisY = 1.38 + Math.abs(Math.sin(spin * 0.5)) * 0.08;
+      torsoRot.x = 0.18; torsoRot.z = Math.sin(spin * 0.4) * 0.28;
+      torsoRot.y = Math.cos(spin * 0.5) * 0.45;
+      lShoulder.x = spin; rShoulder.x = spin + Math.PI;
+      lShoulder.z = -0.45; rShoulder.z = 0.45;
+      lElbow.x = -0.45; rElbow.x = -0.45;
+      lHip.x = Math.sin(spin * 0.5) * 0.45; rHip.x = -Math.sin(spin * 0.5) * 0.45;
+      lKnee.x = 0.45; rKnee.x = 0.45;
+      mPos.x = facing * 0.38;
+      if (this.attackSpark) { this.attackSpark.visible = true; this.attackSpark.position.set(1.35 * facing, 1.72, 0.16); }
+      lerpSpeed = 0.85;
+    }
+    else if (state === 'drunk_belly') {
+      const p = Math.sin(Math.min(1, actionTime / 0.36) * Math.PI);
+      pelvisY = 1.34; mPos.x = facing * (0.2 + p * 0.72);
+      torsoRot.x = -0.52 * p; torsoRot.z = Math.sin(this.animTime * 8) * 0.18;
+      headRot.x = -0.25 * p;
+      lShoulder.x = 0.65 * p; lShoulder.z = -0.65; lElbow.x = -0.6;
+      rShoulder.x = 0.65 * p; rShoulder.z = 0.65; rElbow.x = -0.6;
+      lHip.x = -0.45 * p; rHip.x = 0.35 * p; lKnee.x = 0.6;
+      if (this.attackSpark) { this.attackSpark.visible = p > 0.45; this.attackSpark.position.set(1.4 * facing, 1.25, 0.2); }
+      lerpSpeed = 0.82;
+    }
+    else if (state === 'drunk_flurry') {
+      const alt = Math.sin(this.animTime * 28.0);
+      pelvisY = 1.36; mPos.x = facing * 0.36;
+      torsoRot.y = alt * 0.65; torsoRot.x = 0.20;
+      lShoulder.x = -1.25 - alt * 0.65; lElbow.x = -0.85 + alt * 0.65;
+      rShoulder.x = -1.25 + alt * 0.65; rElbow.x = -0.85 - alt * 0.65;
+      lShoulder.z = -0.35; rShoulder.z = 0.35;
+      lHip.x = -0.32; rHip.x = 0.28; lKnee.x = 0.48; rKnee.x = 0.42;
+      if (this.attackSpark) { this.attackSpark.visible = true; this.attackSpark.position.set(1.48 * facing, 1.78 + alt * 0.18, 0.16); }
+      lerpSpeed = 0.88;
+    }
+    else if (state === 'drunk_spinkick') {
+      const phase = Math.min(1, actionTime / 0.46);
+      pelvisY = 1.32; mPos.x = facing * (0.25 + Math.sin(phase * Math.PI) * 0.48);
+      mPos.y = Math.sin(phase * Math.PI) * 0.26;
+      mRot.y = phase * Math.PI * 2.0 * facing;
+      mRot.z = -0.28 * facing;
+      rHip.x = -1.65; rHip.z = -0.35; rKnee.x = 0.15;
+      lHip.x = 0.35; lKnee.x = 0.65;
+      lShoulder.x = -0.6; rShoulder.x = -0.6; lShoulder.z = -0.75; rShoulder.z = 0.75;
+      if (this.attackSpark) { this.attackSpark.visible = phase > 0.25 && phase < 0.82; this.attackSpark.position.set(1.55 * facing, 1.85, 0.16); }
+      lerpSpeed = 0.82;
+    }
+    else if (state === 'drunk_uppercut') {
+      const p = Math.sin(Math.min(1, actionTime / 0.40) * Math.PI);
+      pelvisY = 1.24 + p * 0.24; mPos.x = facing * (0.15 + p * 0.55); mPos.y = p * 0.62;
+      torsoRot.x = -0.36 * p; torsoRot.z = Math.sin(this.animTime * 10) * 0.25;
+      rShoulder.x = -2.55 * p; rElbow.x = -0.35;
+      lShoulder.x = -0.6; lShoulder.z = -0.65;
+      lHip.x = -0.45 * p; rHip.x = 0.35 * p;
+      if (this.attackSpark) { this.attackSpark.visible = p > 0.45; this.attackSpark.position.set(1.05 * facing, 2.35, 0.15); }
+      lerpSpeed = 0.82;
+    }
+
+    // Alcoholic Unsteady Sway Overlay across all idle/walk/attack poses during Umang Vati Overdrive!
+    if (isDrunkFrenzy && state !== 'knockdown') {
+      const wobble = Math.sin(this.animTime * 4.4);
+      const lurch = Math.cos(this.animTime * 2.9);
+      torsoRot.z += wobble * 0.24;
+      torsoRot.x += lurch * 0.15;
+      headRot.z += Math.sin(this.animTime * 6.2) * 0.22;
+      headRot.y += Math.cos(this.animTime * 3.7) * 0.18;
+      mRot.z += wobble * 0.08 * facing;
     }
 
     // Apply Lerping to Motion Group

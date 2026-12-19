@@ -49,6 +49,12 @@ class SuperAttackManager {
       release: run => this.releaseCandyRush(run),
       cleanup: run => { this.dispose(run.effect); this.dispose(run.candyStorm); }
     });
+    this.register('umang_goli', {
+      start: run => this.createUmangGoliCharge(run),
+      update: (run, delta, progress) => this.updateUmangGoliCharge(run, delta, progress),
+      release: run => this.releaseUmangGoli(run),
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -527,6 +533,86 @@ class SuperAttackManager {
     }
   }
 
+  createUmangGoliCharge(run) {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.46, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const goldRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.86, 0.055, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    );
+    goldRing.rotation.x = Math.PI / 2;
+    const herbRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.04, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+    );
+    herbRing.rotation.y = Math.PI / 3;
+    group.add(core, goldRing, herbRing);
+    group.userData.core = core;
+    group.userData.goldRing = goldRing;
+    group.userData.herbRing = herbRing;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateUmangGoliCharge(run, delta, progress) {
+    if (run.effect) {
+      const ox = run.owner.pos ? run.owner.pos.x : 0;
+      const oy = run.owner.pos ? run.owner.pos.y : 0;
+      run.effect.position.set(ox, oy + 1.5, 0.25);
+      const sc = run.released ? Math.max(0.05, 1.3 - (run.elapsed - run.sequence.charge) * 3.2) : (0.75 + progress * 0.55 + Math.sin(run.elapsed * 18) * 0.04);
+      run.effect.scale.setScalar(sc);
+      if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.z += delta * 5.5;
+      if (run.effect.userData.herbRing) run.effect.userData.herbRing.rotation.x += delta * 4.5;
+      if (!run.released && Math.random() < delta * 18) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 2.1, 0.3), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 3);
+      }
+    }
+    if (run.shockwave) {
+      const expand = 1 + Math.max(0, run.elapsed - run.sequence.charge) * 14;
+      run.shockwave.scale.setScalar(expand);
+      if (run.shockwave.material) run.shockwave.material.opacity = Math.max(0, 0.85 - Math.max(0, run.elapsed - run.sequence.charge) * 2.2);
+    }
+  }
+
+  releaseUmangGoli(run) {
+    const { definition: move, opponent, owner } = run;
+    const ox = owner.pos ? owner.pos.x : 0;
+    const oy = owner.pos ? owner.pos.y : 0;
+
+    if (typeof owner.startDrunkFrenzy === 'function') {
+      owner.startDrunkFrenzy(move.frenzyDuration || 12.0);
+    }
+
+    const shockwave = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.08, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    );
+    shockwave.rotation.x = Math.PI / 2;
+    shockwave.position.set(ox, oy + 1.2, 0.25);
+    this.game.scene3D.scene.add(shockwave);
+    run.shockwave = shockwave;
+
+    if (this.game.scene3D) {
+      const burstPos = new THREE.Vector3(ox, oy + 2.1, 0.25);
+      this.game.scene3D.spawn3DHitSparks(burstPos, 0x38d96c, 32);
+      this.game.scene3D.spawnImpactFlash(burstPos, 0xf5a623, 'UMANG VATI OVERDRIVE!!');
+      this.game.scene3D.triggerShake(0.55);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      window.soundEngine.playSuperHit();
+    }
+
+    // Close-range hiccup burp stagger if opponent is nearby as he swallows the goli
+    if (opponent && opponent.pos && Math.abs(opponent.pos.x - ox) <= 3.6) {
+      const blocked = opponent.isBlocking && move.blockable !== false;
+      opponent.takeDamage(blocked ? (move.blockDamage || 5) : 10, owner, false, false);
+      if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'drunk_tumble');
+    }
+  }
+
   createSpicySlamCharge(run) {
     const group = new THREE.Group();
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -632,6 +718,86 @@ class SuperAttackManager {
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createUmangGoliCharge(run) {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.46, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const goldRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.86, 0.055, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    );
+    goldRing.rotation.x = Math.PI / 2;
+    const herbRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.04, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+    );
+    herbRing.rotation.y = Math.PI / 3;
+    group.add(core, goldRing, herbRing);
+    group.userData.core = core;
+    group.userData.goldRing = goldRing;
+    group.userData.herbRing = herbRing;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateUmangGoliCharge(run, delta, progress) {
+    if (run.effect) {
+      const ox = run.owner.pos ? run.owner.pos.x : 0;
+      const oy = run.owner.pos ? run.owner.pos.y : 0;
+      run.effect.position.set(ox, oy + 1.5, 0.25);
+      const sc = run.released ? Math.max(0.05, 1.3 - (run.elapsed - run.sequence.charge) * 3.2) : (0.75 + progress * 0.55 + Math.sin(run.elapsed * 18) * 0.04);
+      run.effect.scale.setScalar(sc);
+      if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.z += delta * 5.5;
+      if (run.effect.userData.herbRing) run.effect.userData.herbRing.rotation.x += delta * 4.5;
+      if (!run.released && Math.random() < delta * 18) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 2.1, 0.3), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 3);
+      }
+    }
+    if (run.shockwave) {
+      const expand = 1 + Math.max(0, run.elapsed - run.sequence.charge) * 14;
+      run.shockwave.scale.setScalar(expand);
+      if (run.shockwave.material) run.shockwave.material.opacity = Math.max(0, 0.85 - Math.max(0, run.elapsed - run.sequence.charge) * 2.2);
+    }
+  }
+
+  releaseUmangGoli(run) {
+    const { definition: move, opponent, owner } = run;
+    const ox = owner.pos ? owner.pos.x : 0;
+    const oy = owner.pos ? owner.pos.y : 0;
+
+    if (typeof owner.startDrunkFrenzy === 'function') {
+      owner.startDrunkFrenzy(move.frenzyDuration || 12.0);
+    }
+
+    const shockwave = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.08, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    );
+    shockwave.rotation.x = Math.PI / 2;
+    shockwave.position.set(ox, oy + 1.2, 0.25);
+    this.game.scene3D.scene.add(shockwave);
+    run.shockwave = shockwave;
+
+    if (this.game.scene3D) {
+      const burstPos = new THREE.Vector3(ox, oy + 2.1, 0.25);
+      this.game.scene3D.spawn3DHitSparks(burstPos, 0x38d96c, 32);
+      this.game.scene3D.spawnImpactFlash(burstPos, 0xf5a623, 'UMANG VATI OVERDRIVE!!');
+      this.game.scene3D.triggerShake(0.55);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      window.soundEngine.playSuperHit();
+    }
+
+    // Close-range hiccup burp stagger if opponent is nearby as he swallows the goli
+    if (opponent && opponent.pos && Math.abs(opponent.pos.x - ox) <= 3.6) {
+      const blocked = opponent.isBlocking && move.blockable !== false;
+      opponent.takeDamage(blocked ? (move.blockDamage || 5) : 10, owner, false, false);
+      if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'drunk_tumble');
     }
   }
 
@@ -757,6 +923,86 @@ class SuperAttackManager {
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createUmangGoliCharge(run) {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.46, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const goldRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.86, 0.055, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    );
+    goldRing.rotation.x = Math.PI / 2;
+    const herbRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.04, 6, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+    );
+    herbRing.rotation.y = Math.PI / 3;
+    group.add(core, goldRing, herbRing);
+    group.userData.core = core;
+    group.userData.goldRing = goldRing;
+    group.userData.herbRing = herbRing;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateUmangGoliCharge(run, delta, progress) {
+    if (run.effect) {
+      const ox = run.owner.pos ? run.owner.pos.x : 0;
+      const oy = run.owner.pos ? run.owner.pos.y : 0;
+      run.effect.position.set(ox, oy + 1.5, 0.25);
+      const sc = run.released ? Math.max(0.05, 1.3 - (run.elapsed - run.sequence.charge) * 3.2) : (0.75 + progress * 0.55 + Math.sin(run.elapsed * 18) * 0.04);
+      run.effect.scale.setScalar(sc);
+      if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.z += delta * 5.5;
+      if (run.effect.userData.herbRing) run.effect.userData.herbRing.rotation.x += delta * 4.5;
+      if (!run.released && Math.random() < delta * 18) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.6, oy + 2.1, 0.3), Math.random() < 0.5 ? 0x38d96c : 0xf5a623, 3);
+      }
+    }
+    if (run.shockwave) {
+      const expand = 1 + Math.max(0, run.elapsed - run.sequence.charge) * 14;
+      run.shockwave.scale.setScalar(expand);
+      if (run.shockwave.material) run.shockwave.material.opacity = Math.max(0, 0.85 - Math.max(0, run.elapsed - run.sequence.charge) * 2.2);
+    }
+  }
+
+  releaseUmangGoli(run) {
+    const { definition: move, opponent, owner } = run;
+    const ox = owner.pos ? owner.pos.x : 0;
+    const oy = owner.pos ? owner.pos.y : 0;
+
+    if (typeof owner.startDrunkFrenzy === 'function') {
+      owner.startDrunkFrenzy(move.frenzyDuration || 12.0);
+    }
+
+    const shockwave = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.08, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38d96c, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    );
+    shockwave.rotation.x = Math.PI / 2;
+    shockwave.position.set(ox, oy + 1.2, 0.25);
+    this.game.scene3D.scene.add(shockwave);
+    run.shockwave = shockwave;
+
+    if (this.game.scene3D) {
+      const burstPos = new THREE.Vector3(ox, oy + 2.1, 0.25);
+      this.game.scene3D.spawn3DHitSparks(burstPos, 0x38d96c, 32);
+      this.game.scene3D.spawnImpactFlash(burstPos, 0xf5a623, 'UMANG VATI OVERDRIVE!!');
+      this.game.scene3D.triggerShake(0.55);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      window.soundEngine.playSuperHit();
+    }
+
+    // Close-range hiccup burp stagger if opponent is nearby as he swallows the goli
+    if (opponent && opponent.pos && Math.abs(opponent.pos.x - ox) <= 3.6) {
+      const blocked = opponent.isBlocking && move.blockable !== false;
+      opponent.takeDamage(blocked ? (move.blockDamage || 5) : 10, owner, false, false);
+      if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'drunk_tumble');
     }
   }
 
