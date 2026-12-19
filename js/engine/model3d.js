@@ -2895,6 +2895,11 @@ class HumanoidFighter3D {
     this.motionGroup.rotation.z += (mRot.z - this.motionGroup.rotation.z) * lerpSpeed;
 
     // Apply Lerping to Every Joint
+    if (this.charId === 'candymal') {
+      // Wide barrel chest/belly clearance so stocky arms don't clip into torso
+      lShoulder.z -= 0.14;
+      rShoulder.z += 0.14;
+    }
     const pelvisTargetY = pelvisY + (this.pelvisRestOffset || 0);
     if (this.pelvis) this.pelvis.position.y += (pelvisTargetY - this.pelvis.position.y) * lerpSpeed;
     this.lerpRot(j.torso, torsoRot, lerpSpeed);

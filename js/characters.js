@@ -207,7 +207,7 @@ window.CHARACTERS = [
     nickname: "Sugar Rush Tank",
     tagline: "105 kg teen powerhouse with a zip hoodie, cargo grit, and sweet avalanche fury.",
     avatar: "assets/avatars/candymal.svg",
-    modelPath: "assets/models/candymal.glb?v=1.1",
+    modelPath: "assets/models/candymal.glb?v=1.2",
     themeColor: "#32496d",
     combat: { speed: 4.8, jumpForce: 8.8 },
     body: { type: "candymal", primary: "#283447", secondary: "#576049", hat: "#6b4c35", glow: "#ff6bc9" },
