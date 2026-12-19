@@ -43,6 +43,12 @@ class SuperAttackManager {
       release: run => this.releaseSpicySlam(run),
       cleanup: run => { this.dispose(run.effect); this.dispose(run.geysers); }
     });
+    this.register('candy_rush', {
+      start: run => this.createCandyRushCharge(run),
+      update: (run, delta, progress) => this.updateCandyRushCharge(run, delta, progress),
+      release: run => this.releaseCandyRush(run),
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.candyStorm); }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -622,6 +628,131 @@ class SuperAttackManager {
       const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.0, 0.2);
       this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff4757, blocked ? 18 : 38);
       this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff4757, blocked ? 'BLOCKED!' : (move.impactLabel || 'TOO SPICY!!'));
+      this.game.scene3D.triggerShake(blocked ? 0.35 : 0.88);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createCandyRushCharge(run) {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.52, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff6bc9, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.88, 0.055, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x55e6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    ring.rotation.x = Math.PI / 2;
+    group.add(core, ring);
+
+    const candyColors = [0xff6bc9, 0x55e6ff, 0xffd32a, 0x7bed9f];
+    const candies = new THREE.Group();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 8, 6),
+        new THREE.MeshBasicMaterial({ color: candyColors[i % candyColors.length] })
+      );
+      orb.position.set(Math.cos(a) * 0.92, (i % 2 ? 0.25 : -0.2), Math.sin(a) * 0.5);
+      candies.add(orb);
+    }
+    group.add(candies);
+    group.userData.core = core;
+    group.userData.ring = ring;
+    group.userData.candies = candies;
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateCandyRushCharge(run, delta, progress) {
+    if (run.effect) {
+      const ox = run.owner.pos ? run.owner.pos.x : 0;
+      const oy = run.owner.pos ? run.owner.pos.y : 0;
+      run.effect.position.set(ox, oy + 1.35, 0.2);
+      const sc = run.released ? Math.max(0.05, 1.35 - (run.elapsed - run.sequence.charge) * 3.0) : (0.78 + progress * 0.7 + Math.sin(run.elapsed * 20) * 0.05);
+      run.effect.scale.setScalar(sc);
+      if (run.effect.userData.ring) run.effect.userData.ring.rotation.z += delta * 6.5;
+      if (run.effect.userData.candies) run.effect.userData.candies.rotation.y += delta * 5.2;
+      if (!run.released && Math.random() < delta * 22) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 0.8, oy + 1.5, 0.25), Math.random() < 0.5 ? 0xff6bc9 : 0x55e6ff, 3);
+      }
+    }
+    if (run.candyStorm) {
+      const dropProgress = Math.min(1, Math.max(0, run.elapsed - run.sequence.charge) / 0.25);
+      const meteor = run.candyStorm.userData.meteor;
+      if (meteor) {
+        meteor.position.y = Math.max(0.85, 5.4 - dropProgress * 4.55);
+        meteor.rotation.z += delta * 8;
+        meteor.rotation.x += delta * 6;
+      }
+      run.candyStorm.children.forEach(item => {
+        if (item.userData.isCandyChunk) {
+          item.position.x += delta * item.userData.vx;
+          item.position.y += delta * item.userData.vy;
+          item.userData.vy -= 18 * delta;
+          if (item.position.y < 0.16) {
+            item.position.y = 0.16;
+            item.userData.vy = Math.abs(item.userData.vy) * 0.55;
+          }
+          item.rotation.z += delta * 7;
+        }
+      });
+    }
+  }
+
+  releaseCandyRush(run) {
+    const { definition: move, opponent, owner } = run;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
+    const storm = new THREE.Group();
+
+    const meteor = new THREE.Group();
+    meteor.position.set(oppX, 5.4, 0.15);
+    const candyCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.85, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff6bc9 })
+    );
+    const sugarStripe = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.11, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0x55e6ff })
+    );
+    const sugarStripeTwo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.09, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd32a })
+    );
+    sugarStripeTwo.rotation.y = Math.PI / 2;
+    meteor.add(candyCore, sugarStripe, sugarStripeTwo);
+    storm.add(meteor);
+    storm.userData.meteor = meteor;
+
+    const palette = [0xff6bc9, 0x55e6ff, 0xffd32a, 0x7bed9f, 0xff4757];
+    for (let i = 0; i < 12; i++) {
+      const chunk = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18 + (i % 3) * 0.05, 8, 6),
+        new THREE.MeshBasicMaterial({ color: palette[i % palette.length] })
+      );
+      chunk.position.set(oppX + (Math.random() - 0.5) * 1.4, 1.2, 0.2 + (Math.random() - 0.5) * 0.6);
+      chunk.userData.isCandyChunk = true;
+      chunk.userData.vx = (Math.random() - 0.5) * 7.5;
+      chunk.userData.vy = 5.5 + Math.random() * 5.0;
+      storm.add(chunk);
+    }
+
+    this.game.scene3D.scene.add(storm);
+    run.candyStorm = storm;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 13)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 26) : (move.damage || 85), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'sugar_crash');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.1, 0.2);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff6bc9, blocked ? 18 : 38);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff6bc9, blocked ? 'BLOCKED!' : (move.impactLabel || 'SUGAR CRASH!!'));
       this.game.scene3D.triggerShake(blocked ? 0.35 : 0.88);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {

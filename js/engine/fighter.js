@@ -357,6 +357,7 @@ class Fighter3D {
       cyber_glitch: { vx: 7.8, vy: 6.2, timer: 1.05, bubble: 'MY RAM IS FULL!! 💻💀' },
       gps_bounce: { vx: 6.8, vy: 9.6, timer: 1.15, bubble: 'WRONG TURN!! 📍😵' },
       spicy_launch: { vx: 9.2, vy: 9.0, timer: 1.2, bubble: 'TOO SPICY!! 🌶️😭' },
+      sugar_crash: { vx: 11.2, vy: 8.8, timer: 1.2, bubble: 'TOO SWEET!! 🍭💥' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     const profile = launchProfiles[reaction];

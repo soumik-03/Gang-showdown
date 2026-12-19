@@ -200,6 +200,24 @@ window.CHARACTERS = [
       blockDamage: 8, tickDamage: 6, tickInterval: 0.55, duration: 3.6, range: 14.0, blockable: true,
       cinematic: { charge: 1.12, flight: 0.85, recovery: 0.85, zoom: 1.16 }
     }
+  },
+  {
+    id: "candymal",
+    name: "Candy MAL",
+    nickname: "Sugar Rush Tank",
+    tagline: "105 kg teen powerhouse with a zip hoodie, cargo grit, and sweet avalanche fury.",
+    avatar: "assets/avatars/candymal.svg",
+    modelPath: "assets/models/candymal.glb?v=1.0",
+    themeColor: "#32496d",
+    combat: { speed: 4.8, jumpForce: 8.8 },
+    body: { type: "candymal", primary: "#283447", secondary: "#576049", hat: "#6b4c35", glow: "#ff6bc9" },
+    quotes: { intro: "Wait till you taste the Sugar Rush!", super: "CANDY CRASH AVALANCHE!!", win: "Never underestimate the snack boss!", roast: "Bro folded faster than a candy wrapper." },
+    superMove: {
+      id: "candymal_sugar_rush", name: "SUGAR RUSH AVALANCHE", shout: "CANDY CRASH AVALANCHE!! 🍭💥",
+      type: "candy_rush", category: "heavy_crash", auraColor: "#ff6bc9", damage: 85,
+      blockDamage: 26, range: 13.0, blockable: true, reaction: "sugar_crash", impactLabel: "SUGAR CRASH!!",
+      cinematic: { charge: 1.15, flight: 0.92, recovery: 0.82, zoom: 1.14 }
+    }
   }
 ];
 

@@ -579,6 +579,22 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(t3.health, 220 - 86);
   assert.ok(t3.vel.x > 8 && t3.vel.y > 8, 'spicy slam launches victim across arena');
   m3.finish(true);
+
+  // 4. Candy MAL Sugar Rush Avalanche
+  const game4 = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const m4 = new Manager(game4);
+  const candy = new Fighter(scene, {
+    id: 'candymal', name: 'Candy MAL',
+    superMove: { type: 'candy_rush', damage: 85, blockDamage: 26, range: 13, blockable: true, reaction: 'sugar_crash', cinematic: { charge: 0.1, flight: 0.2, recovery: 0.2 } }
+  }, 0);
+  const t4 = fighter(3, false); candy.superMeter = 100;
+  assert.equal(m4.start(candy, t4), true);
+  assert.ok(m4.active.effect, 'candy rush charge effect created');
+  m4.update(0.1);
+  assert.ok(m4.active.candyStorm, 'candy rush releases sugar meteor and candy chunks');
+  assert.equal(t4.health, 220 - 85);
+  assert.ok(t4.vel.x > 9 && t4.vel.y > 8, 'candy rush launches victim with sugar crash reaction');
+  m4.finish(true);
 }
 
 // Verify 7.5-head cel-shaded anime Goku & Itachi construction, curved hair shells, toon shader & BackSide ink outlines.
@@ -718,9 +734,15 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(itachiJson.skins[0].joints.length, 41, 'expected 41 skeleton bones (Humanoid + 8 Cloak + 4 Ponytail/Headband + Seal Fingers/Thumbs)');
   assert.equal(itachiJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Cloak D/N/R)');
 
+  const candyJson = parseGlbJson('assets/models/candymal.glb');
+  const candyTris = candyJson.meshes.reduce((acc, m) => acc + (candyJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(candyTris >= 16500 && candyTris <= 20000, `expected ~18k triangles in candymal.glb, got ${candyTris}`);
+  assert.equal(candyJson.skins[0].joints.length, 25, 'expected 25 skeleton bones (Humanoid + Hoodie Flaps + Finger Curl)');
+  assert.equal(candyJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Outfit D/N/R)');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('itachi') ? itachiJson : gokuJson;
+      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : gokuJson);
       const rootNode = new AnimeGroup();
       const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
       boneNames.forEach(bn => {
@@ -803,6 +825,24 @@ function step(actor, opponent, count, delta = 0.05) {
   itachiRigged.updateAnimation('punch_3', 1, 0.05, 0.16, 'amaterasu', 'idle', false, { vx: 0, vy: 0, susanoo: true, susanooPunch: true, susanooTimeLeft: 3.5 });
   assert.equal(itachiRigged.susanooGroup.visible, true, 'Susanoo spectral punch rig must activate cleanly on punch_3 susanoo proc');
   assert.ok(itachiRigged.susanooArm.position.x > 0.5, 'Susanoo arm must surge forward during strike');
+
+  // Verify assets/models/candymal.glb loads cleanly into 7 PBR meshes, grounded sneakers (offset 0.03), & swaying hoodie flaps
+  const candyRigged = new AnimeModel(animeScene, { id: 'candymal', color: '#32496d', modelPath: 'assets/models/candymal.glb?v=1.0' });
+  assert.equal(candyRigged.hasSkinnedGlb, true, 'candymal must bind skinned candymal.glb skeleton');
+  assert.equal(candyRigged.pelvisRestOffset, 0.03, 'candymal 162cm proportions must use pelvisRestOffset 0.03');
+
+  const candyMeshes = {};
+  candyRigged.meshParts.forEach(m => { candyMeshes[m.name] = m; });
+  assert.ok(candyMeshes.Candy_Skin.material instanceof PhysicalMaterial && candyMeshes.Candy_Skin.material.roughness === 0.45, 'Candy MAL skin must use PBR PhysicalMaterial');
+  assert.ok(candyMeshes.Candy_Face_Eyes.material instanceof PhysicalMaterial && candyMeshes.Candy_Face_Eyes.material.clearcoat === 1.0, 'Candy MAL eyes must use glossy clearcoat 1.0 PBR');
+  assert.equal(candyMeshes.Candy_Hair.material.alphaTest, 0.5, 'Candy MAL hair must set alphaTest 0.5');
+  assert.equal(candyMeshes.Candy_Hoodie_Cloth.material.roughness, 0.85, 'Candy MAL hoodie cloth must use roughness 0.85');
+  assert.equal(candyMeshes.Candy_Cargo_Pants.material.roughness, 0.85, 'Candy MAL cargo pants must use roughness 0.85');
+  assert.equal(candyMeshes.Candy_Sneakers.material.roughness, 0.55, 'Candy MAL sneakers must use roughness 0.55');
+  assert.equal(candyMeshes.Candy_Metal.material.metalness, 0.85, 'Candy MAL zippers must use brushed metalness 0.85');
+  assert.equal(candyRigged.candyHoodieFlaps.length, 2, 'Candy MAL must bind both hoodie flap cloth bones');
+  candyRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'candy_rush', 'idle', false, { vx: 4.0, vy: 0 });
+  assert.ok(Math.abs(candyRigged.candyHoodieFlaps[0].rotation.x) > 0.01, 'Candy MAL open hoodie flaps must sway during movement');
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {

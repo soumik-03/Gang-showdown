@@ -64,8 +64,8 @@ class HumanoidFighter3D {
     this.buildCombatVFX();
     if (this.charId === 'itachi') this.buildSusanooRig();
 
-    // Load high-detail 22k-26.5k-tri rigged 7.5-head .glb models (Goku & Itachi) when available
-    if ((this.charId === 'goku' || this.charId === 'itachi') && this.config.modelPath) {
+    // Load high-detail rigged .glb models (Goku, Itachi & Candy MAL) when available
+    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal') && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
   }
@@ -201,7 +201,7 @@ class HumanoidFighter3D {
         skinning: isSkinned,
         ...sharedMaps
       });
-    } else if (label.includes('boot') || label.includes('wrist') || label.includes('shoe') || label.includes('obi') || label.includes('belt')) {
+    } else if (label.includes('boot') || label.includes('wrist') || label.includes('shoe') || label.includes('sneaker') || label.includes('obi') || label.includes('belt')) {
       pbrMat = new StandardCtor({
         color: baseColor,
         roughness: 0.55,
@@ -417,6 +417,7 @@ class HumanoidFighter3D {
     else if (this.charId === 'itachi') auraColor = 0x682941;
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
+    else if (this.charId === 'candymal') auraColor = 0xff6bc9;
 
     this.auraLight = new THREE.PointLight(auraColor, 1.2, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
@@ -810,10 +811,12 @@ class HumanoidFighter3D {
         if (obj.isBone && obj.name) bonesByName[obj.name] = obj;
       });
 
-      // Skinned humanoid armature path (goku.glb: 22.9k-tri rigged 7.5-head cel-shaded mesh)
+      // Skinned humanoid armature path (goku.glb, itachi.glb, candymal.glb)
       if (bonesByName.Hips) {
         this.hasSkinnedGlb = true;
-        this.pelvisRestOffset = 0.17; // Hips rest y=1.62 vs procedural base 1.45 -> feet grounded at y=0
+        this.pelvisRestOffset = (bonesByName.Hips.position && bonesByName.Hips.position.y > 0.5)
+          ? (bonesByName.Hips.position.y - 1.45)
+          : (this.charId === 'candymal' ? 0.03 : 0.17);
         if (this.pelvis && this.pelvis.parent) this.pelvis.parent.remove(this.pelvis);
         this.meshParts = [];
         this.gokuHairMat = null;
@@ -844,6 +847,7 @@ class HumanoidFighter3D {
           'Hair_Crown_01', 'Hair_LeftUpper_02', 'Hair_LeftLower_03',
           'Hair_Right_04', 'Hair_Back_05', 'Hair_Bangs_06'
         ].map(n => bonesByName[n]).filter(Boolean);
+        this.candyHoodieFlaps = [bonesByName.Hoodie_Flap_L, bonesByName.Hoodie_Flap_R].filter(Boolean);
 
         // Wire Itachi Uchiha cloak, sleeve flare, ponytail, headband tail & dual-seal finger bones
         this.itachiCloakSkirtBones = [
@@ -893,7 +897,7 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, this.charId === 'itachi' ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
 
@@ -1047,6 +1051,8 @@ class HumanoidFighter3D {
       skinCol = 0xd99262; clothCol1 = 0xe85000; clothCol2 = 0xe85000; shoeCol = 0x162e61; hairCol = 0x101014;
     } else if (this.charId === 'itachi') {
       skinCol = 0xf3cab2; clothCol1 = 0x17171f; clothCol2 = 0x24242f; shoeCol = 0x14141c; hairCol = 0x15141b;
+    } else if (this.charId === 'candymal') {
+      skinCol = 0xf2c2a2; clothCol1 = 0x283447; clothCol2 = 0x576049; shoeCol = 0x2d3b55; hairCol = 0x6b4c35;
     }
 
     const isGoku = this.charId === 'goku';
@@ -2112,6 +2118,17 @@ class HumanoidFighter3D {
         rightHandMode = 'seal';
         leftHandMode = 'relax';
         lerpSpeed = 0.45;
+      } else if (this.charId === 'candymal') {
+        // Candy MAL: Heavyweight chest thump + wide grounded brawler stance
+        const bounce = Math.sin(introProgress * Math.PI * 3.0);
+        pelvisY = 1.36 + Math.max(0, bounce) * 0.04;
+        torsoRot.x = 0.12; torsoRot.y = isFwdLeadL ? 0.24 : -0.24;
+        headRot.y = isFwdLeadL ? -0.18 : 0.18;
+        lShoulder.x = -0.85; lShoulder.z = -0.35; lElbow.x = -1.65;
+        rShoulder.x = -0.92 + Math.abs(bounce) * 0.25; rShoulder.z = 0.22; rElbow.x = -1.78;
+        lHip.x = -0.26; lKnee.x = 0.44; rHip.x = 0.24; rKnee.x = 0.42;
+        if (this.auraLight) this.auraLight.intensity = 2.4;
+        lerpSpeed = 0.46;
       }
     }
     // -----------------------------------------------------------------
@@ -2959,6 +2976,13 @@ class HumanoidFighter3D {
         const powerFlutter = (state === 'super_charge' || state === 'super_attack') ? Math.sin(this.animTime * 22 + idx) * 0.08 : 0;
         const motionLag = velDragZ * 0.15 + Math.sin(this.animTime * 4.8 + idx * 0.9) * 0.025;
         hb.rotation.z += (motionLag + powerFlutter - hb.rotation.z) * 0.2;
+      });
+    }
+    if (this.candyHoodieFlaps && this.candyHoodieFlaps.length) {
+      this.candyHoodieFlaps.forEach((flap, idx) => {
+        const openSwing = (isMoving ? 0.18 : 0.04) + Math.sin(this.animTime * 4.8 + idx) * 0.045;
+        flap.rotation.x += (openSwing + sashSwingX * 0.35 - flap.rotation.x) * 0.2;
+        flap.rotation.z += ((idx === 0 ? -0.06 : 0.06) + velDragZ * 0.25 - flap.rotation.z) * 0.2;
       });
     }
     if (this.itachiCoatFlaps && this.itachiCoatFlaps.length) {

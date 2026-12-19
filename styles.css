@@ -136,7 +136,8 @@ body {
   flex-direction: column;
   width: 90%;
   max-width: 1000px;
-  height: 85%;
+  max-height: 92vh;
+  overflow-y: auto;
   justify-content: space-between;
 }
 
