@@ -218,6 +218,24 @@ window.CHARACTERS = [
       blockDamage: 5, frenzyDuration: 13.0, reaction: "drunk_tumble", impactLabel: "HIC!! BHANG PUNCH!",
       cinematic: { charge: 4.45, flight: 0.38, recovery: 0.30, zoom: 1.18 }
     }
+  },
+  {
+    id: "fuzan",
+    name: "FUZAN MISTISUJI",
+    nickname: "The Bengali Cyclone",
+    tagline: "170 cm indigo panjabi brawler bringing curly-haired agility, denim grit, and Mishti Monsoon fury.",
+    avatar: "assets/avatars/fuzan.svg?v=1.0",
+    modelPath: "assets/models/fuzan.glb?v=1.0",
+    themeColor: "#3b82f6",
+    combat: { speed: 5.5, jumpForce: 9.5 },
+    body: { type: "fuzan", primary: "#243963", secondary: "#344662", hat: "#201814", glow: "#fbbf24" },
+    quotes: { intro: "Adda time over — ready for the Mishti Monsoon?", super: "MISTI MONSOON CYCLONE!! 🌀⚡", win: "Too sweet, too fast — Mishti Mistisuji style!", roast: "Caught in the cyclone before you even blinked." },
+    superMove: {
+      id: "fuzan_misti_cyclone", name: "MISTI MONSOON CYCLONE", shout: "MISTI MONSOON CYCLONE!! 🌀⚡",
+      type: "misti_cyclone", category: "cyclone_rush", auraColor: "#3b82f6", damage: 82,
+      blockDamage: 24, range: 14.0, reaction: "cyclone_launch", impactLabel: "MISTI MONSOON!! 🌀",
+      cinematic: { charge: 1.15, flight: 0.88, recovery: 0.72, zoom: 1.14 }
+    }
   }
 ];
 

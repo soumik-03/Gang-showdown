@@ -64,8 +64,8 @@ class HumanoidFighter3D {
     this.buildCombatVFX();
     if (this.charId === 'itachi') this.buildSusanooRig();
 
-    // Load high-detail rigged .glb models (Goku, Itachi & Candy MAL) when available
-    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal') && this.config.modelPath) {
+    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL & Fuzan Mistisuji) when available
+    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan') && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
   }
@@ -236,7 +236,16 @@ class HumanoidFighter3D {
         skinning: isSkinned,
         ...sharedMaps
       });
-    } else if (label.includes('boot') || label.includes('wrist') || label.includes('shoe') || label.includes('sneaker') || label.includes('obi') || label.includes('belt')) {
+    } else if (label.includes('accessories')) {
+      pbrMat = new StandardCtor({
+        color: baseColor,
+        roughness: 0.35,
+        metalness: 0.55,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('boot') || label.includes('wrist') || label.includes('shoe') || label.includes('sneaker') || label.includes('obi') || label.includes('belt') || label.includes('sandal')) {
       pbrMat = new StandardCtor({
         color: baseColor,
         roughness: 0.55,
@@ -453,6 +462,7 @@ class HumanoidFighter3D {
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
     else if (this.charId === 'candymal') auraColor = 0xff6bc9;
+    else if (this.charId === 'fuzan') auraColor = 0x3b82f6;
 
     this.auraLight = new THREE.PointLight(auraColor, 1.2, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
@@ -912,7 +922,7 @@ class HumanoidFighter3D {
         if (obj.isBone && obj.name) bonesByName[obj.name] = obj;
       });
 
-      // Skinned humanoid armature path (goku.glb, itachi.glb, candymal.glb)
+      // Skinned humanoid armature path (goku.glb, itachi.glb, candymal.glb, fuzan.glb)
       if (bonesByName.Hips) {
         this.hasSkinnedGlb = true;
         this.pelvisRestOffset = (bonesByName.Hips.position && bonesByName.Hips.position.y > 0.5)
@@ -949,6 +959,7 @@ class HumanoidFighter3D {
           'Hair_Right_04', 'Hair_Back_05', 'Hair_Bangs_06'
         ].map(n => bonesByName[n]).filter(Boolean);
         this.candyHoodieFlaps = [bonesByName.Hoodie_Flap_L, bonesByName.Hoodie_Flap_R].filter(Boolean);
+        this.fuzanKurtaFlaps = [bonesByName.Kurta_Flap_L, bonesByName.Kurta_Flap_R].filter(Boolean);
 
         // Wire Itachi Uchiha cloak, sleeve flare, ponytail, headband tail & dual-seal finger bones
         this.itachiCloakSkirtBones = [
@@ -998,7 +1009,7 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
         if (this.umangPropGroup && this.head && typeof this.head.add === 'function') {
@@ -1158,6 +1169,8 @@ class HumanoidFighter3D {
       skinCol = 0xf3cab2; clothCol1 = 0x17171f; clothCol2 = 0x24242f; shoeCol = 0x14141c; hairCol = 0x15141b;
     } else if (this.charId === 'candymal') {
       skinCol = 0xcc9872; clothCol1 = 0x283447; clothCol2 = 0x576049; shoeCol = 0x2d3b55; hairCol = 0x1e1714;
+    } else if (this.charId === 'fuzan') {
+      skinCol = 0xa46c4a; clothCol1 = 0x243963; clothCol2 = 0x344662; shoeCol = 0x6e472b; hairCol = 0x201814;
     }
 
     const isGoku = this.charId === 'goku';
@@ -2271,6 +2284,18 @@ class HumanoidFighter3D {
         lHip.x = -0.26; lKnee.x = 0.44; rHip.x = 0.24; rKnee.x = 0.42;
         if (this.auraLight) this.auraLight.intensity = 2.4;
         lerpSpeed = 0.46;
+      } else if (this.charId === 'fuzan') {
+        // Fuzan Mistisuji: Sleek Bengali martial crouch + indigo Panjabi sleeve adjust
+        const cuffPull = Math.sin(introProgress * Math.PI * 2.0);
+        pelvisY = 1.44;
+        torsoRot.x = 0.08; torsoRot.y = isFwdLeadL ? 0.28 : -0.28;
+        headRot.y = isFwdLeadL ? -0.22 : 0.22; headRot.x = 0.04;
+        lShoulder.x = -0.88 - Math.max(0, cuffPull) * 0.18; lShoulder.z = -0.22; lElbow.x = -1.72;
+        rShoulder.x = -0.96 + Math.max(0, -cuffPull) * 0.18; rShoulder.z = 0.22; rElbow.x = -1.68;
+        lHip.x = -0.28; lKnee.x = 0.46; rHip.x = 0.28; rKnee.x = 0.44;
+        leftHandMode = 'open'; rightHandMode = 'fist';
+        if (this.auraLight) this.auraLight.intensity = 2.3;
+        lerpSpeed = 0.48;
       }
     }
     // -----------------------------------------------------------------
@@ -2989,6 +3014,16 @@ class HumanoidFighter3D {
         rShoulder.x = -1.05 - liftT * 0.65; rShoulder.z = 0.05; rElbow.x = -1.40 - liftT * 0.48;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.58;
+      } else if (superType === 'misti_cyclone') {
+        // Fuzan Mistisuji: Coiled Monsoon Cyclone windup — crossed indigo arms + low coiled knee stance
+        const spinCharge = Math.sin(this.animTime * 18) * 0.04;
+        pelvisY = 1.32; mPos.y = Math.abs(spinCharge) * 0.8;
+        torsoRot.x = 0.20; torsoRot.y = -facing * 0.45; headRot.y = facing * 0.35; headRot.x = -0.14;
+        lShoulder.x = -1.05; lShoulder.z = 0.38; lElbow.x = -1.55;
+        rShoulder.x = -1.05; rShoulder.z = -0.38; rElbow.x = -1.55;
+        lHip.x = -0.45; rHip.x = 0.35; lKnee.x = 0.72; rKnee.x = 0.55;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.62;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -3079,6 +3114,20 @@ class HumanoidFighter3D {
         lHip.x = -0.35; rHip.x = 0.28; lKnee.x = 0.58; rKnee.x = 0.45;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.68;
+      } else if (superType === 'misti_cyclone') {
+        // Spinning Monsoon Hurricane Kick + Dual Palm Gale Release!
+        const cycT = Math.min(1, actionTime / 0.42);
+        const spinArc = cycT * Math.PI * 2.0;
+        pelvisY = 1.38 + Math.sin(cycT * Math.PI) * 0.38;
+        mPos.x = facing * (0.28 + Math.sin(cycT * Math.PI) * 0.45);
+        mRot.y = facing * spinArc * 0.65;
+        torsoRot.x = 0.18; torsoRot.y = facing * 0.42;
+        headRot.x = -0.15; headRot.y = -facing * 0.22;
+        lShoulder.x = -1.52; lShoulder.z = -0.62; lElbow.x = -0.18;
+        rShoulder.x = -1.52; rShoulder.z = 0.62; rElbow.x = -0.18;
+        lHip.x = -0.85; rHip.x = 0.38; lKnee.x = 0.15; rKnee.x = 0.68;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.85;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -3108,6 +3157,10 @@ class HumanoidFighter3D {
         pelvisY = 1.18; torsoRot.x = 0.32; mPos.y = -0.10; headRot.x = 0.16;
         lShoulder.x = -0.35; rShoulder.x = -0.35; lElbow.x = -1.15; rElbow.x = -1.15;
         lerpSpeed = 0.26;
+      } else if (superType === 'misti_cyclone') {
+        pelvisY = 1.40; torsoRot.x = 0.10; headRot.x = 0.06;
+        lShoulder.x = -0.58; rShoulder.x = -0.58; lElbow.x = -1.35; rElbow.x = -1.35;
+        lerpSpeed = 0.3;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
         lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;
@@ -3314,6 +3367,16 @@ class HumanoidFighter3D {
         const openSwing = (isMoving ? 0.18 : 0.04) + Math.sin(this.animTime * 4.8 + idx) * 0.045;
         flap.rotation.x += (openSwing + sashSwingX * 0.35 - flap.rotation.x) * 0.2;
         flap.rotation.z += ((idx === 0 ? -0.06 : 0.06) + velDragZ * 0.25 - flap.rotation.z) * 0.2;
+      });
+    }
+    if (this.fuzanKurtaFlaps && this.fuzanKurtaFlaps.length) {
+      const kneeKick = Math.max(0, j.leftHip ? -j.leftHip.rotation.x : 0, j.rightHip ? -j.rightHip.rotation.x : 0);
+      this.fuzanKurtaFlaps.forEach((flap, idx) => {
+        const wave = Math.sin(this.animTime * 5.2 + idx * 1.1) * 0.045;
+        const flareX = (isMoving ? 0.22 : 0.04) + (state === 'super_charge' || state === 'super_attack' ? 0.25 : 0) + kneeKick * 0.55;
+        const targetX = (idx === 0 ? flareX : -flareX * 0.72) + sashSwingX * 0.32 + wave;
+        flap.rotation.x += (targetX - flap.rotation.x) * 0.25;
+        flap.rotation.z += (velDragZ * 0.22 - flap.rotation.z) * 0.2;
       });
     }
     if (this.itachiCoatFlaps && this.itachiCoatFlaps.length) {
