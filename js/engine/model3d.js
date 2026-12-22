@@ -161,7 +161,41 @@ class HumanoidFighter3D {
     const PhysicalCtor = canPhysical ? THREE.MeshPhysicalMaterial : StandardCtor;
 
     let pbrMat;
-    if (label.includes('eye') || label.includes('face_detail')) {
+    if (label.includes('lens') || (srcMat && srcMat.transparent)) {
+      pbrMat = new PhysicalCtor({
+        color: baseColor,
+        roughness: 0.05,
+        metalness: 0.08,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        transparent: true,
+        opacity: (srcMat && typeof srcMat.opacity === 'number') ? srcMat.opacity : 0.16,
+        depthWrite: false,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('glasses')) {
+      pbrMat = new PhysicalCtor({
+        color: baseColor,
+        roughness: 0.18,
+        metalness: 0.06,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('beard')) {
+      pbrMat = new StandardCtor({
+        color: baseColor,
+        roughness: 0.82,
+        metalness: 0.0,
+        side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+        skinning: isSkinned,
+        ...sharedMaps
+      });
+    } else if (label.includes('eye') || label.includes('face_detail')) {
       pbrMat = new PhysicalCtor({
         color: baseColor,
         roughness: 0.05,
@@ -1122,7 +1156,7 @@ class HumanoidFighter3D {
     } else if (this.charId === 'itachi') {
       skinCol = 0xf3cab2; clothCol1 = 0x17171f; clothCol2 = 0x24242f; shoeCol = 0x14141c; hairCol = 0x15141b;
     } else if (this.charId === 'candymal') {
-      skinCol = 0xf2c2a2; clothCol1 = 0x283447; clothCol2 = 0x576049; shoeCol = 0x2d3b55; hairCol = 0x6b4c35;
+      skinCol = 0xcc9872; clothCol1 = 0x283447; clothCol2 = 0x576049; shoeCol = 0x2d3b55; hairCol = 0x1e1714;
     }
 
     const isGoku = this.charId === 'goku';
