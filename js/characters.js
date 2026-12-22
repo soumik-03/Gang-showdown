@@ -225,7 +225,7 @@ window.CHARACTERS = [
     nickname: "The Imposter Brahmin",
     tagline: "170 cm indigo panjabi brawler hiding curly-haired agility behind a deceptive sacred mantra.",
     avatar: "assets/avatars/fuzan.svg?v=1.0",
-    modelPath: "assets/models/fuzan.glb?v=1.2",
+    modelPath: "assets/models/fuzan.glb?v=1.3",
     brahminModelPath: "assets/models/fuzan_brahmin.glb?v=1.2",
     themeColor: "#3b82f6",
     combat: { speed: 5.5, jumpForce: 9.5 },

@@ -214,10 +214,10 @@ class HumanoidFighter3D {
       const isBrahmin = label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: isBrahmin ? 0.74 : (isFuzan ? 0.65 : 0.45),
+        roughness: isBrahmin ? 0.74 : (isFuzan ? 0.72 : 0.45),
         metalness: 0.0,
-        clearcoat: isBrahmin ? 0.0 : ((isCandy || isFuzan) ? 0.02 : 0.15),
-        clearcoatRoughness: isBrahmin ? 0.8 : ((isCandy || isFuzan) ? 0.7 : 0.4),
+        clearcoat: (isBrahmin || isFuzan) ? 0.0 : (isCandy ? 0.02 : 0.15),
+        clearcoatRoughness: (isBrahmin || isFuzan) ? 0.8 : (isCandy ? 0.7 : 0.4),
         skinning: isSkinned,
         ...sharedMaps
       });
