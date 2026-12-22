@@ -225,7 +225,7 @@ window.CHARACTERS = [
     nickname: "The Bengali Cyclone",
     tagline: "170 cm indigo panjabi brawler bringing curly-haired agility, denim grit, and Mishti Monsoon fury.",
     avatar: "assets/avatars/fuzan.svg?v=1.0",
-    modelPath: "assets/models/fuzan.glb?v=1.0",
+    modelPath: "assets/models/fuzan.glb?v=1.1",
     themeColor: "#3b82f6",
     combat: { speed: 5.5, jumpForce: 9.5 },
     body: { type: "fuzan", primary: "#243963", secondary: "#344662", hat: "#201814", glow: "#fbbf24" },

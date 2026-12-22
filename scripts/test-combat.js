@@ -884,7 +884,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(fuzanRigged.hasSkinnedGlb, true, 'fuzan must bind skinned fuzan.glb skeleton');
   const fuzanMeshes = {};
   fuzanRigged.meshParts.forEach(m => { fuzanMeshes[m.name] = m; });
-  assert.ok(fuzanMeshes.Fuzan_Skin.material instanceof PhysicalMaterial && fuzanMeshes.Fuzan_Skin.material.roughness === 0.45, 'Fuzan skin must use PBR PhysicalMaterial');
+  assert.ok(fuzanMeshes.Fuzan_Skin.material instanceof PhysicalMaterial && fuzanMeshes.Fuzan_Skin.material.roughness === 0.65, 'Fuzan skin must use matte-warm PBR PhysicalMaterial');
   assert.ok(fuzanMeshes.Fuzan_Face_Eyes.material instanceof PhysicalMaterial && fuzanMeshes.Fuzan_Face_Eyes.material.clearcoat === 1.0, 'Fuzan eyes must use glossy clearcoat 1.0 PBR');
   assert.equal(fuzanMeshes.Fuzan_Hair.material.alphaTest, 0.5, 'Fuzan curly hair must set alphaTest 0.5');
   assert.equal(fuzanMeshes.Fuzan_Panjabi_Cloth.material.roughness, 0.85, 'Fuzan indigo Panjabi cloth must use roughness 0.85');

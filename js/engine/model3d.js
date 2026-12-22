@@ -207,12 +207,13 @@ class HumanoidFighter3D {
       });
     } else if (label.includes('skin')) {
       const isCandy = this.charId === 'candymal';
+      const isFuzan = this.charId === 'fuzan';
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: 0.45,
+        roughness: isFuzan ? 0.65 : 0.45,
         metalness: 0.0,
-        clearcoat: isCandy ? 0.03 : 0.15,
-        clearcoatRoughness: isCandy ? 0.65 : 0.4,
+        clearcoat: (isCandy || isFuzan) ? 0.02 : 0.15,
+        clearcoatRoughness: (isCandy || isFuzan) ? 0.7 : 0.4,
         skinning: isSkinned,
         ...sharedMaps
       });
@@ -3117,15 +3118,15 @@ class HumanoidFighter3D {
       } else if (superType === 'misti_cyclone') {
         // Spinning Monsoon Hurricane Kick + Dual Palm Gale Release!
         const cycT = Math.min(1, actionTime / 0.42);
-        const spinArc = cycT * Math.PI * 2.0;
-        pelvisY = 1.38 + Math.sin(cycT * Math.PI) * 0.38;
-        mPos.x = facing * (0.28 + Math.sin(cycT * Math.PI) * 0.45);
-        mRot.y = facing * spinArc * 0.65;
-        torsoRot.x = 0.18; torsoRot.y = facing * 0.42;
-        headRot.x = -0.15; headRot.y = -facing * 0.22;
-        lShoulder.x = -1.52; lShoulder.z = -0.62; lElbow.x = -0.18;
-        rShoulder.x = -1.52; rShoulder.z = 0.62; rElbow.x = -0.18;
-        lHip.x = -0.85; rHip.x = 0.38; lKnee.x = 0.15; rKnee.x = 0.68;
+        const spinArc = Math.sin(cycT * Math.PI);
+        pelvisY = 1.38 + spinArc * 0.36;
+        mPos.x = facing * (0.28 + spinArc * 0.42);
+        mRot.y = facing * spinArc * 0.45;
+        torsoRot.x = 0.16; torsoRot.y = facing * 0.38;
+        headRot.x = -0.10; headRot.y = -facing * 0.24;
+        lShoulder.x = -1.48; lShoulder.z = -0.62; lElbow.x = -0.18;
+        rShoulder.x = -1.48; rShoulder.z = 0.62; rElbow.x = -0.18;
+        lHip.x = -0.65; rHip.x = 0.32; lKnee.x = 0.22; rKnee.x = 0.62;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.85;
       } else {
@@ -3372,11 +3373,13 @@ class HumanoidFighter3D {
     if (this.fuzanKurtaFlaps && this.fuzanKurtaFlaps.length) {
       const kneeKick = Math.max(0, j.leftHip ? -j.leftHip.rotation.x : 0, j.rightHip ? -j.rightHip.rotation.x : 0);
       this.fuzanKurtaFlaps.forEach((flap, idx) => {
-        const wave = Math.sin(this.animTime * 5.2 + idx * 1.1) * 0.045;
-        const flareX = (isMoving ? 0.22 : 0.04) + (state === 'super_charge' || state === 'super_attack' ? 0.25 : 0) + kneeKick * 0.55;
-        const targetX = (idx === 0 ? flareX : -flareX * 0.72) + sashSwingX * 0.32 + wave;
+        const sideSign = idx === 0 ? -1 : 1; // L (-X) swings outward (-Z rot), R (+X) swings outward (+Z rot)
+        const wave = Math.sin(this.animTime * 5.2 + idx * 1.1) * 0.035;
+        const flareOut = (isMoving ? 0.16 : 0.03) + (state === 'super_charge' || state === 'super_attack' ? 0.20 : 0) + kneeKick * 0.38;
+        const targetX = -kneeKick * 0.36 - sashSwingX * 0.25 + wave;
+        const targetZ = sideSign * flareOut + velDragZ * 0.16;
         flap.rotation.x += (targetX - flap.rotation.x) * 0.25;
-        flap.rotation.z += (velDragZ * 0.22 - flap.rotation.z) * 0.2;
+        flap.rotation.z += (targetZ - flap.rotation.z) * 0.25;
       });
     }
     if (this.itachiCoatFlaps && this.itachiCoatFlaps.length) {
