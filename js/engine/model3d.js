@@ -2122,9 +2122,12 @@ class HumanoidFighter3D {
       }
     }
 
-    // Base facing orientation: 3/4 perspective angle towards camera and opponent (FightKaro style)
+    // Base facing orientation: faces opponent on forward/idle/attacks, turns smoothly away to look backward during walk_back
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
-    this.modelGroup.rotation.y = baseFacingY;
+    const targetFacingY = state === 'walk_back' ? -baseFacingY : baseFacingY;
+    if (typeof this.visualFacingY !== 'number') this.visualFacingY = baseFacingY;
+    this.visualFacingY += (targetFacingY - this.visualFacingY) * Math.min(1, delta * 14);
+    this.modelGroup.rotation.y = this.visualFacingY;
 
     // Target transforms for joints
     const j = this.joints;
@@ -2294,24 +2297,26 @@ class HumanoidFighter3D {
       rightHandMode = 'relax';
     }
     // -----------------------------------------------------------------
-    // 3. WALK BACKWARD (Defensive Back-Stepping Retreat)
+    // 3. WALK BACKWARD (Turns & Looks Backward Relative to Opponent!)
     // -----------------------------------------------------------------
     else if (state === 'walk_back') {
-      const stride = Math.sin(this.animTime * 8);
-      pelvisY = 1.41 + Math.abs(stride) * 0.05;
-      mRot.z = 0.08 * facing;
+      const stride = Math.sin(this.animTime * 9.0);
+      const lift = Math.max(0, Math.cos(this.animTime * 9.0));
+      pelvisY = 1.41 + Math.abs(stride) * 0.055;
+      // Since modelGroup smoothly rotated toward retreat side (-baseFacingY), step forward in retreat direction
+      mRot.z = 0.09 * facing;
 
-      lHip.x = -stride * 0.52;
-      rHip.x = stride * 0.52;
-      lKnee.x = 0.28 + Math.max(0, stride * 0.65);
-      rKnee.x = 0.28 + Math.max(0, -stride * 0.65);
+      lHip.x = stride * 0.62;
+      rHip.x = -stride * 0.62;
+      lKnee.x = 0.22 + Math.max(0, -stride * 0.78) + lift * 0.16;
+      rKnee.x = 0.22 + Math.max(0, stride * 0.78) + Math.max(0, -lift) * 0.16;
 
-      lShoulder.x = -0.92;
-      rShoulder.x = -0.82;
-      lElbow.x = -1.82;
-      rElbow.x = -1.88;
-      torsoRot.y = (isFwdLeadL ? 0.38 : -0.38) - stride * 0.12;
-      headRot.y = isFwdLeadL ? -0.3 : 0.3;
+      lShoulder.x = -0.82 - stride * 0.26;
+      rShoulder.x = -0.78 + stride * 0.26;
+      lElbow.x = -1.75;
+      rElbow.x = -1.82;
+      torsoRot.y = (isFwdLeadL ? -0.26 : 0.26) + stride * 0.14;
+      headRot.y = isFwdLeadL ? 0.18 : -0.18;
     }
     // -----------------------------------------------------------------
     // 4. JUMP (Airborne Tuck with Knees Raised)

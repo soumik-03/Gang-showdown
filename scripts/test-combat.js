@@ -868,6 +868,10 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(candyRigged.umangPropGroup.visible, true, 'Umang Vati packet & goli must be visible while eating');
   candyRigged.updateAnimation('drunk_windmill', 1, 0.1, 0.2, 'umang_goli', 'idle', false, { vx: 3.0, vy: 0, drunk: true, drunkTimeLeft: 10.5 });
   assert.equal(candyRigged.dizzyStars.visible, true, 'Spinning dizzy stars must appear overhead during drunken frenzy');
+  for (let i = 0; i < 8; i++) candyRigged.updateAnimation('walk_back', 1, 0.05, i * 0.05);
+  assert.ok(candyRigged.modelGroup.rotation.y < -0.2, `walk_back facing=1 must look backward (negative Y), got ${candyRigged.modelGroup.rotation.y}`);
+  for (let i = 0; i < 8; i++) candyRigged.updateAnimation('idle', 1, 0.05, i * 0.05);
+  assert.ok(candyRigged.modelGroup.rotation.y > 0.2, `idle facing=1 must face opponent again, got ${candyRigged.modelGroup.rotation.y}`);
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {
@@ -1047,6 +1051,17 @@ function step(actor, opponent, count, delta = 0.05) {
   p1.update(p2, 0.05);
   assert.equal(p1.state, 'idle', 'Releasing manual block key must return cleanly to idle');
   assert.equal(p1.canMove(), true);
+
+  // During drunken ultimate, Candy MAL continuously tracks and turns toward moving opponent
+  const candyChase = new Fighter(scene, { id: 'candymal', name: 'Candy MAL', superMove: { type: 'umang_goli' } }, 0, true);
+  const runner = fighter(3, false);
+  candyChase.startDrunkFrenzy(10.0);
+  step(candyChase, runner, 2, 0.05);
+  assert.equal(candyChase.facing, 1, 'Initially faces right toward opponent');
+  runner.pos.x = -4.5;
+  step(candyChase, runner, 4, 0.05);
+  assert.equal(candyChase.facing, -1, 'Drunken ultimate must flip facing left to follow opponent behind Candy MAL');
+  assert.ok(candyChase.vel.x < -1.0, `Drunken ultimate must steer leftward toward opponent, got vel.x=${candyChase.vel.x}`);
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, Sansad Showdown dramatic face close-up and ultimate lockout.');
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Sansad Showdown dramatic face close-up and ultimate lockout.');

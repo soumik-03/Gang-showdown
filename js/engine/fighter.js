@@ -329,14 +329,17 @@ class Fighter3D {
     this.sayBubble("HIC!! UMANG KHA LIYA!! 🌿😵‍💫", 2.2);
   }
 
-  triggerNextDrunkMove() {
+  triggerNextDrunkMove(opponent = null) {
     const cycle = [
-      { state: 'drunk_windmill', timer: 0.44, lunge: 4.4 },
-      { state: 'drunk_belly', timer: 0.36, lunge: 5.2 },
-      { state: 'drunk_flurry', timer: 0.42, lunge: 4.2 },
-      { state: 'drunk_spinkick', timer: 0.46, lunge: 4.8 },
-      { state: 'drunk_uppercut', timer: 0.40, lunge: 3.8 }
+      { state: 'drunk_windmill', timer: 0.44, lunge: 4.8 },
+      { state: 'drunk_belly', timer: 0.36, lunge: 5.5 },
+      { state: 'drunk_flurry', timer: 0.42, lunge: 4.6 },
+      { state: 'drunk_spinkick', timer: 0.46, lunge: 5.2 },
+      { state: 'drunk_uppercut', timer: 0.40, lunge: 4.2 }
     ];
+    if (opponent && opponent.pos && Math.abs(opponent.pos.x - this.pos.x) > 0.12) {
+      this.facing = opponent.pos.x >= this.pos.x ? 1 : -1;
+    }
     const move = cycle[this.drunkMoveIndex % cycle.length];
     this.drunkMoveIndex++;
     this.state = move.state;
@@ -659,16 +662,21 @@ class Fighter3D {
           const drunkQuotes = ["HIC! 😵‍💫🌿", "SAB GOL GOL GHUM RAHA HAI! 🌀", "BHANG POWER!! 💥", "WAIT... DO-DO DIKH RAHE HAIN! 🤪"];
           this.sayBubble(drunkQuotes[this.drunkMoveIndex % drunkQuotes.length], 1.7);
         }
-        // Unstable drunken sway/stumble velocity while active
-        if (this.isGrounded && !['super_charge','super_attack','knockdown','swept_fall','swept_ground','hit'].includes(this.state)) {
-          const oppDist = opponent ? Math.abs(opponent.pos.x - this.pos.x) : 0;
-          const staggerBias = oppDist > 1.8 ? this.facing * 4.8 : Math.sin(this.drunkSwagPhase * 5.2) * 2.2;
-          this.vel.x += (staggerBias - this.vel.x) * Math.min(1, delta * 6);
+        // Continuously track & chase opponent wherever they move during the entire drunken rampage!
+        if (opponent && opponent.pos && !['knockdown', 'swept_fall', 'swept_ground', 'hit'].includes(this.state)) {
+          const dx = opponent.pos.x - this.pos.x;
+          if (Math.abs(dx) > 0.15) {
+            this.facing = dx >= 0 ? 1 : -1;
+          }
+          if (this.isGrounded && !['super_charge', 'super_attack'].includes(this.state)) {
+            const chaseSpeed = Math.abs(dx) > 1.35 ? this.facing * 5.6 : (this.facing * 2.2 + Math.sin(this.drunkSwagPhase * 5.2) * 1.6);
+            this.vel.x += (chaseSpeed - this.vel.x) * Math.min(1, delta * 9);
+          }
         }
         if (!this.isAttackPausedBySuper && !['super_charge','super_attack'].includes(this.state)) {
           this.drunkCooldown -= delta;
           if (this.drunkCooldown <= 0 && this.canAttack() && this.isGrounded) {
-            this.triggerNextDrunkMove();
+            this.triggerNextDrunkMove(opponent);
             this.drunkCooldown = 0.08;
           }
         }
@@ -736,7 +744,7 @@ class Fighter3D {
     // Platform Boundary Limits
     this.pos.x = Math.max(-9.5, Math.min(9.5, this.pos.x));
 
-    if (this.isGrounded && !this.state.startsWith('walk')) {
+    if (this.isGrounded && !this.state.startsWith('walk') && !(this.drunkFrenzyTimer > 0 && this.state.startsWith('drunk_'))) {
       this.vel.x *= 0.78;
     }
 

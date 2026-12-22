@@ -1221,6 +1221,12 @@ class SuperAttackManager {
     // Keep opponent's attacks paused while the ultimate attack runs
     this.pauseOpponentAttacks(run.opponent);
 
+    // Continuously track opponent position during charge so released ultimates follow wherever the target moved
+    if (!run.released && run.owner && run.opponent && run.opponent.pos && run.owner.pos) {
+      const dx = run.opponent.pos.x - run.owner.pos.x;
+      if (Math.abs(dx) > 0.12) run.owner.facing = dx >= 0 ? 1 : -1;
+    }
+
     run.elapsed += delta;
     this.game.superCinematic.timer = Math.max(0, run.sequence.charge + run.sequence.flight + run.sequence.recovery - run.elapsed);
     const charge = Math.min(1, run.elapsed / run.sequence.charge);
