@@ -897,8 +897,10 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(fuzanRigged.fuzanCigGroup && fuzanRigged.fuzanHangerL && fuzanRigged.fuzanHangerR, 'Fuzan must initialize mouth cigarette and two hand coat hangers');
   for (let i = 0; i < 6; i++) fuzanRigged.updateAnimation('super_charge', 1, 0.05, 0.5 + i * 0.05, 'imposter_brahmin', 'idle', false, { vx: 0, vy: 0 });
   assert.equal(fuzanRigged.fuzanCigGroup.visible, true, 'Mouth burning cigarette must appear during Imposter Brahmin charge');
-  assert.equal(fuzanRigged.fuzanHangerL.visible, true, 'Left coat hanger must appear during Imposter Brahmin charge');
-  assert.equal(fuzanRigged.fuzanHangerR.visible, true, 'Right coat hanger must appear during Imposter Brahmin charge');
+  assert.equal(fuzanRigged.fuzanHangerL.visible, true, 'Left red coat hanger must appear during Imposter Brahmin charge');
+  assert.equal(fuzanRigged.fuzanHangerR.visible, true, 'Right green coat hanger must appear during Imposter Brahmin charge');
+  assert.equal(fuzanRigged.fuzanHangerL.userData.barColor, 0xff1e2d, 'Left coat hanger must be red');
+  assert.equal(fuzanRigged.fuzanHangerR.userData.barColor, 0x16db48, 'Right coat hanger must be green');
   assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
   fuzanRigged.updateAnimation('super_attack', 1, 0.1, 0.2, 'imposter_brahmin', 'idle', false, { vx: 3.0, vy: 0 });

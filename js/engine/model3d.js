@@ -532,35 +532,36 @@ class HumanoidFighter3D {
     this.buildDizzyStars();
   }
 
-  createCoatHangerProp() {
+  createCoatHangerProp(barColor = 0xff1e2d, hookColor = 0xff6b6b) {
     const hanger = new THREE.Group();
-    const wireMat = new THREE.MeshBasicMaterial({ color: 0xc8d2e0 });
-    const hookMat = new THREE.MeshBasicMaterial({ color: 0xe6edf7 });
+    const wireMat = new THREE.MeshBasicMaterial({ color: barColor });
+    const hookMat = new THREE.MeshBasicMaterial({ color: hookColor });
 
-    // Top steel hook
+    // Thick bold top hook
     const hook = new THREE.Mesh(
-      new THREE.TorusGeometry(0.055, 0.014, 6, 14, Math.PI * 1.35),
+      new THREE.TorusGeometry(0.082, 0.024, 8, 16, Math.PI * 1.38),
       hookMat
     );
-    hook.position.set(0, 0.27, 0);
+    hook.position.set(0, 0.38, 0);
     hook.rotation.z = -0.35;
     hanger.add(hook);
 
-    // Wide horizontal bottom bar
-    const baseBar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.68, 8), wireMat);
+    // Thick horizontal bottom bar (larger & clearly visible)
+    const baseBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.92, 10), wireMat);
     baseBar.rotation.z = Math.PI / 2;
     baseBar.position.set(0, 0, 0);
     hanger.add(baseBar);
 
-    // Left & right angled triangle shoulders meeting below hook
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.40, 8), wireMat);
-    legL.position.set(-0.17, 0.11, 0);
-    legL.rotation.z = -0.98;
-    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.40, 8), wireMat);
-    legR.position.set(0.17, 0.11, 0);
-    legR.rotation.z = 0.98;
+    // Left & right thick angled triangle shoulders meeting below hook
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.54, 10), wireMat);
+    legL.position.set(-0.23, 0.15, 0);
+    legL.rotation.z = -0.96;
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.54, 10), wireMat);
+    legR.position.set(0.23, 0.15, 0);
+    legR.rotation.z = 0.96;
     hanger.add(legL, legR);
 
+    hanger.userData.barColor = barColor;
     hanger.visible = false;
     return hanger;
   }
@@ -611,9 +612,9 @@ class HumanoidFighter3D {
     this.fuzanCigSmoke = smokePuffs;
     if (this.head && typeof this.head.add === 'function') this.head.add(cigGroup);
 
-    // 2) Two metallic wire Coat Hangers for Left & Right Hands
-    this.fuzanHangerL = this.createCoatHangerProp();
-    this.fuzanHangerR = this.createCoatHangerProp();
+    // 2) Bright RED (left hand) & Bright GREEN (right hand) oversized Coat Hangers
+    this.fuzanHangerL = this.createCoatHangerProp(0xff1e2d, 0xff7070);
+    this.fuzanHangerR = this.createCoatHangerProp(0x16db48, 0x6bff91);
     if (this.joints.leftHand && typeof this.joints.leftHand.add === 'function') this.joints.leftHand.add(this.fuzanHangerL);
     if (this.joints.rightHand && typeof this.joints.rightHand.add === 'function') this.joints.rightHand.add(this.fuzanHangerR);
   }
@@ -1114,13 +1115,13 @@ class HumanoidFighter3D {
           this.head.add(this.fuzanCigGroup);
         }
         if (this.fuzanHangerL && (this.joints.leftHand || this.joints.leftElbow)) {
-          this.fuzanHangerL.position.set(0, -0.10, 0.05);
-          this.fuzanHangerL.rotation.set(0.28, 0, -0.45);
+          this.fuzanHangerL.position.set(0, -0.09, 0.16);
+          this.fuzanHangerL.rotation.set(0.12, 0, -0.32);
           (this.joints.leftHand || this.joints.leftElbow).add(this.fuzanHangerL);
         }
         if (this.fuzanHangerR && (this.joints.rightHand || this.joints.rightElbow)) {
-          this.fuzanHangerR.position.set(0, -0.10, 0.05);
-          this.fuzanHangerR.rotation.set(0.28, 0, 0.45);
+          this.fuzanHangerR.position.set(0, -0.09, 0.16);
+          this.fuzanHangerR.rotation.set(0.12, 0, 0.32);
           (this.joints.rightHand || this.joints.rightElbow).add(this.fuzanHangerR);
         }
 
@@ -3147,9 +3148,9 @@ class HumanoidFighter3D {
         pelvisY = 1.24; mPos.y = 0.78 + levitate;
         torsoRot.x = 0.04; torsoRot.y = 0;
         headRot.x = 0.06; headRot.y = 0;
-        // Arms angled smoothly outward onto lotus knees holding left & right coat hangers
-        lShoulder.x = -0.22; lShoulder.z = -0.66; lElbow.x = -0.38;
-        rShoulder.x = -0.22; rShoulder.z = 0.66; rElbow.x = -0.38;
+        // Arms angled outward holding bright Red & Green coat hangers cleanly visible
+        lShoulder.x = -0.26; lShoulder.z = -0.78; lElbow.x = -0.24;
+        rShoulder.x = -0.26; rShoulder.z = 0.78; rElbow.x = -0.24;
         // Crossed Padmasana lotus thighs & knees
         lHip.x = -1.28; lHip.y = -0.32; lHip.z = -0.82; lKnee.x = 1.92;
         rHip.x = -1.28; rHip.y = 0.32; rHip.z = 0.82; rKnee.x = 1.92;
