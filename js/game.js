@@ -422,6 +422,52 @@ class GameApp3D {
     this.hitStopTimer = Math.max(this.hitStopTimer || 0, duration);
   }
 
+  applyFighterMovement(fighter, input, canExecuteAttack) {
+    if (!fighter || !input) return;
+    // Always sync block state even during active block so releasing H/V/B never locks movement
+    fighter.isManualBlocking = !!input.block;
+    fighter.isBlocking = fighter.isManualBlocking ||
+      (fighter.facing === 1 && !!input.left && !input.down) ||
+      (fighter.facing === -1 && !!input.right && !input.down);
+
+    if (fighter.canMove()) {
+      fighter.crouch(!!input.down);
+      if (!fighter.isCrouching) {
+        if (input.left && input.right) {
+          if (input.lastHoriz === -1) fighter.moveLeft();
+          else if (input.lastHoriz === 1) fighter.moveRight();
+          else fighter.stopMoving();
+        } else if (input.left) {
+          fighter.moveLeft();
+        } else if (input.right) {
+          fighter.moveRight();
+        } else {
+          fighter.stopMoving();
+        }
+      }
+      if (input.up) fighter.jump();
+    }
+
+    if (canExecuteAttack) {
+      if (input.punch) {
+        fighter.pendingMove = fighter.isGrounded && input.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null;
+        fighter.punch();
+        input.punch = false;
+      }
+      if (input.kick) {
+        fighter.pendingMove = fighter.isGrounded && input.down
+          ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 }
+          : (!fighter.isGrounded ? { airType: input.down ? 'air_dive_kick' : ((input.left && fighter.facing === -1 || input.right && fighter.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null);
+        fighter.kick();
+        input.kick = false;
+      }
+      if (input.grab) { fighter.grab(); input.grab = false; }
+      if (input.super) { fighter.triggerSuper(); input.super = false; }
+    } else {
+      input.punch = false; input.kick = false; input.grab = false; input.super = false;
+    }
+  }
+
   // --- MAIN LOOP ---
   update() {
     const delta = Math.min(this.clock.getDelta(), 0.05);
@@ -497,44 +543,10 @@ class GameApp3D {
       }
 
       // Movement & block controls run throughout the fight; attacks are paused only on the defending fighter during an Ultimate
-      const p1In = window.inputController.p1;
-      if (this.p1.canMove()) {
-        this.p1.isBlocking = !!p1In.block || (this.p1.facing === 1 && p1In.left && !p1In.down) || (this.p1.facing === -1 && p1In.right && !p1In.down);
-        if (p1In.left) this.p1.moveLeft();
-        else if (p1In.right) this.p1.moveRight();
-        else this.p1.stopMoving();
-
-        if (p1In.up) this.p1.jump();
-        this.p1.crouch(p1In.down);
-      }
-      if (!this.superCinematic.active && !this.p1.isAttackPausedBySuper) {
-        if (p1In.punch) { this.p1.pendingMove = this.p1.isGrounded && p1In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p1.punch(); p1In.punch = false; }
-        if (p1In.kick) { this.p1.pendingMove = this.p1.isGrounded && p1In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p1.isGrounded ? { airType: p1In.down ? 'air_dive_kick' : ((p1In.left && this.p1.facing === -1 || p1In.right && this.p1.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p1.kick(); p1In.kick = false; }
-        if (p1In.grab) { this.p1.grab(); p1In.grab = false; }
-        if (p1In.super) { this.p1.triggerSuper(); p1In.super = false; }
-      } else {
-        p1In.punch = false; p1In.kick = false; p1In.grab = false; p1In.super = false;
-      }
+      this.applyFighterMovement(this.p1, window.inputController.p1, !this.superCinematic.active && !this.p1.isAttackPausedBySuper);
 
       if (this.gameMode === 'local2p') {
-        const p2In = window.inputController.p2;
-        if (this.p2.canMove()) {
-          this.p2.isBlocking = !!p2In.block || (this.p2.facing === 1 && p2In.left && !p2In.down) || (this.p2.facing === -1 && p2In.right && !p2In.down);
-          if (p2In.left) this.p2.moveLeft();
-          else if (p2In.right) this.p2.moveRight();
-          else this.p2.stopMoving();
-
-          if (p2In.up) this.p2.jump();
-          this.p2.crouch(p2In.down);
-        }
-        if (!this.superCinematic.active && !this.p2.isAttackPausedBySuper) {
-          if (p2In.punch) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : null; this.p2.punch(); p2In.punch = false; }
-          if (p2In.kick) { this.p2.pendingMove = this.p2.isGrounded && p2In.down ? { moveType:'sweep', name:'Sweep', damage:20, range:2.45 } : (!this.p2.isGrounded ? { airType: p2In.down ? 'air_dive_kick' : ((p2In.left && this.p2.facing === -1 || p2In.right && this.p2.facing === 1) ? 'air_forward_kick' : 'air_kick') } : null); this.p2.kick(); p2In.kick = false; }
-          if (p2In.grab) { this.p2.grab(); p2In.grab = false; }
-          if (p2In.super) { this.p2.triggerSuper(); p2In.super = false; }
-        } else {
-          p2In.punch = false; p2In.kick = false; p2In.grab = false; p2In.super = false;
-        }
+        this.applyFighterMovement(this.p2, window.inputController.p2, !this.superCinematic.active && !this.p2.isAttackPausedBySuper);
       } else if (this.ai) {
         this.ai.update(delta);
       }

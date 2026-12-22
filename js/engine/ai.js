@@ -46,10 +46,12 @@ class FighterAI {
 
     if (isOppAttacking && dist < 2.4 && Math.random() < blockChance) {
       f.isBlocking = true;
+      f.isManualBlocking = true;
       if (Math.random() < 0.3) f.crouch(true);
       return;
     } else {
       f.isBlocking = false;
+      f.isManualBlocking = false;
     }
 
     // 3. Close Range Combat (dist < 2.2) - skipped while attacks are paused by opponent's Ultimate

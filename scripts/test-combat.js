@@ -1024,4 +1024,29 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(target2.health < 220, 'Cannonball Belly-Slam must deal area slam damage');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify A/D movement never freezes in 'block' when holding back (isBlocking=true, isManualBlocking=false)
+{
+  const p1 = fighter(0, true);
+  const p2 = fighter(3, false);
+  for (let frame = 0; frame < 10; frame++) {
+    p1.isManualBlocking = false;
+    p1.isBlocking = true; // holding A while facing right
+    assert.equal(p1.canMove(), true, `Holding A back-walk must remain movable on frame ${frame}`);
+    p1.moveLeft();
+    assert.equal(p1.state, 'walk_back');
+    p1.update(p2, 0.05);
+  }
+  assert.ok(p1.pos.x < -1.5, `Expected continuous leftward movement while holding A, got pos.x=${p1.pos.x}`);
+
+  // Manual block holds block while H is pressed, then unlocks immediately when released
+  p1.isManualBlocking = true; p1.isBlocking = true;
+  p1.update(p2, 0.05);
+  assert.equal(p1.state, 'block', 'Manual block key must hold block stance');
+  assert.equal(p1.canMove(), false);
+  p1.isManualBlocking = false; p1.isBlocking = false;
+  p1.update(p2, 0.05);
+  assert.equal(p1.state, 'idle', 'Releasing manual block key must return cleanly to idle');
+  assert.equal(p1.canMove(), true);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, Sansad Showdown dramatic face close-up and ultimate lockout.');

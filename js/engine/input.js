@@ -17,7 +17,8 @@ class InputController {
       kick: false,
       grab: false,
       block: false,
-      super: false
+      super: false,
+      lastHoriz: 0
     };
 
     this.p2 = {
@@ -29,7 +30,8 @@ class InputController {
       kick: false,
       grab: false,
       block: false,
-      super: false
+      super: false,
+      lastHoriz: 0
     };
 
     this.initKeyboard();
@@ -54,6 +56,13 @@ class InputController {
       if (e.key) this.keys[e.key.toLowerCase()] = false;
       this.updateState(false);
     });
+
+    window.addEventListener('blur', () => this.reset());
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) this.reset();
+      });
+    }
   }
 
   isDown(code, char) {
@@ -73,11 +82,14 @@ class InputController {
     this.p1.block = this.isDown('KeyH', 'h') || this.isDown('KeyV', 'v') || this.isDown('KeyB', 'b');
 
     if (isFreshPress) {
+      if (this.matchesKey(code, key, ['KeyA', 'ArrowLeft'], ['a'])) this.p1.lastHoriz = -1;
+      if (this.matchesKey(code, key, ['KeyD', 'ArrowRight'], ['d'])) this.p1.lastHoriz = 1;
       if (this.matchesKey(code, key, ['KeyJ', 'KeyZ', 'KeyF', 'KeyU'], ['j', 'z', 'f', 'u'])) this.p1.punch = true;
       if (this.matchesKey(code, key, ['KeyK', 'KeyX'], ['k', 'x'])) this.p1.kick = true;
       if (this.matchesKey(code, key, ['KeyI', 'KeyC'], ['i', 'c']) || (this.p1.punch && this.p1.kick)) this.p1.grab = true;
       if (this.matchesKey(code, key, ['KeyL', 'Space', 'KeyQ', 'KeyE'], ['l', ' ', 'q', 'e'])) this.p1.super = true;
     }
+    if (!this.p1.left && !this.p1.right) this.p1.lastHoriz = 0;
 
     // Player 2 (Local 2P Keyboard)
     this.p2.left = this.isDown('Numpad4') || this.isDown('KeyJ', 'j');
@@ -86,11 +98,14 @@ class InputController {
     this.p2.down = this.isDown('Numpad5') || this.isDown('KeyK', 'k');
 
     if (isFreshPress) {
+      if (this.matchesKey(code, key, ['Numpad4', 'KeyJ'], ['j'])) this.p2.lastHoriz = -1;
+      if (this.matchesKey(code, key, ['Numpad6', 'KeyL'], ['l'])) this.p2.lastHoriz = 1;
       if (this.matchesKey(code, key, ['Numpad1'])) this.p2.punch = true;
       if (this.matchesKey(code, key, ['Numpad2'])) this.p2.kick = true;
       if (this.matchesKey(code, key, ['Numpad3'])) this.p2.grab = true;
       if (this.matchesKey(code, key, ['Numpad0'])) this.p2.super = true;
     }
+    if (!this.p2.left && !this.p2.right) this.p2.lastHoriz = 0;
   }
 
   bindTouchButton(elementId, actionName, player = 'p1') {
@@ -119,8 +134,8 @@ class InputController {
 
   reset() {
     for (let k in this.keys) this.keys[k] = false;
-    for (let k in this.p1) this.p1[k] = false;
-    for (let k in this.p2) this.p2[k] = false;
+    for (let k in this.p1) this.p1[k] = typeof this.p1[k] === 'number' ? 0 : false;
+    for (let k in this.p2) this.p2[k] = typeof this.p2[k] === 'number' ? 0 : false;
   }
 }
 

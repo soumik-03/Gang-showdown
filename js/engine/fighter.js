@@ -34,6 +34,7 @@ class Fighter3D {
     this.superMeter = 0; // 0 to 100%
     this.isDead = false;
     this.isBlocking = false;
+    this.isManualBlocking = false;
     this.isCrouching = false;
     this.comboHits = 0;
     this.comboTimer = 0;
@@ -683,8 +684,12 @@ class Fighter3D {
         this.hasHitOpponent = false;
       }
     }
-    if (this.isBlocking && this.isGrounded && this.canMove()) this.state = this.isCrouching ? 'low_block' : 'block';
-    else if (!this.isBlocking && (this.state === 'block' || this.state === 'low_block')) this.state = 'idle';
+    if (this.isManualBlocking && this.isGrounded && (this.canMove() || this.state === 'block' || this.state === 'low_block')) {
+      this.state = this.isCrouching ? 'low_block' : 'block';
+      this.vel.x = 0;
+    } else if (!this.isManualBlocking && (this.state === 'block' || this.state === 'low_block') && this.stateTimer <= 0) {
+      this.state = 'idle';
+    }
     if (this.canMove()) {
       this.facing = opponent.pos.x > this.pos.x ? 1 : -1;
     }
