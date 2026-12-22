@@ -59,7 +59,13 @@ class SuperAttackManager {
       start: run => this.createImposterBrahminCharge(run),
       update: (run, delta, progress) => this.updateImposterBrahminCharge(run, delta, progress),
       release: run => this.releaseImposterBrahmin(run),
-      cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
+      cleanup: run => {
+        if (this.game && this.game.scene3D && typeof this.game.scene3D.setInfiniteVoidDomain === 'function') {
+          this.game.scene3D.setInfiniteVoidDomain(false);
+        }
+        this.dispose(run.effect);
+        this.dispose(run.shockwave);
+      }
     });
   }
 
@@ -1059,6 +1065,10 @@ class SuperAttackManager {
   }
 
   createImposterBrahminCharge(run) {
+    // Expand Gojo Satoru "Infinite Void" cosmic Domain Expansion background around arena
+    if (this.game && this.game.scene3D && typeof this.game.scene3D.setInfiniteVoidDomain === 'function') {
+      this.game.scene3D.setInfiniteVoidDomain(true, run.owner.pos ? run.owner.pos.x : 0);
+    }
     // 2D flat circular aura ring of 16 lit cigarettes spinning slowly behind Fuzan's back & arching over his head!
     const group = new THREE.Group();
     const ringTrack = new THREE.Mesh(
@@ -1360,6 +1370,7 @@ class SuperAttackManager {
       if (definition.type === 'kamehameha') window.soundEngine.playKamehamehaCharge();
       else if (definition.type === 'amaterasu') window.soundEngine.playAmaterasu();
       else if (definition.type === 'umang_goli' && typeof window.soundEngine.playUmangVati === 'function') window.soundEngine.playUmangVati();
+      else if (definition.type === 'imposter_brahmin' && typeof window.soundEngine.playFuzanDomain === 'function') window.soundEngine.playFuzanDomain();
       else window.soundEngine.playSuperCharge();
     }
     this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);

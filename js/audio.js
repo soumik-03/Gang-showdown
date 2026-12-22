@@ -30,6 +30,7 @@ class SoundEngine {
     this.preloadVoiceClip('assets/audio/goku_kamehameha.mp3?v=1.0');
     this.preloadVoiceClip('assets/audio/itachi_amaterasu.mp3?v=1.0');
     this.preloadVoiceClip('assets/audio/candymal_umang.mp3?v=1.0');
+    this.preloadVoiceClip('assets/audio/fuzan_domain.m4a?v=1.0');
   }
 
   init() {
@@ -69,7 +70,8 @@ class SoundEngine {
         if (!arr) return null;
         this.rawAudioCache.set(src, arr);
         if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && !this.blobUrlCache.has(src)) {
-          this.blobUrlCache.set(src, URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' })));
+          const mime = src.includes('.m4a') ? 'audio/mp4' : 'audio/mpeg';
+          this.blobUrlCache.set(src, URL.createObjectURL(new Blob([arr], { type: mime })));
         }
         if (this.ctx && typeof this.ctx.decodeAudioData === 'function') {
           return this._decodeBuffer(src, arr);
@@ -388,6 +390,18 @@ class SoundEngine {
     osc.type = 'triangle'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.35);
     gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.004, now + 0.4);
     osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.4);
+  }
+
+  playFuzanDomain() {
+    if (this.isMuted) return;
+    this.playVoiceClip('assets/audio/fuzan_domain.m4a?v=1.0', 1.95);
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(115, now); osc.frequency.exponentialRampToValueAtTime(34, now + 1.1);
+    gain.gain.setValueAtTime(0.07, now); gain.gain.exponentialRampToValueAtTime(0.004, now + 1.15);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 1.15);
   }
 
   playBoing() {

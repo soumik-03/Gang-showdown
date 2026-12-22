@@ -929,7 +929,7 @@ function step(actor, opponent, count, delta = 0.05) {
     THREE: {
       Vector3, Group: AnimeGroup,
       Scene: class Scene { constructor() { this.children = []; } add(o) { this.children.push(o); } remove(o) { this.children = this.children.filter(c => c !== o); } },
-      Color: MockColor, FogExp2: class {},
+      Color: MockColor, FogExp2: class { constructor(c, d) { this.color = new MockColor(c); this.density = d; } },
       PerspectiveCamera: class { constructor() { this.position = new Vector3(); } lookAt() {} },
       WebGLRenderer: MockWebGLRenderer,
       sRGBEncoding: 3001, LinearEncoding: 3000, ACESFilmicToneMapping: 4, PCFSoftShadowMap: 2, PCFShadowMap: 1,
@@ -978,6 +978,16 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(pbrScene.fieldProps, null, 'Playing Field props must clear when switching back to Festive Rotunda');
   assert.ok(pbrScene.diyas.length === 14, 'Festive Rotunda must rebuild perimeter diyas');
 
+  // Verify Gojo Infinite Void Domain Expansion toggles cleanly on pbrScene and restores active arena
+  pbrScene.setArena('field');
+  pbrScene.setInfiniteVoidDomain(true, 1.5);
+  assert.equal(pbrScene.domainVoidActive, true, 'Infinite Void domain must mark active');
+  assert.equal(pbrScene.domainVoidGroup.visible, true, 'Infinite Void event horizon group must be visible');
+  assert.equal(pbrScene.arenaGroup.visible, false, 'Regular arena must hide during Infinite Void domain');
+  pbrScene.setInfiniteVoidDomain(false);
+  assert.equal(pbrScene.domainVoidGroup.visible, false, 'Infinite Void must hide on domain exit');
+  assert.equal(pbrScene.arenaGroup.visible, true, 'Regular arena must restore after domain exit');
+
   // Verify pooled fighter energyLight activates on charge and decays cleanly toward 0
   const lightScene = {
     scene: { added: [], add(o) { this.added.push(o); }, remove(o) { this.added = this.added.filter(x => x !== o); } },
@@ -1001,9 +1011,11 @@ function step(actor, opponent, count, delta = 0.05) {
   const mp3Stat = fs.statSync(path.join(root, 'assets/audio/goku_kamehameha.mp3'));
   const amaterasuStat = fs.statSync(path.join(root, 'assets/audio/itachi_amaterasu.mp3'));
   const umangStat = fs.statSync(path.join(root, 'assets/audio/candymal_umang.mp3'));
+  const fuzanAudioStat = fs.statSync(path.join(root, 'assets/audio/fuzan_domain.m4a'));
   assert.ok(mp3Stat.size > 10000, 'goku_kamehameha.mp3 must exist cleanly');
   assert.ok(amaterasuStat.size > 10000, 'itachi_amaterasu.mp3 must exist cleanly');
   assert.ok(umangStat.size > 10000, 'candymal_umang.mp3 must exist cleanly');
+  assert.ok(fuzanAudioStat.size > 10000, 'fuzan_domain.m4a must exist cleanly');
   const played = [];
   class MockAudio {
     constructor(src) { this.src = src; this.paused = false; this.volume = 1; this.currentTime = 0; }
@@ -1019,6 +1031,8 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(played[1], 'assets/audio/itachi_amaterasu.mp3?v=1.0', 'playAmaterasu fallback must play Itachi voice clip');
   audioCtx.window.soundEngine.playUmangVati();
   assert.equal(played[2], 'assets/audio/candymal_umang.mp3?v=1.0', 'playUmangVati fallback must play Candy MAL voice clip');
+  audioCtx.window.soundEngine.playFuzanDomain();
+  assert.equal(played[3], 'assets/audio/fuzan_domain.m4a?v=1.0', 'playFuzanDomain fallback must play Fuzan Domain Expansion voice clip');
 
   let started = 0;
   const decodedMock = { duration: 3.0 };
@@ -1032,10 +1046,12 @@ function step(actor, opponent, count, delta = 0.05) {
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/goku_kamehameha.mp3?v=1.0', decodedMock);
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/itachi_amaterasu.mp3?v=1.0', decodedMock);
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/candymal_umang.mp3?v=1.0', decodedMock);
+  audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/fuzan_domain.m4a?v=1.0', decodedMock);
   audioCtx.window.soundEngine.playKamehamehaCharge();
   audioCtx.window.soundEngine.playAmaterasu();
   audioCtx.window.soundEngine.playUmangVati();
-  assert.equal(started, 3, 'decoded Web Audio buffers must play immediately for Goku, Itachi & Candy MAL');
+  audioCtx.window.soundEngine.playFuzanDomain();
+  assert.equal(started, 4, 'decoded Web Audio buffers must play immediately for Goku, Itachi, Candy MAL & Fuzan Domain');
 
   audioCtx.window.soundEngine.toggleMute();
   assert.equal(audioCtx.window.soundEngine.activeVoices.size, 0, 'muting soundEngine must pause/clear active voice clips');
