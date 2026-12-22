@@ -1198,6 +1198,7 @@ class SuperAttackManager {
     if (typeof window !== 'undefined' && window.soundEngine) {
       if (definition.type === 'kamehameha') window.soundEngine.playKamehamehaCharge();
       else if (definition.type === 'amaterasu') window.soundEngine.playAmaterasu();
+      else if (definition.type === 'umang_goli' && typeof window.soundEngine.playUmangVati === 'function') window.soundEngine.playUmangVati();
       else window.soundEngine.playSuperCharge();
     }
     this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);

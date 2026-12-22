@@ -62,6 +62,8 @@ class Fighter3D {
     this.drunkCooldown = 0;
     this.drunkQuoteTimer = 0;
     this.drunkSwagPhase = 0;
+    this.dizzyTimer = 0;
+    this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
     this.deferKOForSuper = false;
     this.pendingSuperKO = false;
@@ -208,6 +210,12 @@ class Fighter3D {
       this.state = 'kick_2';
       this.stateTimer = 0.4;
       if (Math.random() < 0.4) this.sayBubble("SWEEP! 🌪️", 1.8);
+    } else if (
+      this.config &&
+      this.config.id === 'candymal' &&
+      (this.state === 'walk_fwd' || this.state === 'kick_1' || (this.lastCompletedAttack === 'kick_1' && this.comboChainTimer > 0))
+    ) {
+      return this.startCannonballSlam();
     } else {
       this.state = 'kick_1';
       this.stateTimer = 0.36;
@@ -240,7 +248,75 @@ class Fighter3D {
   }
 
   isAttackState() {
-    return ['punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','grab_throw','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state);
+    return ['punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','grab_throw','belly_rebound','cannonball_slam','belly_pat_recovery','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state);
+  }
+
+  startBellyRebound() {
+    this.state = 'belly_rebound';
+    this.stateTimer = 0.88;
+    this.actionTime = 0;
+    this.hasHitOpponent = false;
+    this.bellyCounterTriggered = false;
+    this.isCrouching = false;
+    this.vel.x *= 0.2;
+    this.sayBubble("TAP TAP! BELLY READY! 🫃", 1.2);
+    if (window.soundEngine) window.soundEngine.playWhoosh();
+  }
+
+  startCannonballSlam() {
+    this.state = 'cannonball_slam';
+    this.stateTimer = 0.95;
+    this.actionTime = 0;
+    this.hasHitOpponent = false;
+    this.isCrouching = false;
+    this.isGrounded = false;
+    this.vel.y = 8.4;
+    this.vel.x = this.facing * 7.2;
+    this.lastCompletedAttack = null;
+    this.sayBubble("CANNONBALL ROLL!! 🌀", 1.4);
+    if (window.soundEngine) window.soundEngine.playJump();
+  }
+
+  resolveCannonballImpact(opponent) {
+    this.hasHitOpponent = true;
+    this.pos.y = 0;
+    this.vel.y = 0;
+    this.vel.x = 0;
+    this.isGrounded = true;
+
+    if (this.scene3D) {
+      const impactPos = new THREE.Vector3(this.pos.x + this.facing * 0.4, 0.35, 0.2);
+      this.scene3D.spawn3DHitSparks(impactPos, 0xffd32a, 28);
+      this.scene3D.spawnImpactFlash(impactPos, 0xffa502, 'KABOOM!! SKADOOSH!');
+      if (this.scene3D.spawnGroundDust) {
+        this.scene3D.spawnGroundDust(this.pos.x, -1, 14);
+        this.scene3D.spawnGroundDust(this.pos.x, 1, 14);
+      }
+      this.scene3D.triggerShake(0.75);
+    }
+    if (window.soundEngine) window.soundEngine.playSuperHit();
+
+    if (opponent && !opponent.isDead && Math.abs(this.pos.x - opponent.pos.x) <= 2.85) {
+      const blocked = opponent.isBlocking;
+      const pushDir = opponent.pos.x >= this.pos.x ? 1 : -1;
+      opponent.takeDamage(blocked ? 9 : 28, this, false, false, 'hit_heavy');
+      if (!blocked && !opponent.isDead) {
+        opponent.vel.x = pushDir * 5.8;
+        opponent.vel.y = 6.2;
+        opponent.isGrounded = false;
+        opponent.isCrouching = false;
+        opponent.state = 'knockdown';
+        opponent.stateTimer = 0.85;
+        opponent.actionTime = 0;
+        opponent.dizzyTimer = 3.0;
+        opponent.sayBubble("SKADOOSH'D!! 😵💫", 1.8);
+      }
+    }
+
+    this.state = 'belly_pat_recovery';
+    this.stateTimer = 0.56;
+    this.actionTime = 0;
+    this.sayBubble("SKADOOSH!! 😌🫃", 1.5);
   }
 
   startDrunkFrenzy(duration = 12.0) {
@@ -273,6 +349,9 @@ class Fighter3D {
 
   grab() {
     if (!this.canAttack()) { this.bufferAttack('grab'); return; }
+    if (this.config && this.config.id === 'candymal' && this.isGrounded) {
+      return this.startBellyRebound();
+    }
     this.state = 'grab';
     this.stateTimer = 0.42;
     this.actionTime = 0;
@@ -410,7 +489,7 @@ class Fighter3D {
 
   canMove() {
     if (this.pendingSuperKO) return false;
-    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
+    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
@@ -434,6 +513,37 @@ class Fighter3D {
     if (this.isDead) return;
     // Ultimate Super Armor: ongoing ultimates cannot be interrupted or cancelled by normal hits or projectiles
     if ((this.state === 'super_charge' || this.state === 'super_attack') && !isSuper) return;
+
+    // Candy MAL's The Thundering Belly Rebound: absorbs 100% incoming impact and springs attacker back!
+    if (this.state === 'belly_rebound' && !isSuper && this.actionTime >= 0.14 && this.actionTime <= 0.72) {
+      this.bellyCounterTriggered = true;
+      this.hasHitOpponent = true;
+      this.superMeter = Math.min(100, this.superMeter + 18);
+      this.sayBubble("BOIING!! 🥁🫃", 1.5);
+      if (window.soundEngine && typeof window.soundEngine.playBoing === 'function') window.soundEngine.playBoing();
+      const bellyPos = new THREE.Vector3(this.pos.x + this.facing * 0.45, this.pos.y + 1.25, 0.25);
+      if (this.scene3D) {
+        this.scene3D.spawn3DHitSparks(bellyPos, 0xffd32a, 24);
+        this.scene3D.spawnImpactFlash(bellyPos, 0xffa502, 'BOIING!!');
+        if (this.scene3D.spawnGroundDust) this.scene3D.spawnGroundDust(this.pos.x, this.facing, 10);
+        this.scene3D.triggerShake(0.45);
+      }
+      if (attacker && !attacker.isDead && attacker !== this && Math.abs(this.pos.x - attacker.pos.x) <= 3.6) {
+        const reboundDir = attacker.pos.x >= this.pos.x ? 1 : -1;
+        attacker.takeDamage(24, this, false, false, 'hit_heavy');
+        if (!attacker.isDead) {
+          attacker.vel.x = reboundDir * 10.2;
+          attacker.vel.y = 6.8;
+          attacker.isGrounded = false;
+          attacker.isCrouching = false;
+          attacker.state = 'knockdown';
+          attacker.stateTimer = 0.85;
+          attacker.actionTime = 0;
+          attacker.sayBubble("BOINGED AWAY!! 💫", 1.6);
+        }
+      }
+      return;
+    }
 
     if (this.isBlocking && !isSuper) {
       this.health = Math.max(0, this.health - (amount * 0.25));
@@ -517,6 +627,7 @@ class Fighter3D {
     this.isDead = true;
     this.susanooTimer = 0;
     this.drunkFrenzyTimer = 0;
+    this.dizzyTimer = 0;
     this.state = 'knockdown';
     this.stateTimer = 999;
     this.sayBubble("GROUT BHARDIYA... 😵", 3.0);
@@ -528,6 +639,12 @@ class Fighter3D {
   update(opponent, delta) {
     if (this.susanooTimer > 0 && !this.isDead) {
       this.susanooTimer = Math.max(0, this.susanooTimer - delta);
+    }
+    if (this.dizzyTimer > 0 && !this.isDead) {
+      this.dizzyTimer = Math.max(0, this.dizzyTimer - delta);
+      if (this.isGrounded && this.canMove()) {
+        this.vel.x *= 0.65;
+      }
     }
     if (this.drunkFrenzyTimer > 0 && !this.isDead) {
       this.drunkFrenzyTimer = Math.max(0, this.drunkFrenzyTimer - delta);
@@ -595,6 +712,8 @@ class Fighter3D {
               this.state = 'getup'; this.stateTimer = 0.48; this.actionTime = 0;
             }
           }
+        } else if (this.state === 'cannonball_slam') {
+          this.resolveCannonballImpact(opponent);
         } else if (this.state === 'swept_fall') {
           this.vel.y = 0; this.isGrounded = true; this.vel.x *= 0.2;
           this.state = 'swept_ground'; this.stateTimer = 0.42; this.actionTime = 0;
@@ -636,6 +755,36 @@ class Fighter3D {
       if (this.state === 'jump_prepare' && this.stateTimer <= 0) {
         this.vel.y = this.jumpForce; this.isGrounded = false; this.state = 'jump'; this.actionTime = 0;
         if (window.soundEngine) window.soundEngine.playJump();
+      }
+
+      if (this.state === 'belly_rebound' && this.actionTime >= 0.50 && !this.hasHitOpponent && !this.bellyCounterTriggered && opponent && !opponent.isDead) {
+        const dist = Math.abs(this.pos.x - opponent.pos.x);
+        const inFront = (this.facing === 1 && opponent.pos.x >= this.pos.x - 0.35) || (this.facing === -1 && opponent.pos.x <= this.pos.x + 0.35);
+        if (inFront && dist <= 2.35 && Math.abs(this.pos.y - opponent.pos.y) < 1.5) {
+          this.hasHitOpponent = true;
+          const blocked = opponent.isBlocking;
+          const pushDir = opponent.pos.x >= this.pos.x ? 1 : -1;
+          opponent.takeDamage(blocked ? 6 : 18, this, false, false, 'hit_heavy');
+          if (!blocked && !opponent.isDead) {
+            opponent.vel.x = pushDir * 7.8;
+            opponent.vel.y = 5.4;
+            opponent.isGrounded = false;
+            opponent.state = 'knockdown';
+            opponent.stateTimer = 0.72;
+            opponent.actionTime = 0;
+          }
+          if (this.scene3D) {
+            const bPos = new THREE.Vector3((this.pos.x + opponent.pos.x) / 2, this.pos.y + 1.25, 0.2);
+            this.scene3D.spawn3DHitSparks(bPos, 0xffd32a, 20);
+            this.scene3D.spawnImpactFlash(bPos, 0xffa502, blocked ? 'BLOCKED!' : 'BOIING!!');
+            this.scene3D.triggerShake(0.38);
+          }
+          if (window.soundEngine && typeof window.soundEngine.playBoing === 'function') window.soundEngine.playBoing();
+        }
+      }
+
+      if (this.state === 'cannonball_slam' && this.isGrounded && this.actionTime >= 0.45 && !this.hasHitOpponent) {
+        this.resolveCannonballImpact(opponent);
       }
 
       const windows = { punch_1:[0.12,0.22], punch_2:[0.15,0.27], punch_3:[0.15,0.28], uppercut:[0.15,0.28], kick_1:[0.16,0.31], kick_2:[0.16,0.3], sweep:[0.22,0.4], air_punch:[0.08,0.25], air_kick:[0.1,0.3], air_forward_kick:[0.12,0.32], air_dive_kick:[0.08,0.3], air_combo_kick:[0.13,0.34], air_combo_punch:[0.1,0.32], grab:[0.15,0.32], drunk_windmill:[0.08,0.36], drunk_belly:[0.08,0.28], drunk_flurry:[0.06,0.34], drunk_spinkick:[0.10,0.38], drunk_uppercut:[0.10,0.32] };
@@ -715,7 +864,9 @@ class Fighter3D {
         susanooPunch: this.susanooTimer > 0 && (this.state.startsWith('punch') || this.state === 'uppercut'),
         susanooTimeLeft: this.susanooTimer,
         drunk: this.drunkFrenzyTimer > 0 && !this.isDead,
-        drunkTimeLeft: this.drunkFrenzyTimer
+        drunkTimeLeft: this.drunkFrenzyTimer,
+        dizzy: this.dizzyTimer > 0 && !this.isDead,
+        bellyCounter: this.bellyCounterTriggered
       }
     );
     this.updateModelTransform();

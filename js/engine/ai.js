@@ -53,6 +53,11 @@ class FighterAI {
     }
 
     // 3. Close Range Combat (dist < 2.2) - skipped while attacks are paused by opponent's Ultimate
+    if (!f.isAttackPausedBySuper && f.config && f.config.id === 'candymal' && dist >= 1.9 && dist <= 3.6 && f.canAttack() && f.isGrounded && Math.random() < 0.22) {
+      f.startCannonballSlam();
+      return;
+    }
+
     if (!f.isAttackPausedBySuper && dist < 2.2) {
       const roll = Math.random();
       if (roll < 0.35) {

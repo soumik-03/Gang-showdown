@@ -29,6 +29,7 @@ class SoundEngine {
     }
     this.preloadVoiceClip('assets/audio/goku_kamehameha.mp3?v=1.0');
     this.preloadVoiceClip('assets/audio/itachi_amaterasu.mp3?v=1.0');
+    this.preloadVoiceClip('assets/audio/candymal_umang.mp3?v=1.0');
   }
 
   init() {
@@ -375,6 +376,37 @@ class SoundEngine {
     osc.type = 'sine'; osc.frequency.setValueAtTime(92, now); osc.frequency.exponentialRampToValueAtTime(38, now + 0.75);
     gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.005, now + 0.8);
     osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.8);
+  }
+
+  playUmangVati() {
+    if (this.isMuted) return;
+    this.playVoiceClip('assets/audio/candymal_umang.mp3?v=1.0', 1.9);
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+    osc.type = 'triangle'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.35);
+    gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.004, now + 0.4);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(now); osc.stop(now + 0.4);
+  }
+
+  playBoing() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(150, now);
+    osc.frequency.exponentialRampToValueAtTime(540, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.32);
+    gain.gain.setValueAtTime(0.45, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.34);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
   }
 
   playSuperHit() {

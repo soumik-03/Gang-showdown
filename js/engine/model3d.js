@@ -2018,7 +2018,7 @@ class HumanoidFighter3D {
     if (this.megaBlaster) this.megaBlaster.visible = false;
     const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
     if (this.dizzyStars) {
-      const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy;
+      const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy || !!(motion && motion.dizzy && !isDead);
       this.dizzyStars.visible = showStars;
       if (showStars) {
         this.dizzyStars.rotation.y += delta * (isDrunkFrenzy ? 6.4 : 4.6);
@@ -2033,9 +2033,10 @@ class HumanoidFighter3D {
       const isEating = state === 'super_charge' && superType === 'umang_goli' && !isDead;
       this.umangPropGroup.visible = isEating;
       if (isEating) {
-        const eatP = Math.min(1, actionTime / 1.85);
-        const liftT = Math.max(0, Math.min(1, (eatP - 0.32) / 0.44));
-        const swallowT = Math.max(0, Math.min(1, (eatP - 0.76) / 0.24));
+        // Synced to Candy MAL's 4.416s voice dialogue: hold packet -> lift/pour -> swallow right as audio finishes!
+        const eatP = Math.min(1, actionTime / 4.45);
+        const liftT = Math.max(0, Math.min(1, (eatP - 0.22) / 0.54));
+        const swallowT = Math.max(0, Math.min(1, (eatP - 0.78) / 0.22));
         if (this.umangPacket) {
           // Stage 1: Hold full packet prominently in front; Stage 2: Raise & tip packet straight into mouth!
           this.umangPacket.position.set(
@@ -2710,6 +2711,67 @@ class HumanoidFighter3D {
       lerpSpeed = 0.65;
     }
     // -----------------------------------------------------------------
+    // 11B. CANDY MAL SIGNATURE MOVES: BELLY REBOUND & CANNONBALL SLAM
+    // -----------------------------------------------------------------
+    else if (state === 'belly_rebound') {
+      if (actionTime < 0.22) {
+        // 01. Wind-Up & Taunt: Double-palm belly pat bounce
+        const pat = Math.sin(actionTime * 28.0);
+        pelvisY = 1.38 + Math.abs(pat) * 0.04;
+        torsoRot.x = -0.10;
+        lShoulder.x = -0.82 + pat * 0.25; lShoulder.z = -0.22; lElbow.x = -1.65;
+        rShoulder.x = -0.82 - pat * 0.25; rShoulder.z = 0.22; rElbow.x = -1.65;
+        lHip.x = -0.32; rHip.x = 0.30; lKnee.x = 0.52; rKnee.x = 0.50;
+      } else {
+        // 02-03. Belly Absorb -> Elastic Springboard Bounce
+        const absorb = Math.sin(Math.min(1, (actionTime - 0.22) / 0.55) * Math.PI);
+        const sprung = motion && motion.bellyCounter ? 0.42 : 0.0;
+        pelvisY = 1.34;
+        mPos.x = facing * (0.28 + absorb * 0.26 + sprung);
+        torsoRot.x = -0.34 * absorb - sprung * 0.25;
+        headRot.x = -0.15;
+        lShoulder.x = -0.35; lShoulder.z = -0.68; lElbow.x = -1.15;
+        rShoulder.x = -0.35; rShoulder.z = 0.68; rElbow.x = -1.15;
+        lHip.x = -0.42; rHip.x = -0.18; lKnee.x = 0.68; rKnee.x = 0.48;
+        if (this.attackSpark) { this.attackSpark.visible = absorb > 0.35; this.attackSpark.position.set(0.68 * facing, 1.32, 0.25); }
+      }
+      leftHandMode = 'open'; rightHandMode = 'open';
+      lerpSpeed = 0.72;
+    }
+    else if (state === 'cannonball_slam') {
+      // 04. Tuck Roll & Flying Belly-Slam Crash
+      const spinPhase = Math.min(1, actionTime / 0.48);
+      if (actionTime < 0.42) {
+        pelvisY = 1.16;
+        mRot.x = spinPhase * Math.PI * 2.1 * facing;
+        torsoRot.x = 0.68;
+        lShoulder.x = -1.25; rShoulder.x = -1.25; lShoulder.z = -0.22; rShoulder.z = 0.22;
+        lElbow.x = -1.85; rElbow.x = -1.85;
+        lHip.x = -1.55; rHip.x = -1.55; lKnee.x = 2.05; rKnee.x = 2.05;
+      } else {
+        // Horizontal flying belly-first splash onto the target!
+        pelvisY = 0.92;
+        torsoRot.x = 1.15; headRot.x = -0.45;
+        lShoulder.x = -0.55; rShoulder.x = -0.55; lShoulder.z = -0.75; rShoulder.z = 0.75;
+        lElbow.x = -0.85; rElbow.x = -0.85;
+        lHip.x = 0.35; rHip.x = 0.35; lKnee.x = 0.45; rKnee.x = 0.45;
+        if (this.attackSpark) { this.attackSpark.visible = true; this.attackSpark.position.set(0.85 * facing, 0.55, 0.25); }
+      }
+      leftHandMode = 'fist'; rightHandMode = 'fist';
+      lerpSpeed = 0.85;
+    }
+    else if (state === 'belly_pat_recovery') {
+      // 05. Proud Satisfied Belly-Pat Taunt Recovery
+      const pat = Math.sin(actionTime * 20.0);
+      pelvisY = 1.40;
+      torsoRot.x = -0.14; headRot.x = -0.08;
+      lShoulder.x = -0.78 + pat * 0.22; lShoulder.z = -0.26; lElbow.x = -1.62;
+      rShoulder.x = -0.78 - pat * 0.22; rShoulder.z = 0.26; rElbow.x = -1.62;
+      lHip.x = -0.24; rHip.x = 0.24; lKnee.x = 0.38; rKnee.x = 0.38;
+      leftHandMode = 'open'; rightHandMode = 'open';
+      lerpSpeed = 0.55;
+    }
+    // -----------------------------------------------------------------
     // 12. BLOCK GUARD (Forearms Crossed Across Face)
     // -----------------------------------------------------------------
     else if (state === 'block') {
@@ -2910,10 +2972,10 @@ class HumanoidFighter3D {
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.54;
       } else if (superType === 'umang_goli') {
-        // Stage 1: Hold full Umang Vati packet out; Stage 2: Tilt head back & tip whole packet into mouth!
-        const eatP = Math.min(1, actionTime / 1.85);
-        const liftT = Math.max(0, Math.min(1, (eatP - 0.32) / 0.44));
-        const gulpTilt = eatP > 0.72 ? (eatP - 0.72) / 0.28 : 0;
+        // Synced to 4.416s Umang Vati dialogue: Stage 1 Hold Packet Out -> Stage 2 Lift & Pour -> Stage 3 Final Gulp!
+        const eatP = Math.min(1, actionTime / 4.45);
+        const liftT = Math.max(0, Math.min(1, (eatP - 0.22) / 0.54));
+        const gulpTilt = eatP > 0.78 ? (eatP - 0.78) / 0.22 : 0;
         pelvisY = 1.42;
         torsoRot.x = 0.05 - liftT * 0.22 - gulpTilt * 0.20;
         torsoRot.y = -facing * 0.08;

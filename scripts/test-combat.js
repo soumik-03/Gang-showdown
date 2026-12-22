@@ -953,8 +953,10 @@ function step(actor, opponent, count, delta = 0.05) {
 {
   const mp3Stat = fs.statSync(path.join(root, 'assets/audio/goku_kamehameha.mp3'));
   const amaterasuStat = fs.statSync(path.join(root, 'assets/audio/itachi_amaterasu.mp3'));
+  const umangStat = fs.statSync(path.join(root, 'assets/audio/candymal_umang.mp3'));
   assert.ok(mp3Stat.size > 10000, 'goku_kamehameha.mp3 must exist cleanly');
   assert.ok(amaterasuStat.size > 10000, 'itachi_amaterasu.mp3 must exist cleanly');
+  assert.ok(umangStat.size > 10000, 'candymal_umang.mp3 must exist cleanly');
   const played = [];
   class MockAudio {
     constructor(src) { this.src = src; this.paused = false; this.volume = 1; this.currentTime = 0; }
@@ -968,6 +970,8 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(played[0], 'assets/audio/goku_kamehameha.mp3?v=1.0', 'playKamehamehaCharge fallback must play Goku voice clip');
   audioCtx.window.soundEngine.playAmaterasu();
   assert.equal(played[1], 'assets/audio/itachi_amaterasu.mp3?v=1.0', 'playAmaterasu fallback must play Itachi voice clip');
+  audioCtx.window.soundEngine.playUmangVati();
+  assert.equal(played[2], 'assets/audio/candymal_umang.mp3?v=1.0', 'playUmangVati fallback must play Candy MAL voice clip');
 
   let started = 0;
   const decodedMock = { duration: 3.0 };
@@ -980,12 +984,44 @@ function step(actor, opponent, count, delta = 0.05) {
   };
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/goku_kamehameha.mp3?v=1.0', decodedMock);
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/itachi_amaterasu.mp3?v=1.0', decodedMock);
+  audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/candymal_umang.mp3?v=1.0', decodedMock);
   audioCtx.window.soundEngine.playKamehamehaCharge();
   audioCtx.window.soundEngine.playAmaterasu();
-  assert.equal(started, 2, 'decoded Web Audio buffers must play immediately for both Goku & Itachi');
+  audioCtx.window.soundEngine.playUmangVati();
+  assert.equal(started, 3, 'decoded Web Audio buffers must play immediately for Goku, Itachi & Candy MAL');
 
   audioCtx.window.soundEngine.toggleMute();
   assert.equal(audioCtx.window.soundEngine.activeVoices.size, 0, 'muting soundEngine must pause/clear active voice clips');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify Candy MAL's 2 signature moves: Belly Rebound counter absorb/bounce & Cannonball Belly-Slam w/ 3s dizzy stun
+{
+  const candy = new Fighter(scene, { id: 'candymal', name: 'Candy MAL', superMove: { type: 'umang_goli', cinematic: { charge: 4.45 } } }, 0, true);
+  const target = fighter(1.5, false);
+
+  // Move 1: Belly Rebound on grab() absorbs incoming damage and launches attacker back
+  candy.grab();
+  assert.equal(candy.state, 'belly_rebound', 'Candy MAL grab() must enter belly_rebound');
+  step(candy, target, 4); // ~0.20s into Belly Absorb window
+  const hpBefore = candy.health;
+  const oppHpBefore = target.health;
+  candy.takeDamage(20, target, false, false, 'hit_high');
+  assert.equal(candy.health, hpBefore, 'Belly Rebound absorb window must take 0 damage');
+  assert.equal(candy.bellyCounterTriggered, true, 'Belly Rebound must mark counter triggered');
+  assert.ok(target.health < oppHpBefore && target.state === 'knockdown' && target.vel.x > 6, 'Belly Rebound must damage and launch attacker backward');
+
+  // Move 2: Forward+Kick enters cannonball_slam -> lands on opponent with 3s dizzy stun -> proud belly_pat_recovery
+  const candy2 = new Fighter(scene, { id: 'candymal', name: 'Candy MAL', superMove: { type: 'umang_goli' } }, 0, true);
+  const target2 = fighter(2.0, false);
+  candy2.state = 'walk_fwd';
+  candy2.kick();
+  assert.equal(candy2.state, 'cannonball_slam', 'Candy MAL walk_fwd + kick() must enter cannonball_slam');
+  assert.equal(candy2.isGrounded, false, 'Cannonball Belly-Slam must launch airborne');
+  candy2.pos.y = 0.01; candy2.vel.y = -2;
+  candy2.update(target2, 0.05);
+  assert.equal(candy2.state, 'belly_pat_recovery', 'Cannonball landing must transition to satisfied belly_pat_recovery');
+  assert.ok(target2.dizzyTimer >= 2.9, 'Cannonball Belly-Slam must dizzy-stun unblocked opponent for 3 seconds');
+  assert.ok(target2.health < 220, 'Cannonball Belly-Slam must deal area slam damage');
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, Sansad Showdown dramatic face close-up and ultimate lockout.');

@@ -205,7 +205,7 @@ window.CHARACTERS = [
     id: "candymal",
     name: "Candy MAL",
     nickname: "Sugar Rush Tank",
-    tagline: "105 kg teen powerhouse with a zip hoodie, cargo grit, and sweet avalanche fury.",
+    tagline: "105 kg powerhouse with The Thundering Belly Rebound (I), Cannonball Belly-Slam (Fwd+K / K+K), and Umang Vati fury.",
     avatar: "assets/avatars/candymal.svg?v=1.5",
     modelPath: "assets/models/candymal.glb?v=1.6",
     themeColor: "#32496d",
@@ -216,7 +216,7 @@ window.CHARACTERS = [
       id: "candymal_umang_goli", name: "UMANG VATI OVERDRIVE", shout: "UMANG VATI KHA LIYA BHAI!! 🌿😵‍💫",
       type: "umang_goli", category: "drunken_frenzy", auraColor: "#38d96c", damage: 15,
       blockDamage: 5, frenzyDuration: 13.0, reaction: "drunk_tumble", impactLabel: "HIC!! BHANG PUNCH!",
-      cinematic: { charge: 1.85, flight: 0.38, recovery: 0.30, zoom: 1.18 }
+      cinematic: { charge: 4.45, flight: 0.38, recovery: 0.30, zoom: 1.18 }
     }
   }
 ];
