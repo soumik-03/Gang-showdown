@@ -894,6 +894,13 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(fuzanRigged.fuzanKurtaFlaps.length, 2, 'Fuzan Mistisuji must bind both Kurta_Flap_L/R cloth bones');
   fuzanRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'imposter_brahmin', 'idle', false, { vx: 4.5, vy: 0 });
   assert.ok(Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.z) + Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.x) > 0.02, 'Fuzan Panjabi kurta flaps must sway dynamically during movement');
+  assert.ok(fuzanRigged.fuzanCigGroup && fuzanRigged.fuzanHangerL && fuzanRigged.fuzanHangerR, 'Fuzan must initialize mouth cigarette and two hand coat hangers');
+  for (let i = 0; i < 6; i++) fuzanRigged.updateAnimation('super_charge', 1, 0.05, 0.5 + i * 0.05, 'imposter_brahmin', 'idle', false, { vx: 0, vy: 0 });
+  assert.equal(fuzanRigged.fuzanCigGroup.visible, true, 'Mouth burning cigarette must appear during Imposter Brahmin charge');
+  assert.equal(fuzanRigged.fuzanHangerL.visible, true, 'Left coat hanger must appear during Imposter Brahmin charge');
+  assert.equal(fuzanRigged.fuzanHangerR.visible, true, 'Right coat hanger must appear during Imposter Brahmin charge');
+  assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
+  assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
   fuzanRigged.updateAnimation('super_attack', 1, 0.1, 0.2, 'imposter_brahmin', 'idle', false, { vx: 3.0, vy: 0 });
   assert.ok(Math.abs(fuzanRigged.motionGroup.rotation.y) > 0.2, 'imposter_brahmin super_attack must turn into ambush kick');
 
@@ -1098,8 +1105,11 @@ function step(actor, opponent, count, delta = 0.05) {
   const hpBefore = opp.health;
 
   assert.equal(manager.start(fuzan, opp), true, 'imposter_brahmin must start when superMeter=100');
-  assert.ok(manager.active && manager.active.effect, 'imposter_brahmin charge must create sacred halo effect');
+  assert.ok(manager.active && manager.active.effect, 'imposter_brahmin charge must create 2D cigarette halo');
+  assert.equal(manager.active.effect.userData.spokes.length, 16, 'imposter_brahmin aura must have 16 radial lit cigarettes');
+  const startAngle = manager.active.effect.rotation.z;
   manager.update(0.5);
+  assert.ok(manager.active.effect.rotation.z < startAngle && manager.active.effect.position.z < 0, 'imposter_brahmin 2D cigarette aura must spin slowly behind back (z < 0)');
   manager.update(0.45); // triggers release
   manager.update(0.2);
 

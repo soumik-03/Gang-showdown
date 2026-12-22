@@ -229,12 +229,12 @@ window.CHARACTERS = [
     themeColor: "#3b82f6",
     combat: { speed: 5.5, jumpForce: 9.5 },
     body: { type: "fuzan", primary: "#243963", secondary: "#344662", hat: "#201814", glow: "#ff9f1a" },
-    quotes: { intro: "Pranam... ready to meet the Imposter Brahmin?", super: "IMPOSTER BRAHMIN!! 🕉️🤫", win: "Fake mantra, real knockout! Aashirbaad received!", roast: "Fell straight for the sacred disguise!" },
+    quotes: { intro: "Pranam... ready to meet the Imposter Brahmin?", super: "IMPOSTER BRAHMIN!! 🚬🙏", win: "Levitating high, hangers swinging — ultimate Aashirbaad!", roast: "Fell straight for the Padmasana disguise!" },
     superMove: {
-      id: "fuzan_imposter_brahmin", name: "IMPOSTER BRAHMIN", shout: "IMPOSTER BRAHMIN!! 🕉️🤫",
-      type: "imposter_brahmin", category: "stealth_ritual", auraColor: "#ff9f1a", damage: 84,
-      blockDamage: 25, range: 14.0, reaction: "brahmin_expose", impactLabel: "IMPOSTER BRAHMIN!! 🕉️🚨",
-      cinematic: { charge: 1.25, flight: 0.90, recovery: 0.72, zoom: 1.15 }
+      id: "fuzan_imposter_brahmin", name: "IMPOSTER BRAHMIN", shout: "IMPOSTER BRAHMIN!! 🚬🙏",
+      type: "imposter_brahmin", category: "stealth_ritual", auraColor: "#ff5500", damage: 84,
+      blockDamage: 25, range: 14.0, reaction: "brahmin_expose", impactLabel: "IMPOSTER BRAHMIN!! 🚬🔥",
+      cinematic: { charge: 2.40, flight: 0.90, recovery: 0.72, zoom: 1.12 }
     }
   }
 ];

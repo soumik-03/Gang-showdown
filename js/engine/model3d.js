@@ -525,7 +525,97 @@ class HumanoidFighter3D {
       this.buildUmangVatiProp();
     }
 
+    if (this.charId === 'fuzan') {
+      this.buildImposterBrahminProps();
+    }
+
     this.buildDizzyStars();
+  }
+
+  createCoatHangerProp() {
+    const hanger = new THREE.Group();
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0xc8d2e0 });
+    const hookMat = new THREE.MeshBasicMaterial({ color: 0xe6edf7 });
+
+    // Top steel hook
+    const hook = new THREE.Mesh(
+      new THREE.TorusGeometry(0.055, 0.014, 6, 14, Math.PI * 1.35),
+      hookMat
+    );
+    hook.position.set(0, 0.27, 0);
+    hook.rotation.z = -0.35;
+    hanger.add(hook);
+
+    // Wide horizontal bottom bar
+    const baseBar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.68, 8), wireMat);
+    baseBar.rotation.z = Math.PI / 2;
+    baseBar.position.set(0, 0, 0);
+    hanger.add(baseBar);
+
+    // Left & right angled triangle shoulders meeting below hook
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.40, 8), wireMat);
+    legL.position.set(-0.17, 0.11, 0);
+    legL.rotation.z = -0.98;
+    const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.40, 8), wireMat);
+    legR.position.set(0.17, 0.11, 0);
+    legR.rotation.z = 0.98;
+    hanger.add(legL, legR);
+
+    hanger.visible = false;
+    return hanger;
+  }
+
+  buildImposterBrahminProps() {
+    if (typeof THREE === 'undefined') return;
+    // 1) Lit burning cigarette seated at Fuzan's lips
+    const cigGroup = new THREE.Group();
+    const filter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.014, 0.055, 8),
+      new THREE.MeshBasicMaterial({ color: 0xc67c3e })
+    );
+    filter.position.y = 0.025;
+    const paper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.013, 0.013, 0.145, 8),
+      new THREE.MeshBasicMaterial({ color: 0xf1f4f8 })
+    );
+    paper.position.y = 0.125;
+    const ember = new THREE.Mesh(
+      new THREE.SphereGeometry(0.020, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff2e00 })
+    );
+    ember.position.y = 0.202;
+    const emberGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff7b00, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+    );
+    emberGlow.position.y = 0.202;
+
+    const smokePuffs = [];
+    for (let i = 0; i < 4; i++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.026 + i * 0.012, 7, 6),
+        new THREE.MeshBasicMaterial({ color: 0xd8dee9, transparent: true, opacity: 0.42 - i * 0.06 })
+      );
+      puff.position.set(0.02 * i, 0.24 + i * 0.06, 0);
+      cigGroup.add(puff);
+      smokePuffs.push(puff);
+    }
+
+    cigGroup.add(filter, paper, ember, emberGlow);
+    cigGroup.position.set(0.035, 0.005, 0.215);
+    cigGroup.rotation.x = Math.PI / 2 + 0.12;
+    cigGroup.rotation.z = -0.24;
+    cigGroup.visible = false;
+    this.fuzanCigGroup = cigGroup;
+    this.fuzanCigEmberGlow = emberGlow;
+    this.fuzanCigSmoke = smokePuffs;
+    if (this.head && typeof this.head.add === 'function') this.head.add(cigGroup);
+
+    // 2) Two metallic wire Coat Hangers for Left & Right Hands
+    this.fuzanHangerL = this.createCoatHangerProp();
+    this.fuzanHangerR = this.createCoatHangerProp();
+    if (this.joints.leftHand && typeof this.joints.leftHand.add === 'function') this.joints.leftHand.add(this.fuzanHangerL);
+    if (this.joints.rightHand && typeof this.joints.rightHand.add === 'function') this.joints.rightHand.add(this.fuzanHangerR);
   }
 
   buildUmangVatiProp() {
@@ -943,8 +1033,10 @@ class HumanoidFighter3D {
         this.joints.head = this.head;
         this.joints.leftShoulder = bonesByName.LeftArm || bonesByName.LeftShoulder;
         this.joints.leftElbow = bonesByName.LeftForeArm;
+        this.joints.leftHand = bonesByName.LeftHand || null;
         this.joints.rightShoulder = bonesByName.RightArm || bonesByName.RightShoulder;
         this.joints.rightElbow = bonesByName.RightForeArm;
+        this.joints.rightHand = bonesByName.RightHand || null;
         this.joints.leftHip = bonesByName.LeftUpLeg;
         this.joints.leftKnee = bonesByName.LeftLeg;
         this.joints.rightHip = bonesByName.RightUpLeg;
@@ -1016,6 +1108,20 @@ class HumanoidFighter3D {
         if (this.umangPropGroup && this.head && typeof this.head.add === 'function') {
           this.umangPropGroup.position.set(0, 0.05, 0.04);
           this.head.add(this.umangPropGroup);
+        }
+        if (this.fuzanCigGroup && this.head && typeof this.head.add === 'function') {
+          this.fuzanCigGroup.position.set(0.035, 0.005, 0.215);
+          this.head.add(this.fuzanCigGroup);
+        }
+        if (this.fuzanHangerL && (this.joints.leftHand || this.joints.leftElbow)) {
+          this.fuzanHangerL.position.set(0, -0.10, 0.05);
+          this.fuzanHangerL.rotation.set(0.28, 0, -0.45);
+          (this.joints.leftHand || this.joints.leftElbow).add(this.fuzanHangerL);
+        }
+        if (this.fuzanHangerR && (this.joints.rightHand || this.joints.rightElbow)) {
+          this.fuzanHangerR.position.set(0, -0.10, 0.05);
+          this.fuzanHangerR.rotation.set(0.28, 0, 0.45);
+          (this.joints.rightHand || this.joints.rightElbow).add(this.fuzanHangerR);
         }
 
         this.morphTargetMeshes = [];
@@ -2136,9 +2242,29 @@ class HumanoidFighter3D {
       }
     }
 
-    // Base facing orientation: faces opponent on forward/idle/attacks, turns smoothly away to look backward during walk_back
+    if (this.fuzanCigGroup) {
+      const showBrahminProps = (state === 'super_charge' || state === 'super_attack' || state === 'super_recovery') && superType === 'imposter_brahmin' && !isDead;
+      this.fuzanCigGroup.visible = showBrahminProps;
+      if (showBrahminProps) {
+        if (this.fuzanCigEmberGlow && this.fuzanCigEmberGlow.scale && this.fuzanCigEmberGlow.scale.setScalar) {
+          this.fuzanCigEmberGlow.scale.setScalar(0.85 + Math.sin(this.animTime * 22) * 0.25);
+        }
+        if (this.fuzanCigSmoke) {
+          this.fuzanCigSmoke.forEach((puff, idx) => {
+            const cyc = (this.animTime * 1.4 + idx * 0.25) % 1;
+            puff.position.set(Math.sin(this.animTime * 4 + idx) * 0.03, 0.22 + cyc * 0.22, -cyc * 0.14);
+            if (puff.scale && puff.scale.setScalar) puff.scale.setScalar(0.75 + cyc * 0.8);
+          });
+        }
+      }
+      if (this.fuzanHangerL) this.fuzanHangerL.visible = showBrahminProps;
+      if (this.fuzanHangerR) this.fuzanHangerR.visible = showBrahminProps;
+    }
+
+    // Base facing orientation: faces opponent on forward/idle/attacks, turns away on walk_back, and faces straight front on Imposter Brahmin Padmasana
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
-    const targetFacingY = state === 'walk_back' ? -baseFacingY : baseFacingY;
+    const isBrahminMeditating = (state === 'super_charge' && superType === 'imposter_brahmin' && !isDead);
+    const targetFacingY = isBrahminMeditating ? 0 : (state === 'walk_back' ? -baseFacingY : baseFacingY);
     if (typeof this.visualFacingY !== 'number') this.visualFacingY = baseFacingY;
     this.visualFacingY += (targetFacingY - this.visualFacingY) * Math.min(1, delta * 14);
     this.modelGroup.rotation.y = this.visualFacingY;
@@ -3016,16 +3142,19 @@ class HumanoidFighter3D {
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.58;
       } else if (superType === 'imposter_brahmin') {
-        // Fuzan Mistisuji: Fake Brahmin Namaste / Pranam chanting trance before stealth ambush!
-        const chantHover = Math.sin(this.animTime * 14) * 0.04;
-        pelvisY = 1.44; mPos.y = 0.14 + chantHover;
-        torsoRot.x = 0.10; torsoRot.y = -facing * 0.08;
-        headRot.x = 0.18; headRot.y = facing * 0.06;
-        lShoulder.x = -1.12; lShoulder.z = 0.42; lElbow.x = -1.62;
-        rShoulder.x = -1.12; rShoulder.z = -0.42; rElbow.x = -1.62;
-        lHip.x = -0.18; rHip.x = 0.18; lKnee.x = 0.28; rKnee.x = 0.28;
-        leftHandMode = 'open'; rightHandMode = 'open';
-        lerpSpeed = 0.64;
+        // Fuzan Mistisuji: Levitating in Padmasana (lotus cross-legged pose), outstretched arms gripping two Coat Hangers, puffing lit cigarette!
+        const levitate = Math.sin(this.animTime * 4.2) * 0.08;
+        pelvisY = 1.24; mPos.y = 0.78 + levitate;
+        torsoRot.x = 0.04; torsoRot.y = 0;
+        headRot.x = 0.06; headRot.y = 0;
+        // Arms angled smoothly outward onto lotus knees holding left & right coat hangers
+        lShoulder.x = -0.22; lShoulder.z = -0.66; lElbow.x = -0.38;
+        rShoulder.x = -0.22; rShoulder.z = 0.66; rElbow.x = -0.38;
+        // Crossed Padmasana lotus thighs & knees
+        lHip.x = -1.28; lHip.y = -0.32; lHip.z = -0.82; lKnee.x = 1.92;
+        rHip.x = -1.28; rHip.y = 0.32; rHip.z = 0.82; rKnee.x = 1.92;
+        leftHandMode = 'fist'; rightHandMode = 'fist';
+        lerpSpeed = 0.56;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;

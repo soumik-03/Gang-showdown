@@ -1015,39 +1015,77 @@ class SuperAttackManager {
     }
   }
 
+  buildLitCigaretteSpoke(scale = 1.0) {
+    const spoke = new THREE.Group();
+    const filter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036 * scale, 0.036 * scale, 0.16 * scale, 8),
+      new THREE.MeshBasicMaterial({ color: 0xc67c3e })
+    );
+    filter.position.y = 0.08 * scale;
+
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.034 * scale, 0.034 * scale, 0.36 * scale, 8),
+      new THREE.MeshBasicMaterial({ color: 0xdfe4ea })
+    );
+    barrel.position.y = 0.34 * scale;
+
+    const ember = new THREE.Mesh(
+      new THREE.SphereGeometry(0.052 * scale, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff2200 })
+    );
+    ember.position.y = 0.54 * scale;
+
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.095 * scale, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending })
+    );
+    glow.position.y = 0.54 * scale;
+
+    // Curling ash-grey smoke puffs rising outward beyond the lit ember tip
+    const puffs = [];
+    for (let s = 0; s < 3; s++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry((0.05 + s * 0.024) * scale, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.48 - s * 0.10 })
+      );
+      puff.position.set(Math.sin(s * 1.4) * 0.06 * scale, (0.68 + s * 0.16) * scale, 0);
+      spoke.add(puff);
+      puffs.push(puff);
+    }
+
+    spoke.add(filter, barrel, ember, glow);
+    spoke.userData.puffs = puffs;
+    return spoke;
+  }
+
   createImposterBrahminCharge(run) {
+    // 2D flat circular aura ring of 16 lit cigarettes spinning slowly behind Fuzan's back & arching over his head!
     const group = new THREE.Group();
-    const tilakOrb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff2e4c, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+    const ringTrack = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.032, 6, 42),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending })
     );
-    tilakOrb.position.set(0, 1.05, 0.28);
-
-    const chakraHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.88, 0.048, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0xff9f1a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    const emberHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.48, 0.045, 6, 42),
+      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending })
     );
-    chakraHalo.position.set(0, 0.95, -0.25);
+    group.add(ringTrack, emberHalo);
 
-    const sacredThread = new THREE.Mesh(
-      new THREE.TorusGeometry(0.56, 0.032, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0xffea75, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
-    );
-    sacredThread.rotation.z = Math.PI / 4;
-    sacredThread.position.set(0, 0.25, 0.06);
-
-    const floorMandala = new THREE.Mesh(
-      new THREE.TorusGeometry(1.12, 0.045, 6, 32),
-      new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending })
-    );
-    floorMandala.rotation.x = Math.PI / 2;
-    floorMandala.position.set(0, -1.12, 0);
-
-    group.add(tilakOrb, chakraHalo, sacredThread, floorMandala);
-    group.userData.tilakOrb = tilakOrb;
-    group.userData.chakraHalo = chakraHalo;
-    group.userData.sacredThread = sacredThread;
-    group.userData.floorMandala = floorMandala;
+    const spokes = [];
+    const count = 16;
+    const baseRadius = 0.96;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const spoke = this.buildLitCigaretteSpoke(1.0);
+      spoke.position.set(Math.cos(angle) * baseRadius, Math.sin(angle) * baseRadius, 0);
+      spoke.rotation.z = angle - Math.PI / 2; // point radially outward around the 2D circle
+      spoke.userData.baseAngle = angle;
+      group.add(spoke);
+      spokes.push(spoke);
+    }
+    group.userData.spokes = spokes;
+    group.userData.ringTrack = ringTrack;
+    group.userData.emberHalo = emberHalo;
     this.game.scene3D.scene.add(group);
     run.effect = group;
   }
@@ -1056,20 +1094,33 @@ class SuperAttackManager {
     const ox = run.owner.pos ? run.owner.pos.x : 0;
     const oy = run.owner.pos ? run.owner.pos.y : 0;
     if (run.effect) {
-      run.effect.position.set(ox, oy + 1.4, 0.15);
-      const sc = run.released ? Math.max(0.05, 1.35 - (run.elapsed - run.sequence.charge) * 3.2) : (0.78 + progress * 0.45);
+      // Positioned directly behind his upper back / shoulders so the lower half passes behind him and upper half crowns above his head!
+      run.effect.position.set(ox, oy + 2.95, -0.45);
+      const sc = run.released ? Math.max(0.05, 1.15 - (run.elapsed - run.sequence.charge) * 3.0) : (0.78 + progress * 0.26);
       run.effect.scale.setScalar(sc);
-      if (run.effect.userData.chakraHalo) run.effect.userData.chakraHalo.rotation.z += delta * 11;
-      if (run.effect.userData.floorMandala) run.effect.userData.floorMandala.rotation.z -= delta * 7;
-      if (run.effect.userData.sacredThread) run.effect.userData.sacredThread.rotation.y += delta * 8;
-      if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 1.1, oy + 1.2 + Math.random() * 0.9, 0.22), Math.random() < 0.5 ? 0xff9f1a : 0xff2e4c, 3);
+      // Slow, deliberate ominous spin as requested
+      run.effect.rotation.z -= delta * 0.55;
+      if (run.effect.userData.spokes) {
+        run.effect.userData.spokes.forEach((sp, idx) => {
+          if (sp.userData.puffs) {
+            sp.userData.puffs.forEach((pf, pi) => {
+              pf.position.x = Math.sin(run.elapsed * 4.5 + idx + pi * 1.3) * 0.07;
+            });
+          }
+        });
+      }
+      if (!run.released && Math.random() < delta * 14) {
+        const a = Math.random() * Math.PI * 2;
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + Math.cos(a) * 1.4, oy + 2.95 + Math.sin(a) * 1.4, -0.35), Math.random() < 0.6 ? 0xff4500 : 0xdbeafe, 2);
       }
     }
     if (run.shockwave) {
       const t = Math.max(0, run.elapsed - run.sequence.charge);
-      run.shockwave.rotation.z += delta * 14;
-      run.shockwave.scale.setScalar(1.0 + t * 5.2);
+      const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + (run.owner.facing || 1) * 3;
+      const rushT = Math.min(1, t / 0.28);
+      run.shockwave.position.x = ox + (oppX - ox) * rushT;
+      run.shockwave.rotation.z -= delta * 6.5;
+      run.shockwave.scale.setScalar(1.0 + t * 2.4);
     }
   }
 
@@ -1077,20 +1128,24 @@ class SuperAttackManager {
     const { definition: move, opponent, owner } = run;
     const ownerX = owner.pos ? owner.pos.x : 0;
     const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
-    const shock = new THREE.Group();
-    shock.position.set(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.15, 0.18);
-    for (let i = 0; i < 3; i++) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.55 + i * 0.35, 0.065, 8, 28),
-        new THREE.MeshBasicMaterial({ color: i === 1 ? 0xff2e4c : 0xff9f1a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
-      );
-      ring.rotation.x = i === 0 ? Math.PI / 2 : (i === 1 ? Math.PI / 4 : -Math.PI / 4);
-      shock.add(ring);
+    const barrage = new THREE.Group();
+    barrage.position.set(ownerX, (owner.pos ? owner.pos.y : 0) + 2.6, 0.15);
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const sp = this.buildLitCigaretteSpoke(0.85);
+      sp.position.set(Math.cos(ang) * 0.55, Math.sin(ang) * 0.55, 0);
+      sp.rotation.z = ang - Math.PI / 2;
+      barrage.add(sp);
     }
-    this.game.scene3D.scene.add(shock);
-    run.shockwave = shock;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.06, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    barrage.add(ring);
+    this.game.scene3D.scene.add(barrage);
+    run.shockwave = barrage;
 
-    // Stealth dash straight into close strike range beside target!
+    // Teleport / dash straight beside opponent after levitation strike!
     if (opponent && opponent.pos) {
       const dir = opponent.pos.x >= ownerX ? 1 : -1;
       owner.pos.x = opponent.pos.x - dir * 1.45;
@@ -1105,9 +1160,9 @@ class SuperAttackManager {
     if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'brahmin_expose');
     if (this.game.scene3D) {
       const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.25, 0.2);
-      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff9f1a, blocked ? 18 : 38);
-      this.game.scene3D.spawn3DHitSparks(hitPos, 0xff2e4c, 18);
-      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff9f1a, blocked ? 'MANTRA BLOCKED!' : (move.impactLabel || 'IMPOSTER BRAHMIN!! 🕉️🚨'));
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff4500, blocked ? 18 : 38);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xcbd5e1, 16);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff5500, blocked ? 'MANTRA BLOCKED!' : (move.impactLabel || 'IMPOSTER BRAHMIN!! 🚬🔥'));
       this.game.scene3D.triggerShake(blocked ? 0.34 : 0.88);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {

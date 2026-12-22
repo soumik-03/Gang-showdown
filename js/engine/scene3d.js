@@ -1064,6 +1064,13 @@ class GameScene3D {
           this.targetCameraPos.set(faceX + angleX * camDist, focusY + 0.08, (faceZ || 0.15) + camDist);
           this.targetLookAt.set(faceX, focusY, faceZ || 0.15);
           lerpSpeed = 0.34;
+        } else if (superType === 'imposter_brahmin') {
+          // Straight-on medium frame showing levitating Padmasana, coat hangers in both hands, mouth cig & full cigarette halo overhead
+          const heroY = (ownerPos.y || 0) + 2.85;
+          const camDist = 6.35 - progress * 0.30;
+          this.targetCameraPos.set(faceX, heroY + 0.18, (faceZ || 0) + camDist);
+          this.targetLookAt.set(faceX, heroY - 0.08, 0);
+          lerpSpeed = 0.32;
         } else {
           const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
           const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
