@@ -214,10 +214,10 @@ class HumanoidFighter3D {
       const isBrahmin = label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: isBrahmin ? 0.56 : (isFuzan ? 0.65 : 0.45),
+        roughness: isBrahmin ? 0.74 : (isFuzan ? 0.65 : 0.45),
         metalness: 0.0,
-        clearcoat: isBrahmin ? 0.06 : ((isCandy || isFuzan) ? 0.02 : 0.15),
-        clearcoatRoughness: isBrahmin ? 0.48 : ((isCandy || isFuzan) ? 0.7 : 0.4),
+        clearcoat: isBrahmin ? 0.0 : ((isCandy || isFuzan) ? 0.02 : 0.15),
+        clearcoatRoughness: isBrahmin ? 0.8 : ((isCandy || isFuzan) ? 0.7 : 0.4),
         skinning: isSkinned,
         ...sharedMaps
       });
@@ -3293,7 +3293,7 @@ class HumanoidFighter3D {
         this.superAura.visible = superType !== 'amaterasu';
         this.superAura.rotation.z += 0.15;
       }
-      if (this.auraLight) this.auraLight.intensity = superType === 'amaterasu' ? 1.1 : 3.5;
+      if (this.auraLight) this.auraLight.intensity = superType === 'amaterasu' ? 1.1 : (superType === 'imposter_brahmin' ? 0.85 : 3.5);
     }
     else if (state === 'super_attack') {
       if (superType === 'kamehameha') {
