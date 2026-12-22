@@ -206,12 +206,13 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('skin')) {
+      const isCandy = this.charId === 'candymal';
       pbrMat = new PhysicalCtor({
         color: baseColor,
         roughness: 0.45,
         metalness: 0.0,
-        clearcoat: 0.15,
-        clearcoatRoughness: 0.4,
+        clearcoat: isCandy ? 0.03 : 0.15,
+        clearcoatRoughness: isCandy ? 0.65 : 0.4,
         skinning: isSkinned,
         ...sharedMaps
       });
