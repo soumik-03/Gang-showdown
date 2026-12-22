@@ -766,9 +766,15 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(fuzanJson.skins[0].joints.length, 25, 'expected 25 skeleton bones (Humanoid + Kurta Flaps + Finger Curl)');
   assert.equal(fuzanJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Outfit D/N/R)');
 
+  const brahminJson = parseGlbJson('assets/models/fuzan_brahmin.glb');
+  const brahminTris = brahminJson.meshes.reduce((acc, m) => acc + (brahminJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(brahminTris >= 12000 && brahminTris <= 17000, `expected ~14.6k triangles in fuzan_brahmin.glb, got ${brahminTris}`);
+  assert.equal(brahminJson.skins[0].joints.length, 25, 'expected 25 matching skeleton bones in fuzan_brahmin.glb');
+  assert.equal(brahminJson.images.length, 6, 'expected 6 embedded 2K PBR images in fuzan_brahmin.glb');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('fuzan') ? fuzanJson : gokuJson));
+      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : gokuJson)));
       const rootNode = new AnimeGroup();
       const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
       boneNames.forEach(bn => {
@@ -896,6 +902,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.z) + Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.x) > 0.02, 'Fuzan Panjabi kurta flaps must sway dynamically during movement');
   assert.ok(fuzanRigged.fuzanCigGroup && fuzanRigged.fuzanHangerL && fuzanRigged.fuzanHangerR, 'Fuzan must initialize mouth cigarette and two hand coat hangers');
   for (let i = 0; i < 6; i++) fuzanRigged.updateAnimation('super_charge', 1, 0.05, 0.5 + i * 0.05, 'imposter_brahmin', 'idle', false, { vx: 0, vy: 0 });
+  assert.ok(fuzanRigged.brahminRig && fuzanRigged.brahminRig.root.visible === true && fuzanRigged.defaultRig.root.visible === false, 'Fuzan must transform into Brahmin GLB during Imposter Brahmin ult');
   assert.equal(fuzanRigged.fuzanCigGroup.visible, true, 'Mouth burning cigarette must appear during Imposter Brahmin charge');
   assert.equal(fuzanRigged.fuzanHangerL.visible, true, 'Left red coat hanger must appear during Imposter Brahmin charge');
   assert.equal(fuzanRigged.fuzanHangerR.visible, true, 'Right green coat hanger must appear during Imposter Brahmin charge');
@@ -905,6 +912,8 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
   fuzanRigged.updateAnimation('super_attack', 1, 0.1, 0.2, 'imposter_brahmin', 'idle', false, { vx: 3.0, vy: 0 });
   assert.ok(Math.abs(fuzanRigged.motionGroup.rotation.y) > 0.2, 'imposter_brahmin super_attack must turn into ambush kick');
+  fuzanRigged.updateAnimation('idle', 1, 0.05, 0.1, 'imposter_brahmin', 'idle', false, { vx: 0, vy: 0 });
+  assert.ok(fuzanRigged.defaultRig.root.visible === true && fuzanRigged.brahminRig.root.visible === false, 'Returning to idle must restore Fuzan normal Panjabi model');
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {

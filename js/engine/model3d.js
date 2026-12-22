@@ -68,6 +68,9 @@ class HumanoidFighter3D {
     if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan') && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
+    if (this.charId === 'fuzan') {
+      this.loadBrahminFormGlb(this.config.brahminModelPath || 'assets/models/fuzan_brahmin.glb?v=1.0');
+    }
   }
 
   /**
@@ -208,12 +211,13 @@ class HumanoidFighter3D {
     } else if (label.includes('skin')) {
       const isCandy = this.charId === 'candymal';
       const isFuzan = this.charId === 'fuzan';
+      const isBrahmin = label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: isFuzan ? 0.65 : 0.45,
+        roughness: isBrahmin ? 0.56 : (isFuzan ? 0.65 : 0.45),
         metalness: 0.0,
-        clearcoat: (isCandy || isFuzan) ? 0.02 : 0.15,
-        clearcoatRoughness: (isCandy || isFuzan) ? 0.7 : 0.4,
+        clearcoat: isBrahmin ? 0.06 : ((isCandy || isFuzan) ? 0.02 : 0.15),
+        clearcoatRoughness: isBrahmin ? 0.48 : ((isCandy || isFuzan) ? 0.7 : 0.4),
         skinning: isSkinned,
         ...sharedMaps
       });
@@ -238,10 +242,11 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('accessories')) {
+      const isBeads = label.includes('brahmin');
       pbrMat = new StandardCtor({
         color: baseColor,
-        roughness: 0.35,
-        metalness: 0.55,
+        roughness: isBeads ? 0.65 : 0.35,
+        metalness: isBeads ? 0.12 : 0.55,
         side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
         skinning: isSkinned,
         ...sharedMaps
@@ -566,9 +571,7 @@ class HumanoidFighter3D {
     return hanger;
   }
 
-  buildImposterBrahminProps() {
-    if (typeof THREE === 'undefined') return;
-    // 1) Lit burning cigarette seated at Fuzan's lips
+  createMouthCigaretteProp() {
     const cigGroup = new THREE.Group();
     const filter = new THREE.Mesh(
       new THREE.CylinderGeometry(0.014, 0.014, 0.055, 8),
@@ -607,16 +610,43 @@ class HumanoidFighter3D {
     cigGroup.rotation.x = Math.PI / 2 + 0.12;
     cigGroup.rotation.z = -0.24;
     cigGroup.visible = false;
-    this.fuzanCigGroup = cigGroup;
-    this.fuzanCigEmberGlow = emberGlow;
-    this.fuzanCigSmoke = smokePuffs;
-    if (this.head && typeof this.head.add === 'function') this.head.add(cigGroup);
+    cigGroup.userData.emberGlow = emberGlow;
+    cigGroup.userData.smokePuffs = smokePuffs;
+    return cigGroup;
+  }
 
-    // 2) Bright RED (left hand) & Bright GREEN (right hand) oversized Coat Hangers
-    this.fuzanHangerL = this.createCoatHangerProp(0xff1e2d, 0xff7070);
-    this.fuzanHangerR = this.createCoatHangerProp(0x16db48, 0x6bff91);
-    if (this.joints.leftHand && typeof this.joints.leftHand.add === 'function') this.joints.leftHand.add(this.fuzanHangerL);
-    if (this.joints.rightHand && typeof this.joints.rightHand.add === 'function') this.joints.rightHand.add(this.fuzanHangerR);
+  attachImposterPropsToRig(rig) {
+    if (!rig || typeof THREE === 'undefined') return;
+    const cigGroup = this.createMouthCigaretteProp();
+    const hangerL = this.createCoatHangerProp(0xff1e2d, 0xff7070);
+    const hangerR = this.createCoatHangerProp(0x16db48, 0x6bff91);
+    if (rig.head && typeof rig.head.add === 'function') rig.head.add(cigGroup);
+    if (rig.joints && (rig.joints.leftHand || rig.joints.leftElbow)) {
+      hangerL.position.set(0, -0.09, 0.16);
+      hangerL.rotation.set(0.12, 0, -0.32);
+      (rig.joints.leftHand || rig.joints.leftElbow).add(hangerL);
+    }
+    if (rig.joints && (rig.joints.rightHand || rig.joints.rightElbow)) {
+      hangerR.position.set(0, -0.09, 0.16);
+      hangerR.rotation.set(0.12, 0, 0.32);
+      (rig.joints.rightHand || rig.joints.rightElbow).add(hangerR);
+    }
+    rig.cigGroup = cigGroup;
+    rig.cigEmberGlow = cigGroup.userData.emberGlow;
+    rig.cigSmoke = cigGroup.userData.smokePuffs;
+    rig.hangerL = hangerL;
+    rig.hangerR = hangerR;
+  }
+
+  buildImposterBrahminProps() {
+    if (typeof THREE === 'undefined') return;
+    const holder = { head: this.head, joints: this.joints };
+    this.attachImposterPropsToRig(holder);
+    this.fuzanCigGroup = holder.cigGroup;
+    this.fuzanCigEmberGlow = holder.cigEmberGlow;
+    this.fuzanCigSmoke = holder.cigSmoke;
+    this.fuzanHangerL = holder.hangerL;
+    this.fuzanHangerR = holder.hangerR;
   }
 
   buildUmangVatiProp() {
@@ -1142,6 +1172,22 @@ class HumanoidFighter3D {
         });
 
         this.modelGroup.add(gltf.scene);
+        if (this.charId === 'fuzan') {
+          this.defaultRig = {
+            root: gltf.scene,
+            pelvis: this.pelvis,
+            torso: this.torso,
+            neck: this.neck,
+            head: this.head,
+            joints: { ...this.joints },
+            kurtaFlaps: this.fuzanKurtaFlaps,
+            cigGroup: this.fuzanCigGroup,
+            cigEmberGlow: this.fuzanCigEmberGlow,
+            cigSmoke: this.fuzanCigSmoke,
+            hangerL: this.fuzanHangerL,
+            hangerR: this.fuzanHangerR
+          };
+        }
         return;
       }
 
@@ -1237,6 +1283,61 @@ class HumanoidFighter3D {
         console.warn('Custom GLB load skipped:', modelPath, err);
       }
     });
+  }
+
+  /**
+   * Preloads the Imposter Brahmin transformation GLB (bald photo face, bare torso,
+   * white Janeu cord, Rudraksha mala, cream-yellow Dhoti) sharing the 25-bone rig.
+   */
+  loadBrahminFormGlb(modelPath) {
+    if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
+    const loader = new THREE.GLTFLoader();
+    loader.load(modelPath, (gltf) => {
+      if (!gltf || !gltf.scene) return;
+      const bonesByName = {};
+      gltf.scene.traverse((obj) => {
+        if (obj.isBone && obj.name) bonesByName[obj.name] = obj;
+      });
+      if (!bonesByName.Hips) return;
+
+      gltf.scene.traverse((child) => {
+        if (!child.isMesh) return;
+        child.frustumCulled = false;
+        child.castShadow = true;
+        child.receiveShadow = true;
+        child.material = this.createPbrMaterialFromSource(child.name, child.material, !!child.isSkinnedMesh);
+        this.meshParts.push(child);
+      });
+
+      const rig = {
+        root: gltf.scene,
+        pelvis: bonesByName.Hips,
+        torso: bonesByName.Spine1 || bonesByName.Spine || bonesByName.Hips,
+        neck: bonesByName.Neck || bonesByName.Spine1 || bonesByName.Hips,
+        head: bonesByName.Head || bonesByName.Neck || bonesByName.Hips,
+        joints: {
+          pelvis: bonesByName.Hips,
+          torso: bonesByName.Spine1 || bonesByName.Spine || bonesByName.Hips,
+          neck: bonesByName.Neck || bonesByName.Spine1 || bonesByName.Hips,
+          head: bonesByName.Head || bonesByName.Neck || bonesByName.Hips,
+          leftShoulder: bonesByName.LeftArm || bonesByName.LeftShoulder,
+          leftElbow: bonesByName.LeftForeArm,
+          leftHand: bonesByName.LeftHand || null,
+          rightShoulder: bonesByName.RightArm || bonesByName.RightShoulder,
+          rightElbow: bonesByName.RightForeArm,
+          rightHand: bonesByName.RightHand || null,
+          leftHip: bonesByName.LeftUpLeg,
+          leftKnee: bonesByName.LeftLeg,
+          rightHip: bonesByName.RightUpLeg,
+          rightKnee: bonesByName.RightLeg
+        },
+        kurtaFlaps: [bonesByName.Kurta_Flap_L, bonesByName.Kurta_Flap_R].filter(Boolean)
+      };
+      this.attachImposterPropsToRig(rig);
+      gltf.scene.visible = false;
+      this.modelGroup.add(gltf.scene);
+      this.brahminRig = rig;
+    }, undefined, () => {});
   }
 
   // ===================================================================
@@ -2137,6 +2238,27 @@ class HumanoidFighter3D {
     if (this.susanooGroup) this.susanooGroup.visible = false;
     if (this.superAura) this.superAura.visible = false;
     if (this.megaBlaster) this.megaBlaster.visible = false;
+
+    // Seamless Fuzan <-> Imposter Brahmin transformation swap during Ultimate
+    if (this.charId === 'fuzan' && this.defaultRig) {
+      const isBrahminUlt = superType === 'imposter_brahmin' && !isDead &&
+        (state === 'super_charge' || state === 'super_attack' || state === 'super_recovery') &&
+        !!(this.brahminRig && this.brahminRig.root);
+      const activeRig = isBrahminUlt ? this.brahminRig : this.defaultRig;
+      this.defaultRig.root.visible = !isBrahminUlt;
+      if (this.brahminRig && this.brahminRig.root) this.brahminRig.root.visible = isBrahminUlt;
+      this.pelvis = activeRig.pelvis;
+      this.torso = activeRig.torso;
+      this.neck = activeRig.neck;
+      this.head = activeRig.head;
+      this.joints = activeRig.joints;
+      this.fuzanKurtaFlaps = activeRig.kurtaFlaps;
+      this.fuzanCigGroup = activeRig.cigGroup;
+      this.fuzanCigEmberGlow = activeRig.cigEmberGlow;
+      this.fuzanCigSmoke = activeRig.cigSmoke;
+      this.fuzanHangerL = activeRig.hangerL;
+      this.fuzanHangerR = activeRig.hangerR;
+    }
     const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
     if (this.dizzyStars) {
       const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy || !!(motion && motion.dizzy && !isDead);
