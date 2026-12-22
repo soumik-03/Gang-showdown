@@ -580,13 +580,13 @@ class HumanoidFighter3D {
     );
     paper.position.y = 0.125;
     const ember = new THREE.Mesh(
-      new THREE.SphereGeometry(0.020, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff2e00 })
+      new THREE.SphereGeometry(0.022, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xe61400 })
     );
     ember.position.y = 0.202;
     const emberGlow = new THREE.Mesh(
       new THREE.SphereGeometry(0.036, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff7b00, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: 0xff2800, transparent: true, opacity: 0.45 })
     );
     emberGlow.position.y = 0.202;
 

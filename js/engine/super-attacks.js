@@ -1031,13 +1031,13 @@ class SuperAttackManager {
 
     const ember = new THREE.Mesh(
       new THREE.SphereGeometry(0.052 * scale, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff2200 })
+      new THREE.MeshBasicMaterial({ color: 0xe61400 })
     );
     ember.position.y = 0.54 * scale;
 
     const glow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.095 * scale, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending })
+      new THREE.SphereGeometry(0.082 * scale, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff2800, transparent: true, opacity: 0.42 })
     );
     glow.position.y = 0.54 * scale;
 
@@ -1062,12 +1062,12 @@ class SuperAttackManager {
     // 2D flat circular aura ring of 16 lit cigarettes spinning slowly behind Fuzan's back & arching over his head!
     const group = new THREE.Group();
     const ringTrack = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.032, 6, 42),
-      new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending })
+      new THREE.TorusGeometry(1.18, 0.022, 6, 42),
+      new THREE.MeshBasicMaterial({ color: 0xb0bac8, transparent: true, opacity: 0.28 })
     );
     const emberHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(1.48, 0.045, 6, 42),
-      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending })
+      new THREE.TorusGeometry(1.48, 0.032, 6, 42),
+      new THREE.MeshBasicMaterial({ color: 0xd9381e, transparent: true, opacity: 0.22 })
     );
     group.add(ringTrack, emberHalo);
 
