@@ -222,19 +222,19 @@ window.CHARACTERS = [
   {
     id: "fuzan",
     name: "FUZAN MISTISUJI",
-    nickname: "The Bengali Cyclone",
-    tagline: "170 cm indigo panjabi brawler bringing curly-haired agility, denim grit, and Mishti Monsoon fury.",
+    nickname: "The Imposter Brahmin",
+    tagline: "170 cm indigo panjabi brawler hiding curly-haired agility behind a deceptive sacred mantra.",
     avatar: "assets/avatars/fuzan.svg?v=1.0",
     modelPath: "assets/models/fuzan.glb?v=1.1",
     themeColor: "#3b82f6",
     combat: { speed: 5.5, jumpForce: 9.5 },
-    body: { type: "fuzan", primary: "#243963", secondary: "#344662", hat: "#201814", glow: "#fbbf24" },
-    quotes: { intro: "Adda time over — ready for the Mishti Monsoon?", super: "MISTI MONSOON CYCLONE!! 🌀⚡", win: "Too sweet, too fast — Mishti Mistisuji style!", roast: "Caught in the cyclone before you even blinked." },
+    body: { type: "fuzan", primary: "#243963", secondary: "#344662", hat: "#201814", glow: "#ff9f1a" },
+    quotes: { intro: "Pranam... ready to meet the Imposter Brahmin?", super: "IMPOSTER BRAHMIN!! 🕉️🤫", win: "Fake mantra, real knockout! Aashirbaad received!", roast: "Fell straight for the sacred disguise!" },
     superMove: {
-      id: "fuzan_misti_cyclone", name: "MISTI MONSOON CYCLONE", shout: "MISTI MONSOON CYCLONE!! 🌀⚡",
-      type: "misti_cyclone", category: "cyclone_rush", auraColor: "#3b82f6", damage: 82,
-      blockDamage: 24, range: 14.0, reaction: "cyclone_launch", impactLabel: "MISTI MONSOON!! 🌀",
-      cinematic: { charge: 1.15, flight: 0.88, recovery: 0.72, zoom: 1.14 }
+      id: "fuzan_imposter_brahmin", name: "IMPOSTER BRAHMIN", shout: "IMPOSTER BRAHMIN!! 🕉️🤫",
+      type: "imposter_brahmin", category: "stealth_ritual", auraColor: "#ff9f1a", damage: 84,
+      blockDamage: 25, range: 14.0, reaction: "brahmin_expose", impactLabel: "IMPOSTER BRAHMIN!! 🕉️🚨",
+      cinematic: { charge: 1.25, flight: 0.90, recovery: 0.72, zoom: 1.15 }
     }
   }
 ];

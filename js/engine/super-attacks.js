@@ -55,11 +55,11 @@ class SuperAttackManager {
       release: run => this.releaseUmangGoli(run),
       cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
     });
-    this.register('misti_cyclone', {
-      start: run => this.createMistiCycloneCharge(run),
-      update: (run, delta, progress) => this.updateMistiCycloneCharge(run, delta, progress),
-      release: run => this.releaseMistiCyclone(run),
-      cleanup: run => { this.dispose(run.effect); this.dispose(run.vortex); }
+    this.register('imposter_brahmin', {
+      start: run => this.createImposterBrahminCharge(run),
+      update: (run, delta, progress) => this.updateImposterBrahminCharge(run, delta, progress),
+      release: run => this.releaseImposterBrahmin(run),
+      cleanup: run => { this.dispose(run.effect); this.dispose(run.shockwave); }
     });
   }
 
@@ -620,95 +620,6 @@ class SuperAttackManager {
     }
   }
 
-  createMistiCycloneCharge(run) {
-    const group = new THREE.Group();
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    const indigoRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.05, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
-    );
-    indigoRing.rotation.x = Math.PI / 2;
-    const goldRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.038, 6, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
-    );
-    goldRing.rotation.y = Math.PI / 3;
-    group.add(core, indigoRing, goldRing);
-    group.userData.core = core;
-    group.userData.indigoRing = indigoRing;
-    group.userData.goldRing = goldRing;
-    this.game.scene3D.scene.add(group);
-    run.effect = group;
-  }
-
-  updateMistiCycloneCharge(run, delta, progress) {
-    const ox = run.owner.pos ? run.owner.pos.x : 0;
-    const oy = run.owner.pos ? run.owner.pos.y : 0;
-    if (run.effect) {
-      run.effect.position.set(ox, oy + 1.4, 0.15);
-      const sc = run.released ? Math.max(0.05, 1.4 - (run.elapsed - run.sequence.charge) * 3.0) : (0.75 + progress * 0.65);
-      run.effect.scale.setScalar(sc);
-      if (run.effect.userData.indigoRing) run.effect.userData.indigoRing.rotation.z += delta * 12;
-      if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.x += delta * 10;
-      if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 1.1, oy + 1.2 + Math.random() * 0.8, 0.22), Math.random() < 0.5 ? 0x3b82f6 : 0xfbbf24, 3);
-      }
-    }
-    if (run.vortex) {
-      const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + (run.owner.facing || 1) * 3;
-      const rushT = Math.min(1, Math.max(0, run.elapsed - run.sequence.charge) / 0.35);
-      run.vortex.position.x = ox + (oppX - ox) * rushT;
-      run.vortex.rotation.y += delta * 16;
-      run.vortex.scale.setScalar(1.0 + Math.sin(run.elapsed * 20) * 0.12);
-    }
-  }
-
-  releaseMistiCyclone(run) {
-    const { definition: move, opponent, owner } = run;
-    const ownerX = owner.pos ? owner.pos.x : 0;
-    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
-    const vortex = new THREE.Group();
-    vortex.position.set(ownerX, 0.2, 0.15);
-    for (let i = 0; i < 4; i++) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.65 + i * 0.28, 0.075, 8, 28),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfbbf24 : 0x3b82f6, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending })
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.35 + i * 0.55;
-      vortex.add(ring);
-    }
-    this.game.scene3D.scene.add(vortex);
-    run.vortex = vortex;
-
-    // Move Fuzan cleanly into strike distance so he finishes right beside target
-    if (opponent && opponent.pos) {
-      const dir = opponent.pos.x >= ownerX ? 1 : -1;
-      owner.pos.x = opponent.pos.x - dir * 1.45;
-      owner.facing = dir;
-      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
-    }
-
-    const distance = Math.abs(oppX - ownerX);
-    if (distance > (move.range || 14.0)) return;
-    const blocked = opponent.isBlocking && move.blockable !== false;
-    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
-    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'cyclone_launch');
-    if (this.game.scene3D) {
-      const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.25, 0.2);
-      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0x3b82f6, blocked ? 18 : 38);
-      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfbbf24, 16);
-      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0x3b82f6, blocked ? 'CYCLONE BLOCKED!' : (move.impactLabel || 'MISTI MONSOON!! 🌀'));
-      this.game.scene3D.triggerShake(blocked ? 0.32 : 0.85);
-    }
-    if (typeof window !== 'undefined' && window.soundEngine) {
-      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
-    }
-  }
-
   createSpicySlamCharge(run) {
     const group = new THREE.Group();
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -895,95 +806,6 @@ class SuperAttackManager {
       const blocked = opponent.isBlocking && move.blockable !== false;
       opponent.takeDamage(blocked ? (move.blockDamage || 5) : 10, owner, false, false);
       if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'drunk_tumble');
-    }
-  }
-
-  createMistiCycloneCharge(run) {
-    const group = new THREE.Group();
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
-    );
-    const indigoRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.05, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
-    );
-    indigoRing.rotation.x = Math.PI / 2;
-    const goldRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.038, 6, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
-    );
-    goldRing.rotation.y = Math.PI / 3;
-    group.add(core, indigoRing, goldRing);
-    group.userData.core = core;
-    group.userData.indigoRing = indigoRing;
-    group.userData.goldRing = goldRing;
-    this.game.scene3D.scene.add(group);
-    run.effect = group;
-  }
-
-  updateMistiCycloneCharge(run, delta, progress) {
-    const ox = run.owner.pos ? run.owner.pos.x : 0;
-    const oy = run.owner.pos ? run.owner.pos.y : 0;
-    if (run.effect) {
-      run.effect.position.set(ox, oy + 1.4, 0.15);
-      const sc = run.released ? Math.max(0.05, 1.4 - (run.elapsed - run.sequence.charge) * 3.0) : (0.75 + progress * 0.65);
-      run.effect.scale.setScalar(sc);
-      if (run.effect.userData.indigoRing) run.effect.userData.indigoRing.rotation.z += delta * 12;
-      if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.x += delta * 10;
-      if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 1.1, oy + 1.2 + Math.random() * 0.8, 0.22), Math.random() < 0.5 ? 0x3b82f6 : 0xfbbf24, 3);
-      }
-    }
-    if (run.vortex) {
-      const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + (run.owner.facing || 1) * 3;
-      const rushT = Math.min(1, Math.max(0, run.elapsed - run.sequence.charge) / 0.35);
-      run.vortex.position.x = ox + (oppX - ox) * rushT;
-      run.vortex.rotation.y += delta * 16;
-      run.vortex.scale.setScalar(1.0 + Math.sin(run.elapsed * 20) * 0.12);
-    }
-  }
-
-  releaseMistiCyclone(run) {
-    const { definition: move, opponent, owner } = run;
-    const ownerX = owner.pos ? owner.pos.x : 0;
-    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
-    const vortex = new THREE.Group();
-    vortex.position.set(ownerX, 0.2, 0.15);
-    for (let i = 0; i < 4; i++) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.65 + i * 0.28, 0.075, 8, 28),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfbbf24 : 0x3b82f6, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending })
-      );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.35 + i * 0.55;
-      vortex.add(ring);
-    }
-    this.game.scene3D.scene.add(vortex);
-    run.vortex = vortex;
-
-    // Move Fuzan cleanly into strike distance so he finishes right beside target
-    if (opponent && opponent.pos) {
-      const dir = opponent.pos.x >= ownerX ? 1 : -1;
-      owner.pos.x = opponent.pos.x - dir * 1.45;
-      owner.facing = dir;
-      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
-    }
-
-    const distance = Math.abs(oppX - ownerX);
-    if (distance > (move.range || 14.0)) return;
-    const blocked = opponent.isBlocking && move.blockable !== false;
-    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
-    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'cyclone_launch');
-    if (this.game.scene3D) {
-      const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.25, 0.2);
-      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0x3b82f6, blocked ? 18 : 38);
-      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfbbf24, 16);
-      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0x3b82f6, blocked ? 'CYCLONE BLOCKED!' : (move.impactLabel || 'MISTI MONSOON!! 🌀'));
-      this.game.scene3D.triggerShake(blocked ? 0.32 : 0.85);
-    }
-    if (typeof window !== 'undefined' && window.soundEngine) {
-      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
     }
   }
 
@@ -1193,71 +1015,82 @@ class SuperAttackManager {
     }
   }
 
-  createMistiCycloneCharge(run) {
+  createImposterBrahminCharge(run) {
     const group = new THREE.Group();
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
+    const tilakOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xff2e4c, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    const indigoRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.05, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+    tilakOrb.position.set(0, 1.05, 0.28);
+
+    const chakraHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.88, 0.048, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xff9f1a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
     );
-    indigoRing.rotation.x = Math.PI / 2;
-    const goldRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.038, 6, 28),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    chakraHalo.position.set(0, 0.95, -0.25);
+
+    const sacredThread = new THREE.Mesh(
+      new THREE.TorusGeometry(0.56, 0.032, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffea75, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
     );
-    goldRing.rotation.y = Math.PI / 3;
-    group.add(core, indigoRing, goldRing);
-    group.userData.core = core;
-    group.userData.indigoRing = indigoRing;
-    group.userData.goldRing = goldRing;
+    sacredThread.rotation.z = Math.PI / 4;
+    sacredThread.position.set(0, 0.25, 0.06);
+
+    const floorMandala = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.045, 6, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending })
+    );
+    floorMandala.rotation.x = Math.PI / 2;
+    floorMandala.position.set(0, -1.12, 0);
+
+    group.add(tilakOrb, chakraHalo, sacredThread, floorMandala);
+    group.userData.tilakOrb = tilakOrb;
+    group.userData.chakraHalo = chakraHalo;
+    group.userData.sacredThread = sacredThread;
+    group.userData.floorMandala = floorMandala;
     this.game.scene3D.scene.add(group);
     run.effect = group;
   }
 
-  updateMistiCycloneCharge(run, delta, progress) {
+  updateImposterBrahminCharge(run, delta, progress) {
     const ox = run.owner.pos ? run.owner.pos.x : 0;
     const oy = run.owner.pos ? run.owner.pos.y : 0;
     if (run.effect) {
       run.effect.position.set(ox, oy + 1.4, 0.15);
-      const sc = run.released ? Math.max(0.05, 1.4 - (run.elapsed - run.sequence.charge) * 3.0) : (0.75 + progress * 0.65);
+      const sc = run.released ? Math.max(0.05, 1.35 - (run.elapsed - run.sequence.charge) * 3.2) : (0.78 + progress * 0.45);
       run.effect.scale.setScalar(sc);
-      if (run.effect.userData.indigoRing) run.effect.userData.indigoRing.rotation.z += delta * 12;
-      if (run.effect.userData.goldRing) run.effect.userData.goldRing.rotation.x += delta * 10;
+      if (run.effect.userData.chakraHalo) run.effect.userData.chakraHalo.rotation.z += delta * 11;
+      if (run.effect.userData.floorMandala) run.effect.userData.floorMandala.rotation.z -= delta * 7;
+      if (run.effect.userData.sacredThread) run.effect.userData.sacredThread.rotation.y += delta * 8;
       if (!run.released && Math.random() < delta * 18) {
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 1.1, oy + 1.2 + Math.random() * 0.8, 0.22), Math.random() < 0.5 ? 0x3b82f6 : 0xfbbf24, 3);
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 1.1, oy + 1.2 + Math.random() * 0.9, 0.22), Math.random() < 0.5 ? 0xff9f1a : 0xff2e4c, 3);
       }
     }
-    if (run.vortex) {
-      const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + (run.owner.facing || 1) * 3;
-      const rushT = Math.min(1, Math.max(0, run.elapsed - run.sequence.charge) / 0.35);
-      run.vortex.position.x = ox + (oppX - ox) * rushT;
-      run.vortex.rotation.y += delta * 16;
-      run.vortex.scale.setScalar(1.0 + Math.sin(run.elapsed * 20) * 0.12);
+    if (run.shockwave) {
+      const t = Math.max(0, run.elapsed - run.sequence.charge);
+      run.shockwave.rotation.z += delta * 14;
+      run.shockwave.scale.setScalar(1.0 + t * 5.2);
     }
   }
 
-  releaseMistiCyclone(run) {
+  releaseImposterBrahmin(run) {
     const { definition: move, opponent, owner } = run;
     const ownerX = owner.pos ? owner.pos.x : 0;
     const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
-    const vortex = new THREE.Group();
-    vortex.position.set(ownerX, 0.2, 0.15);
-    for (let i = 0; i < 4; i++) {
+    const shock = new THREE.Group();
+    shock.position.set(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.15, 0.18);
+    for (let i = 0; i < 3; i++) {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.65 + i * 0.28, 0.075, 8, 28),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfbbf24 : 0x3b82f6, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending })
+        new THREE.TorusGeometry(0.55 + i * 0.35, 0.065, 8, 28),
+        new THREE.MeshBasicMaterial({ color: i === 1 ? 0xff2e4c : 0xff9f1a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
       );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.35 + i * 0.55;
-      vortex.add(ring);
+      ring.rotation.x = i === 0 ? Math.PI / 2 : (i === 1 ? Math.PI / 4 : -Math.PI / 4);
+      shock.add(ring);
     }
-    this.game.scene3D.scene.add(vortex);
-    run.vortex = vortex;
+    this.game.scene3D.scene.add(shock);
+    run.shockwave = shock;
 
-    // Move Fuzan cleanly into strike distance so he finishes right beside target
+    // Stealth dash straight into close strike range beside target!
     if (opponent && opponent.pos) {
       const dir = opponent.pos.x >= ownerX ? 1 : -1;
       owner.pos.x = opponent.pos.x - dir * 1.45;
@@ -1268,14 +1101,14 @@ class SuperAttackManager {
     const distance = Math.abs(oppX - ownerX);
     if (distance > (move.range || 14.0)) return;
     const blocked = opponent.isBlocking && move.blockable !== false;
-    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
-    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'cyclone_launch');
+    opponent.takeDamage(blocked ? (move.blockDamage || 25) : (move.damage || 84), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'brahmin_expose');
     if (this.game.scene3D) {
       const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.25, 0.2);
-      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0x3b82f6, blocked ? 18 : 38);
-      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfbbf24, 16);
-      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0x3b82f6, blocked ? 'CYCLONE BLOCKED!' : (move.impactLabel || 'MISTI MONSOON!! 🌀'));
-      this.game.scene3D.triggerShake(blocked ? 0.32 : 0.85);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff9f1a, blocked ? 18 : 38);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xff2e4c, 18);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff9f1a, blocked ? 'MANTRA BLOCKED!' : (move.impactLabel || 'IMPOSTER BRAHMIN!! 🕉️🚨'));
+      this.game.scene3D.triggerShake(blocked ? 0.34 : 0.88);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();

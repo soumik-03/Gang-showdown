@@ -892,10 +892,10 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(fuzanMeshes.Fuzan_Sandals.material.roughness, 0.55, 'Fuzan leather Kolhapuri sandals must use roughness 0.55');
   assert.equal(fuzanMeshes.Fuzan_Accessories.material.metalness, 0.55, 'Fuzan pendant/kada/rakhi accessories must use metalness 0.55');
   assert.equal(fuzanRigged.fuzanKurtaFlaps.length, 2, 'Fuzan Mistisuji must bind both Kurta_Flap_L/R cloth bones');
-  fuzanRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'misti_cyclone', 'idle', false, { vx: 4.5, vy: 0 });
-  assert.ok(Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.x) > 0.01, 'Fuzan Panjabi kurta flaps must sway dynamically during movement');
-  fuzanRigged.updateAnimation('super_attack', 1, 0.1, 0.2, 'misti_cyclone', 'idle', false, { vx: 3.0, vy: 0 });
-  assert.ok(Math.abs(fuzanRigged.motionGroup.rotation.y) > 0.2, 'misti_cyclone super_attack must spin character body');
+  fuzanRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'imposter_brahmin', 'idle', false, { vx: 4.5, vy: 0 });
+  assert.ok(Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.z) + Math.abs(fuzanRigged.fuzanKurtaFlaps[0].rotation.x) > 0.02, 'Fuzan Panjabi kurta flaps must sway dynamically during movement');
+  fuzanRigged.updateAnimation('super_attack', 1, 0.1, 0.2, 'imposter_brahmin', 'idle', false, { vx: 3.0, vy: 0 });
+  assert.ok(Math.abs(fuzanRigged.motionGroup.rotation.y) > 0.2, 'imposter_brahmin super_attack must turn into ambush kick');
 
   // Verify GameScene3D r128 PBR setup + PMREMGenerator + 3-point rig + Fighter3D pooled energyLight fade
   class MockWebGLRenderer {
@@ -1088,25 +1088,25 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(candyChase.vel.x < -1.0, `Drunken ultimate must steer leftward toward opponent, got vel.x=${candyChase.vel.x}`);
 }
 
-// Verify Fuzan Mistisuji Misti Monsoon Cyclone ultimate attack spawns, hits, and triggers cyclone_launch
+// Verify Fuzan Mistisuji Imposter Brahmin ultimate attack spawns, hits, and triggers brahmin_expose
 {
   const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
   const manager = new Manager(game);
-  const fuzan = new Fighter(scene, { id: 'fuzan', name: 'FUZAN MISTISUJI', superMove: { type: 'misti_cyclone', name: 'MISTI MONSOON CYCLONE', damage: 82, cinematic: { charge: 0.9, flight: 0.6, recovery: 0.4 } } }, 0, true);
+  const fuzan = new Fighter(scene, { id: 'fuzan', name: 'FUZAN MISTISUJI', superMove: { type: 'imposter_brahmin', name: 'IMPOSTER BRAHMIN', damage: 84, cinematic: { charge: 0.9, flight: 0.6, recovery: 0.4 } } }, 0, true);
   fuzan.superMeter = 100;
   const opp = fighter(2.4, false);
   const hpBefore = opp.health;
 
-  assert.equal(manager.start(fuzan, opp), true, 'misti_cyclone must start when superMeter=100');
-  assert.ok(manager.active && manager.active.effect, 'misti_cyclone charge must create vortex effect');
+  assert.equal(manager.start(fuzan, opp), true, 'imposter_brahmin must start when superMeter=100');
+  assert.ok(manager.active && manager.active.effect, 'imposter_brahmin charge must create sacred halo effect');
   manager.update(0.5);
   manager.update(0.45); // triggers release
   manager.update(0.2);
 
-  assert.ok(opp.health < hpBefore, `misti_cyclone must deal damage to opponent (before=${hpBefore}, after=${opp.health})`);
-  assert.equal(opp.state, 'knockdown', 'misti_cyclone cyclone_launch reaction must launch opponent into knockdown');
-  assert.ok(opp.vel.y > 4 && opp.vel.x > 4, 'misti_cyclone cyclone_launch must knock opponent high up & back');
+  assert.ok(opp.health < hpBefore, `imposter_brahmin must deal damage to opponent (before=${hpBefore}, after=${opp.health})`);
+  assert.equal(opp.state, 'knockdown', 'imposter_brahmin brahmin_expose reaction must launch opponent into knockdown');
+  assert.ok(opp.vel.y > 4 && opp.vel.x > 4, 'imposter_brahmin brahmin_expose must knock opponent high up & back');
   manager.finish(true);
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Misti Monsoon Cyclone, Sansad Showdown dramatic face close-up and ultimate lockout.');
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Sansad Showdown dramatic face close-up and ultimate lockout.');

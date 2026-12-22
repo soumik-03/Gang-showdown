@@ -382,7 +382,7 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'misti_cyclone') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin') return;
     const isMegaBlaster = s.type === 'mega_blaster';
     const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
@@ -475,7 +475,7 @@ class Fighter3D {
       spicy_launch: { vx: 9.2, vy: 9.0, timer: 1.2, bubble: 'TOO SPICY!! 🌶️😭' },
       sugar_crash: { vx: 11.2, vy: 8.8, timer: 1.2, bubble: 'TOO SWEET!! 🍭💥' },
       drunk_tumble: { vx: 7.4, vy: 5.2, timer: 0.75, bubble: 'BHANG EFFECT?! 🌿😵' },
-      cyclone_launch: { vx: 9.8, vy: 9.8, timer: 1.18, bubble: 'GHOOM GAYA!! 🌀😵' },
+      brahmin_expose: { vx: 10.2, vy: 9.4, timer: 1.22, bubble: 'IMPOSTER CAUGHT!! 🚨🕉️' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     const profile = launchProfiles[reaction];

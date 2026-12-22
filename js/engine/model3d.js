@@ -3015,16 +3015,17 @@ class HumanoidFighter3D {
         rShoulder.x = -1.05 - liftT * 0.65; rShoulder.z = 0.05; rElbow.x = -1.40 - liftT * 0.48;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.58;
-      } else if (superType === 'misti_cyclone') {
-        // Fuzan Mistisuji: Coiled Monsoon Cyclone windup — crossed indigo arms + low coiled knee stance
-        const spinCharge = Math.sin(this.animTime * 18) * 0.04;
-        pelvisY = 1.32; mPos.y = Math.abs(spinCharge) * 0.8;
-        torsoRot.x = 0.20; torsoRot.y = -facing * 0.45; headRot.y = facing * 0.35; headRot.x = -0.14;
-        lShoulder.x = -1.05; lShoulder.z = 0.38; lElbow.x = -1.55;
-        rShoulder.x = -1.05; rShoulder.z = -0.38; rElbow.x = -1.55;
-        lHip.x = -0.45; rHip.x = 0.35; lKnee.x = 0.72; rKnee.x = 0.55;
+      } else if (superType === 'imposter_brahmin') {
+        // Fuzan Mistisuji: Fake Brahmin Namaste / Pranam chanting trance before stealth ambush!
+        const chantHover = Math.sin(this.animTime * 14) * 0.04;
+        pelvisY = 1.44; mPos.y = 0.14 + chantHover;
+        torsoRot.x = 0.10; torsoRot.y = -facing * 0.08;
+        headRot.x = 0.18; headRot.y = facing * 0.06;
+        lShoulder.x = -1.12; lShoulder.z = 0.42; lElbow.x = -1.62;
+        rShoulder.x = -1.12; rShoulder.z = -0.42; rElbow.x = -1.62;
+        lHip.x = -0.18; rHip.x = 0.18; lKnee.x = 0.28; rKnee.x = 0.28;
         leftHandMode = 'open'; rightHandMode = 'open';
-        lerpSpeed = 0.62;
+        lerpSpeed = 0.64;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -3115,20 +3116,20 @@ class HumanoidFighter3D {
         lHip.x = -0.35; rHip.x = 0.28; lKnee.x = 0.58; rKnee.x = 0.45;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.68;
-      } else if (superType === 'misti_cyclone') {
-        // Spinning Monsoon Hurricane Kick + Dual Palm Gale Release!
-        const cycT = Math.min(1, actionTime / 0.42);
-        const spinArc = Math.sin(cycT * Math.PI);
-        pelvisY = 1.38 + spinArc * 0.36;
-        mPos.x = facing * (0.28 + spinArc * 0.42);
-        mRot.y = facing * spinArc * 0.45;
-        torsoRot.x = 0.16; torsoRot.y = facing * 0.38;
-        headRot.x = -0.10; headRot.y = -facing * 0.24;
-        lShoulder.x = -1.48; lShoulder.z = -0.62; lElbow.x = -0.18;
-        rShoulder.x = -1.48; rShoulder.z = 0.62; rElbow.x = -0.18;
-        lHip.x = -0.65; rHip.x = 0.32; lKnee.x = 0.22; rKnee.x = 0.62;
+      } else if (superType === 'imposter_brahmin') {
+        // Sudden Imposter Reveal! Drops the fake pranam disguise into an explosive wide-arm ambush kick!
+        const ambushT = Math.min(1, actionTime / 0.42);
+        const arc = Math.sin(ambushT * Math.PI);
+        pelvisY = 1.38 + arc * 0.34;
+        mPos.x = facing * (0.28 + arc * 0.44);
+        mRot.y = facing * arc * 0.38;
+        torsoRot.x = -0.14; torsoRot.y = facing * 0.26;
+        headRot.x = -0.12; headRot.y = -facing * 0.18;
+        lShoulder.x = -1.62; lShoulder.z = -0.78; lElbow.x = -0.15;
+        rShoulder.x = -1.62; rShoulder.z = 0.78; rElbow.x = -0.15;
+        lHip.x = -0.82; rHip.x = 0.32; lKnee.x = 0.16; rKnee.x = 0.58;
         leftHandMode = 'open'; rightHandMode = 'open';
-        lerpSpeed = 0.85;
+        lerpSpeed = 0.86;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -3158,9 +3159,9 @@ class HumanoidFighter3D {
         pelvisY = 1.18; torsoRot.x = 0.32; mPos.y = -0.10; headRot.x = 0.16;
         lShoulder.x = -0.35; rShoulder.x = -0.35; lElbow.x = -1.15; rElbow.x = -1.15;
         lerpSpeed = 0.26;
-      } else if (superType === 'misti_cyclone') {
-        pelvisY = 1.40; torsoRot.x = 0.10; headRot.x = 0.06;
-        lShoulder.x = -0.58; rShoulder.x = -0.58; lElbow.x = -1.35; rElbow.x = -1.35;
+      } else if (superType === 'imposter_brahmin') {
+        pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.06;
+        lShoulder.x = -0.62; rShoulder.x = -0.52; lElbow.x = -1.45; rElbow.x = -1.25;
         lerpSpeed = 0.3;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
