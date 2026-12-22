@@ -771,6 +771,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(brahminTris >= 12000 && brahminTris <= 17000, `expected ~14.6k triangles in fuzan_brahmin.glb, got ${brahminTris}`);
   assert.equal(brahminJson.skins[0].joints.length, 25, 'expected 25 matching skeleton bones in fuzan_brahmin.glb');
   assert.equal(brahminJson.images.length, 6, 'expected 6 embedded 2K PBR images in fuzan_brahmin.glb');
+  assert.ok(Array.isArray(brahminJson.buffers) && brahminJson.buffers[0].byteLength > 0, 'fuzan_brahmin.glb must declare glTF binary buffer');
 
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {

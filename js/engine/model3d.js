@@ -1337,7 +1337,11 @@ class HumanoidFighter3D {
       gltf.scene.visible = false;
       this.modelGroup.add(gltf.scene);
       this.brahminRig = rig;
-    }, undefined, () => {});
+    }, undefined, (err) => {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('Brahmin GLB load skipped:', modelPath, err);
+      }
+    });
   }
 
   // ===================================================================
