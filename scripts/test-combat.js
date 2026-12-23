@@ -775,7 +775,7 @@ function step(actor, opponent, count, delta = 0.05) {
 
   const ubhamJson = parseGlbJson('assets/models/ubham.glb');
   const ubhamTris = ubhamJson.meshes.reduce((acc, m) => acc + (ubhamJson.accessors[m.primitives[0].indices].count / 3), 0);
-  assert.ok(ubhamTris >= 15000 && ubhamTris <= 19000, `expected ~15.9k triangles in ubham.glb, got ${ubhamTris}`);
+  assert.ok(ubhamTris >= 15000 && ubhamTris <= 23000, `expected ~17-19k triangles in ubham.glb, got ${ubhamTris}`);
   assert.equal(ubhamJson.skins[0].joints.length, 25, 'expected 25 skeleton bones (Humanoid + Haori Flaps + Finger Curl)');
   assert.equal(ubhamJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Outfit D/N/R)');
   assert.ok(Array.isArray(ubhamJson.buffers) && ubhamJson.buffers[0].byteLength > 0, 'ubham.glb must declare glTF binary buffer');
@@ -928,6 +928,9 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamMeshes.Ubham_Cargo_Pants.material.roughness, 0.85, 'Ubham cargo pants must use roughness 0.85');
   assert.equal(ubhamMeshes.Ubham_Sneakers.material.roughness, 0.55, 'Ubham sneakers must use roughness 0.55');
   assert.equal(ubhamMeshes.Ubham_Metal.material.metalness, 0.85, 'Ubham silver crescent pendant must use brushed metalness 0.85');
+  assert.equal(ubhamMeshes.Ubham_Face_Beard.material.roughness, 0.82, 'Ubham beard & mustache must use matte beard PBR roughness 0.82');
+  assert.ok(ubhamMeshes.Ubham_Glasses_Frame.material instanceof PhysicalMaterial && ubhamMeshes.Ubham_Glasses_Frame.material.roughness === 0.18 && ubhamMeshes.Ubham_Glasses_Frame.material.clearcoat === 0.85, 'Ubham rectangular black glasses frame must use glossy acetate PBR');
+  assert.ok(ubhamMeshes.Ubham_Glasses_Lens.material.transparent && ubhamMeshes.Ubham_Glasses_Lens.material.opacity === 0.16, 'Ubham glasses lenses must use clear glass PBR');
   assert.equal(ubhamRigged.ubhamHaoriFlaps.length, 2, 'Screenshot Ubham must bind both Haori_Flap_L/R cloth bones');
   assert.ok(ubhamRigged.ubhamRifleGroup && ubhamRigged.ubhamRifleParts, 'Screenshot Ubham must build 3D Valorant rifle prop');
   ubhamRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 4.5, vy: 0 });

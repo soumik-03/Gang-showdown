@@ -1,56 +1,96 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <radialGradient id="ubg" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#6b2fa0"/>
-      <stop offset="100%" stop-color="#140d21"/>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#3a1668"/>
+      <stop offset="55%" stop-color="#1e0b36"/>
+      <stop offset="100%" stop-color="#090710"/>
     </radialGradient>
-    <linearGradient id="uskin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ebbfa4"/>
-      <stop offset="100%" stop-color="#d29f82"/>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cc9b7a"/>
+      <stop offset="100%" stop-color="#ae7b5c"/>
+    </linearGradient>
+    <linearGradient id="glassesGlint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#dbeafe" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.18"/>
+    </linearGradient>
+    <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#222228"/>
+      <stop offset="100%" stop-color="#121216"/>
+    </linearGradient>
+    <linearGradient id="purpleHex" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b42c4"/>
+      <stop offset="100%" stop-color="#4e2078"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
     </linearGradient>
   </defs>
 
-  <circle cx="128" cy="128" r="126" fill="url(#ubg)"/>
-  <circle cx="128" cy="128" r="118" fill="none" stroke="#c084fc" stroke-opacity="0.35" stroke-width="3"/>
+  <rect width="256" height="256" rx="28" fill="url(#bg)"/>
+  <circle cx="128" cy="116" r="88" fill="#a855f7" opacity="0.18"/>
 
-  <!-- Inner Black Crescent T-Shirt -->
-  <path d="M40 246 C46 188, 76 170, 128 170 C180 170, 210 188, 216 246 Z" fill="#16161c"/>
-  <!-- Glowing Purple Crescent Moon Graphic -->
-  <path d="M126 196 A16 16 0 1 0 144 218 A12 12 0 1 1 126 196 Z" fill="#b47dff"/>
-  <path d="M108 214 A10 10 0 1 0 120 228 A8 8 0 1 1 108 214 Z" fill="#9333ea"/>
+  <!-- Kokushibo Purple-Black Hex Haori Shoulders & Crescent Tee -->
+  <path d="M22,256 L42,190 Q74,168 104,168 L152,168 Q182,168 214,190 L234,256 Z" fill="#181820"/>
+  <path d="M22,256 L42,190 Q70,170 96,170 L102,256 Z" fill="url(#purpleHex)"/>
+  <path d="M234,256 L214,190 Q186,170 160,170 L154,256 Z" fill="url(#purpleHex)"/>
+  <polygon points="56,216 74,205 92,216 92,237 74,248 56,237" fill="#121218"/>
+  <polygon points="164,216 182,205 200,216 200,237 182,248 164,237" fill="#121218"/>
+  <polygon points="36,244 54,233 72,244 72,256 36,256" fill="#221036"/>
+  <polygon points="184,244 202,233 220,244 220,256 184,256" fill="#221036"/>
+  <path d="M98,168 L106,256 M158,168 L150,256" stroke="#c084fc" stroke-width="2.5" opacity="0.72"/>
 
-  <!-- Open Kokushibo Purple-Black Checker Haori Lapels -->
-  <polygon points="30,246 72,166 106,164 96,246" fill="#74399e" stroke="#18121f" stroke-width="3"/>
-  <polygon points="226,246 184,166 150,164 160,246" fill="#58287c" stroke="#18121f" stroke-width="3"/>
-  <polygon points="52,216 74,186 92,202 74,234" fill="#1b1624"/>
-  <polygon points="204,216 182,186 164,202 182,234" fill="#1b1624"/>
+  <!-- Inner Tee Glowing Crescent Moons + Silver Necklace -->
+  <path d="M104,172 Q128,188 152,172 L150,256 L106,256 Z" fill="#101016"/>
+  <path d="M126,204 A12,12 0 1,0 138,224 A9.5,9.5 0 1,1 126,204 Z" fill="#a855f7" opacity="0.92"/>
+  <path d="M114,230 A7,7 0 1,0 122,242 A5.5,5.5 0 1,1 114,230 Z" fill="#7c3aed" opacity="0.86"/>
+  <path d="M104,170 Q128,200 152,170" fill="none" stroke="url(#silver)" stroke-width="2.2"/>
+  <path d="M127,183 A7.5,7.5 0 1,0 135,196 A6,6 0 1,1 127,183 Z" fill="url(#silver)"/>
 
-  <!-- Neck & Silver Crescent Pendant -->
-  <path d="M110 142 L110 170 Q128 178 146 170 L146 142 Z" fill="#d4a083"/>
-  <path d="M110 162 Q128 182 146 162" fill="none" stroke="#1e293b" stroke-width="2.5"/>
-  <path d="M125 178 A7 7 0 1 0 135 186 A5.5 5.5 0 1 1 125 178 Z" fill="#e2e8f0"/>
+  <!-- Neck & Ears -->
+  <path d="M107,140 L107,178 Q128,190 149,178 L149,140 Z" fill="url(#skin)"/>
+  <ellipse cx="78" cy="112" rx="8" ry="14" fill="#b47e60"/>
+  <ellipse cx="178" cy="112" rx="8" ry="14" fill="#b47e60"/>
 
-  <!-- Slender Jaw & Light Peach-Tan Face -->
-  <ellipse cx="82" cy="112" rx="8" ry="14" fill="#d4a083"/>
-  <ellipse cx="174" cy="112" rx="8" ry="14" fill="#d4a083"/>
-  <path d="M84 86 C84 52, 172 52, 172 86 C172 124, 152 152, 128 154 C104 152, 84 124, 84 86 Z" fill="url(#uskin)"/>
+  <!-- Tousled Wavy Dark Hair Back Layer (flaring at sides above ears) -->
+  <path d="M62,102 Q58,72 78,50 Q128,26 178,50 Q198,72 194,102 Q186,116 176,114 Q174,78 128,74 Q82,78 80,114 Q70,116 62,102 Z" fill="url(#hairGrad)"/>
+  <path d="M64,96 Q54,84 62,74 Q66,60 80,54 Q88,36 112,38 Q128,28 148,38 Q170,38 180,56 Q194,64 192,82 Q198,94 188,104 Z" fill="#17171c"/>
 
-  <!-- Alert Dark Brows & Eyes -->
-  <path d="M94 94 L118 98" fill="none" stroke="#18181f" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M162 94 L138 98" fill="none" stroke="#18181f" stroke-width="4.5" stroke-linecap="round"/>
-  <ellipse cx="106" cy="107" rx="10" ry="6.5" fill="#ffffff"/>
-  <ellipse cx="150" cy="107" rx="10" ry="6.5" fill="#ffffff"/>
-  <circle cx="106" cy="107" r="5" fill="#1f1e28"/>
-  <circle cx="150" cy="107" r="5" fill="#1f1e28"/>
-  <circle cx="104" cy="105" r="1.8" fill="#ffffff"/>
-  <circle cx="148" cy="105" r="1.8" fill="#ffffff"/>
+  <!-- Natural Oval Face w/ Broad Forehead -->
+  <path d="M80,82 Q80,52 128,52 Q176,52 176,82 L174,126 Q168,158 128,166 Q88,158 82,126 Z" fill="url(#skin)"/>
 
-  <!-- Calm Nose & Neutral Mouth -->
-  <path d="M128 106 L126 121 Q128 123 131 121" fill="none" stroke="#a67258" stroke-width="2" stroke-linecap="round"/>
-  <path d="M117 134 Q128 136 139 134" fill="none" stroke="#85513b" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Receding High Temples / Soft Wavy Front Hairline -->
+  <path d="M80,98 Q82,66 96,54 Q112,62 128,54 Q144,62 160,54 Q174,66 176,98 Q172,78 158,64 Q142,72 128,62 Q114,72 98,64 Q84,78 80,98 Z" fill="url(#hairGrad)"/>
+  <path d="M96,46 Q114,36 130,44 Q148,36 164,48 Q172,56 158,60 Q138,54 128,58 Q114,52 94,58 Z" fill="#232329" opacity="0.85"/>
 
-  <!-- Short Spiky Black Hair with Subtle M-Shaped Hairline -->
-  <path d="M82 96 C78 60, 102 38, 128 38 C154 38, 178 60, 174 96
-           L166 74 L152 62 L144 76 L136 56 L128 74 L120 56 L112 76 L104 62 L90 74 Z"
-        fill="#18181f" stroke="#0d0d12" stroke-width="2"/>
+  <!-- Natural Dark Eyebrows & Warm Brown Eyes -->
+  <path d="M87,94 Q102,86 117,92" fill="none" stroke="#18181c" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M139,92 Q154,86 169,94" fill="none" stroke="#18181c" stroke-width="4.5" stroke-linecap="round"/>
+
+  <ellipse cx="103" cy="107" rx="11" ry="6.2" fill="#f8fafc"/>
+  <circle cx="104" cy="107" r="5.2" fill="#3a241a"/>
+  <circle cx="104" cy="107" r="2.6" fill="#0f0c0e"/>
+  <circle cx="101.8" cy="105" r="1.6" fill="#ffffff"/>
+
+  <ellipse cx="153" cy="107" rx="11" ry="6.2" fill="#f8fafc"/>
+  <circle cx="152" cy="107" r="5.2" fill="#3a241a"/>
+  <circle cx="152" cy="107" r="2.6" fill="#0f0c0e"/>
+  <circle cx="150" cy="105" r="1.6" fill="#ffffff"/>
+
+  <!-- Nose Shadow & Bridge -->
+  <path d="M126,105 L122,126 Q128,131 134,126" fill="none" stroke="#8a5a42" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Matte Black Rectangular Eyeglasses -->
+  <rect x="83" y="96" width="38" height="24" rx="5" fill="url(#glassesGlint)" stroke="#141418" stroke-width="4"/>
+  <rect x="135" y="96" width="38" height="24" rx="5" fill="url(#glassesGlint)" stroke="#141418" stroke-width="4"/>
+  <path d="M121,103 Q128,100 135,103" fill="none" stroke="#141418" stroke-width="3.6" stroke-linecap="round"/>
+  <line x1="78" y1="101" x2="84" y2="101" stroke="#141418" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="172" y1="101" x2="178" y2="101" stroke="#141418" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Full Connected Jaw/Chin Beard, Prominent Mustache, Soul Patch & Warm Slight Smile -->
+  <path d="M81,115 Q81,148 102,163 Q128,174 154,163 Q175,148 175,115 Q167,138 152,148 Q138,153 128,153 Q118,153 104,148 Q89,138 81,115 Z" fill="#18171c" opacity="0.93"/>
+  <path d="M104,137 Q116,130 128,133 Q140,130 152,137 Q148,142 138,140 Q128,138 118,140 Q108,142 104,137 Z" fill="#141418"/>
+  <path d="M112,143 Q128,149 144,143" fill="none" stroke="#80463a" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M121,149 Q128,154 135,149 Q132,155 128,155 Q124,155 121,149 Z" fill="#16151a"/>
 </svg>
