@@ -2220,40 +2220,48 @@ class HumanoidFighter3D {
     const accentMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.25, metalness: 0.78 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe });
 
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, 0.62), bodyMat);
+    // Slimmer interior structural receiver core behind the crisp artwork plane
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.58), bodyMat);
     receiver.position.set(0, 0.04, 0.18);
     rifle.add(receiver);
 
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.30), bodyMat);
-    stock.position.set(0, 0.02, -0.22);
-    rifle.add(stock);
-
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.42, 8), accentMat);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.42, 8), accentMat);
     barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.05, 0.66);
+    barrel.position.set(0, 0.05, 0.64);
     rifle.add(barrel);
 
-    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), glowMat);
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), glowMat);
     muzzle.position.set(0, 0.05, 0.88);
     rifle.add(muzzle);
 
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.24, 0.11), accentMat);
-    mag.position.set(0, -0.14, 0.22);
-    mag.rotation.x = 0.22;
-    rifle.add(mag);
-
-    [-0.062, 0.062].forEach((rx) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.05, 0.56), glowMat);
-      rail.position.set(rx, 0.05, 0.24);
-      rifle.add(rail);
-    });
-    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.16, 8), accentMat);
-    scope.rotation.x = Math.PI / 2;
-    scope.position.set(0, 0.16, 0.14);
-    rifle.add(scope);
+    // High-Res Valorant Gun Artwork Plate aligned forward along +Z and top +Y
+    let gunArtMesh = null;
+    if (typeof THREE.PlaneGeometry === 'function') {
+      const dblSide = typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2;
+      const artMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        alphaTest: 0.08,
+        side: dblSide
+      });
+      gunArtMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 0.86), artMat);
+      gunArtMesh.rotation.y = -Math.PI / 2;
+      gunArtMesh.position.set(0, 0.04, 0.34);
+      rifle.add(gunArtMesh);
+    }
 
     this.ubhamRifleGroup = rifle;
-    this.ubhamRifleParts = { bodyMat, accentMat, glowMat, muzzle };
+    this.ubhamRifleParts = { bodyMat, accentMat, glowMat, muzzle, gunArtMesh };
+  }
+
+  getUbhamWeaponTex(path) {
+    if (!this._ubhamWeaponTexCache) this._ubhamWeaponTexCache = {};
+    if (this._ubhamWeaponTexCache[path]) return this._ubhamWeaponTexCache[path];
+    if (typeof THREE === 'undefined' || typeof THREE.TextureLoader !== 'function') return null;
+    const tex = new THREE.TextureLoader().load(path);
+    if (tex && typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
+    this._ubhamWeaponTexCache[path] = tex;
+    return tex;
   }
 
   applyUbhamSkinTheme(skinId = null, force = false) {
@@ -2262,41 +2270,49 @@ class HumanoidFighter3D {
 
     const themes = {
       reaver: {
+        img: 'assets/weapons/01_Reaver_cutout.png?v=1.0',
         clothColor: 0xd8b4fe, clothEmissive: 0x7c3aed, clothEmInt: 0.45,
         hairColor: 0x7c3aed, hairEmissive: 0x581c87, hairEmInt: 0.50,
         pantsColor: 0x1e132d, gunBody: 0x1e132d, gunAccent: 0x9333ea, gunGlow: 0xe879f9, aura: 0xa855f7
       },
       kuronami: {
+        img: 'assets/weapons/02_Kuronami_cutout.png?v=1.0',
         clothColor: 0x7dd3fc, clothEmissive: 0x0284c7, clothEmInt: 0.48,
         hairColor: 0x38bdf8, hairEmissive: 0x0c4a6e, hairEmInt: 0.52,
         pantsColor: 0x0f1f2e, gunBody: 0x162636, gunAccent: 0x38bdf8, gunGlow: 0xe0f2fe, aura: 0x38bdf8
       },
       blackthorn: {
+        img: 'assets/weapons/03_Blackthorn_cutout.png?v=1.0',
         clothColor: 0xfca5a5, clothEmissive: 0xb91c1c, clothEmInt: 0.50,
         hairColor: 0xdc2626, hairEmissive: 0x7f1d1d, hairEmInt: 0.56,
         pantsColor: 0x1a090c, gunBody: 0x1b0b0e, gunAccent: 0xdc2626, gunGlow: 0xfda4af, aura: 0xef4444
       },
       mystbloom: {
+        img: 'assets/weapons/04_Mystbloom_cutout.png?v=1.0',
         clothColor: 0xfbcfe8, clothEmissive: 0xec4899, clothEmInt: 0.46,
         hairColor: 0xf9a8d4, hairEmissive: 0xdb2777, hairEmInt: 0.52,
         pantsColor: 0x2c1626, gunBody: 0x361b2e, gunAccent: 0xf472b6, gunGlow: 0xfef08a, aura: 0xf472b6
       },
       ayakashi: {
+        img: 'assets/weapons/05_Ayakashi_cutout.png?v=1.0',
         clothColor: 0xf8fafc, clothEmissive: 0xdc2626, clothEmInt: 0.44,
         hairColor: 0xf1f5f9, hairEmissive: 0xef4444, hairEmInt: 0.55,
         pantsColor: 0x161218, gunBody: 0x1a151c, gunAccent: 0xe11d48, gunGlow: 0xfca5a5, aura: 0xef4444
       },
       ora: {
+        img: 'assets/weapons/06_Ora_DJ_cutout.png?v=1.0',
         clothColor: 0x86efac, clothEmissive: 0x16a34a, clothEmInt: 0.48,
         hairColor: 0x4ade80, hairEmissive: 0x15803d, hairEmInt: 0.56,
         pantsColor: 0x0d2116, gunBody: 0x16261d, gunAccent: 0x22c55e, gunGlow: 0xd9f99d, aura: 0x4ade80
       },
       dolmir: {
+        img: 'assets/weapons/07_Dolmirs_Revenge_cutout.png?v=1.0',
         clothColor: 0xf0abfc, clothEmissive: 0xa21caf, clothEmInt: 0.48,
         hairColor: 0xd946ef, hairEmissive: 0x701a75, hairEmInt: 0.54,
         pantsColor: 0x24152a, gunBody: 0x291a2e, gunAccent: 0xc026d3, gunGlow: 0xf5d0fe, aura: 0xd946ef
       },
       champions: {
+        img: 'assets/weapons/08_Champions_2025_cutout.png?v=1.0',
         clothColor: 0xffffff, clothEmissive: 0xd97706, clothEmInt: 0.50,
         hairColor: 0xfef3c7, hairEmissive: 0xf59e0b, hairEmInt: 0.65,
         pantsColor: 0x1c1710, gunBody: 0x1a1610, gunAccent: 0xfacc15, gunGlow: 0xfef9c3, aura: 0xfacc15
@@ -2337,6 +2353,16 @@ class HumanoidFighter3D {
       if (rp.bodyMat && rp.bodyMat.color && rp.bodyMat.color.setHex) rp.bodyMat.color.setHex(cfg.gunBody);
       if (rp.accentMat && rp.accentMat.color && rp.accentMat.color.setHex) rp.accentMat.color.setHex(cfg.gunAccent);
       if (rp.glowMat && rp.glowMat.color && rp.glowMat.color.setHex) rp.glowMat.color.setHex(cfg.gunGlow);
+      if (rp.gunArtMesh && cfg.img) {
+        const tex = this.getUbhamWeaponTex(cfg.img);
+        if (tex && rp.gunArtMesh.material) {
+          rp.gunArtMesh.material.map = tex;
+          rp.gunArtMesh.material.needsUpdate = true;
+          rp.gunArtMesh.visible = true;
+        } else {
+          rp.gunArtMesh.visible = false;
+        }
+      }
     }
     if (this.auraLight && this.auraLight.color && this.auraLight.color.setHex) {
       this.auraLight.color.setHex(cfg ? cfg.aura : 0xa855f7);

@@ -1770,16 +1770,48 @@ class SuperAttackManager {
     return gun;
   }
 
+  getWeaponCutoutTexture(path) {
+    if (!this._weaponTexCache) this._weaponTexCache = {};
+    if (this._weaponTexCache[path]) return this._weaponTexCache[path];
+    if (typeof THREE === 'undefined' || typeof THREE.TextureLoader !== 'function') return null;
+    const loader = new THREE.TextureLoader();
+    const tex = loader.load(path);
+    if (tex && typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
+    this._weaponTexCache[path] = tex;
+    return tex;
+  }
+
+  buildSkinLabelTexture(text, hexColor) {
+    if (typeof document === 'undefined' || !document.createElement || typeof THREE.CanvasTexture !== 'function') return null;
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const ctx = c.getContext('2d');
+    const colHex = '#' + (hexColor & 0xffffff).toString(16).padStart(6, '0');
+    ctx.fillStyle = 'rgba(10, 12, 22, 0.90)';
+    ctx.fillRect(8, 12, 496, 104);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = colHex;
+    ctx.strokeRect(8, 12, 496, 104);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 46px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 66);
+    const tex = new THREE.CanvasTexture(c);
+    if (typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
   createSkinRouletteCharge(run) {
     const pool = [
-      { id: 'reaver', shortName: 'REAVER', title: 'REAVER VANDAL', mainColor: 0x9333ea, accentColor: 0xe879f9, gunBody: 0x1e132d, reaction: 'roulette_reaver', impactLabel: 'REAVER FINISHER!! 💜👻' },
-      { id: 'kuronami', shortName: 'KURONAMI', title: 'KURONAMI STORM', mainColor: 0x38bdf8, accentColor: 0xe0f2fe, gunBody: 0x162636, reaction: 'roulette_kuronami', impactLabel: 'KURONAMI TEMPEST!! ⛈️⚡' },
-      { id: 'blackthorn', shortName: 'BLACKTHORN', title: 'BLACKTHORN ROSE', mainColor: 0xdc2626, accentColor: 0xfda4af, gunBody: 0x1b0b0e, reaction: 'roulette_blackthorn', impactLabel: 'BLACKTHORN BLOOM!! 🌹🩸' },
-      { id: 'mystbloom', shortName: 'MYSTBLOOM', title: 'MYSTBLOOM LOTUS', mainColor: 0xf472b6, accentColor: 0xfef08a, gunBody: 0x361b2e, reaction: 'roulette_mystbloom', impactLabel: 'MYSTBLOOM PETALS!! 🌸✨' },
-      { id: 'ayakashi', shortName: 'AYAKASHI', title: 'AYAKASHI KITSUNE', mainColor: 0xe11d48, accentColor: 0xf8fafc, gunBody: 0x1a151c, reaction: 'roulette_ayakashi', impactLabel: 'AYAKASHI MOON!! 🦊🩸' },
-      { id: 'ora', shortName: 'ORA DJ', title: 'ORA BASS FINISHER', mainColor: 0x4ade80, accentColor: 0xd9f99d, gunBody: 0x16261d, reaction: 'roulette_ora', impactLabel: 'ORA DJ DROP!! 🎧💚' },
-      { id: 'dolmir', shortName: "DOLMIR'S REVENGE", title: "DOLMIR'S REVENGE", mainColor: 0xd946ef, accentColor: 0xf5d0fe, gunBody: 0x291a2e, reaction: 'roulette_dolmir', impactLabel: "DOLMIR'S GOLEM!! 🪨💜" },
-      { id: 'champions', shortName: 'CHAMPIONS 2025', title: 'CHAMPIONS 2025', mainColor: 0xfacc15, accentColor: 0xfef9c3, gunBody: 0x1a1610, reaction: 'roulette_champions', impactLabel: 'CHAMPIONS 2025!! 🏆✨' }
+      { id: 'reaver', shortName: 'REAVER', title: 'REAVER VANDAL', img: 'assets/weapons/01_Reaver_cutout.png?v=1.0', mainColor: 0x9333ea, accentColor: 0xe879f9, gunBody: 0x1e132d, reaction: 'roulette_reaver', impactLabel: 'REAVER FINISHER!! 💜👻' },
+      { id: 'kuronami', shortName: 'KURONAMI', title: 'KURONAMI STORM', img: 'assets/weapons/02_Kuronami_cutout.png?v=1.0', mainColor: 0x38bdf8, accentColor: 0xe0f2fe, gunBody: 0x162636, reaction: 'roulette_kuronami', impactLabel: 'KURONAMI TEMPEST!! ⛈️⚡' },
+      { id: 'blackthorn', shortName: 'BLACKTHORN', title: 'BLACKTHORN ROSE', img: 'assets/weapons/03_Blackthorn_cutout.png?v=1.0', mainColor: 0xdc2626, accentColor: 0xfda4af, gunBody: 0x1b0b0e, reaction: 'roulette_blackthorn', impactLabel: 'BLACKTHORN BLOOM!! 🌹🩸' },
+      { id: 'mystbloom', shortName: 'MYSTBLOOM', title: 'MYSTBLOOM LOTUS', img: 'assets/weapons/04_Mystbloom_cutout.png?v=1.0', mainColor: 0xf472b6, accentColor: 0xfef08a, gunBody: 0x361b2e, reaction: 'roulette_mystbloom', impactLabel: 'MYSTBLOOM PETALS!! 🌸✨' },
+      { id: 'ayakashi', shortName: 'AYAKASHI', title: 'AYAKASHI KITSUNE', img: 'assets/weapons/05_Ayakashi_cutout.png?v=1.0', mainColor: 0xe11d48, accentColor: 0xf8fafc, gunBody: 0x1a151c, reaction: 'roulette_ayakashi', impactLabel: 'AYAKASHI MOON!! 🦊🩸' },
+      { id: 'ora', shortName: 'ORA DJ', title: 'ORA BASS FINISHER', img: 'assets/weapons/06_Ora_DJ_cutout.png?v=1.0', mainColor: 0x4ade80, accentColor: 0xd9f99d, gunBody: 0x16261d, reaction: 'roulette_ora', impactLabel: 'ORA DJ DROP!! 🎧💚' },
+      { id: 'dolmir', shortName: "DOLMIR'S", title: "DOLMIR'S REVENGE", img: 'assets/weapons/07_Dolmirs_Revenge_cutout.png?v=1.0', mainColor: 0xd946ef, accentColor: 0xf5d0fe, gunBody: 0x291a2e, reaction: 'roulette_dolmir', impactLabel: "DOLMIR'S GOLEM!! 🪨💜" },
+      { id: 'champions', shortName: 'CHAMPIONS 25', title: 'CHAMPIONS 2025', img: 'assets/weapons/08_Champions_2025_cutout.png?v=1.0', mainColor: 0xfacc15, accentColor: 0xfef9c3, gunBody: 0x1a1610, reaction: 'roulette_champions', impactLabel: 'CHAMPIONS 2025!! 🏆✨' }
     ];
     const forcedId = run.owner && run.owner.nextRouletteSkin;
     const pickedIdx = forcedId
@@ -1793,43 +1825,74 @@ class SuperAttackManager {
     const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
     const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
     const facing = (run.owner && run.owner.facing) || 1;
-    wheelGroup.position.set(ox + facing * 1.28, oy + 1.56, 0.45);
-    wheelGroup.scale.setScalar(0.84);
+    wheelGroup.position.set(ox + facing * 1.48, oy + 1.66, 0.55);
+    wheelGroup.scale.setScalar(1.04);
 
     const outerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(1.18, 0.052, 8, 40),
+      new THREE.TorusGeometry(1.34, 0.052, 8, 44),
       new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
     );
     const innerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.42, 0.036, 8, 28),
+      new THREE.TorusGeometry(0.46, 0.036, 8, 28),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
     );
     wheelGroup.add(outerRing, innerRing);
+
+    const SpriteGeo = THREE.PlaneGeometry || THREE.BoxGeometry || THREE.CylinderGeometry;
+    const dblSide = typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2;
 
     const spinner = new THREE.Group();
     const gunSlots = [];
     pool.forEach((skin, idx) => {
       const ang = (idx / pool.length) * Math.PI * 2;
       const slot = new THREE.Group();
-      const rad = 0.84;
-      slot.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0.04);
+      const rad = 0.96;
+      slot.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0.05);
+
+      // Dark backing disc so detailed gun cutouts pop crisply over busy arena backgrounds
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.35, 0.35, 0.015, 20),
+        new THREE.MeshBasicMaterial({ color: 0x0c0e1a, transparent: true, opacity: 0.82 })
+      );
+      disc.rotation.x = Math.PI / 2;
+      slot.add(disc);
 
       const badgeRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.22, 0.028, 6, 18),
-        new THREE.MeshBasicMaterial({ color: skin.mainColor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+        new THREE.TorusGeometry(0.36, 0.034, 6, 22),
+        new THREE.MeshBasicMaterial({ color: skin.mainColor, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
       );
       slot.add(badgeRing);
 
-      const gunModel = this.buildMiniValorantGun(skin.gunBody, skin.mainColor, skin.accentColor);
-      gunModel.scale.setScalar(0.42);
-      slot.add(gunModel);
+      const tex = this.getWeaponCutoutTexture(skin.img);
+      if (tex && THREE.PlaneGeometry) {
+        const gunSprite = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.86, 0.43),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: dblSide })
+        );
+        gunSprite.position.z = 0.04;
+        slot.add(gunSprite);
+      } else {
+        const gunModel = this.buildMiniValorantGun(skin.gunBody, skin.mainColor, skin.accentColor);
+        gunModel.scale.setScalar(0.5);
+        slot.add(gunModel);
+      }
+
+      const lblTex = this.buildSkinLabelTexture(skin.shortName, skin.mainColor);
+      if (lblTex && THREE.PlaneGeometry) {
+        const lblMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.66, 0.165),
+          new THREE.MeshBasicMaterial({ map: lblTex, transparent: true, side: dblSide })
+        );
+        lblMesh.position.set(0, -0.34, 0.05);
+        slot.add(lblMesh);
+      }
 
       const spoke = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.015, 0.72, 4),
-        new THREE.MeshBasicMaterial({ color: skin.accentColor, transparent: true, opacity: 0.55 })
+        new THREE.CylinderGeometry(0.014, 0.014, 0.84, 4),
+        new THREE.MeshBasicMaterial({ color: skin.accentColor, transparent: true, opacity: 0.48 })
       );
       const midAng = ang + Math.PI / pool.length;
-      spoke.position.set(Math.cos(midAng) * 0.78, Math.sin(midAng) * 0.78, 0);
+      spoke.position.set(Math.cos(midAng) * 0.90, Math.sin(midAng) * 0.90, 0);
       spoke.rotation.z = midAng - Math.PI / 2;
       spinner.add(spoke);
 
@@ -1838,25 +1901,65 @@ class SuperAttackManager {
     });
     wheelGroup.add(spinner);
 
+    // Stage 02 Prominent Showcase Card highlighting the rolled Valorant skin artwork & title cleanly
+    const lockShowcase = new THREE.Group();
+    lockShowcase.position.set(0, 0.96, 0.24);
+    lockShowcase.visible = false;
+    const pSkin = run.pickedSkin;
+    const cardBg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.72, 0.72, 0.02, 24),
+      new THREE.MeshBasicMaterial({ color: 0x090b16, transparent: true, opacity: 0.88 })
+    );
+    cardBg.rotation.x = Math.PI / 2;
+    cardBg.scale.set(1.22, 1.0, 0.65);
+    lockShowcase.add(cardBg);
+
+    const cardRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.68, 0.045, 8, 28),
+      new THREE.MeshBasicMaterial({ color: pSkin.mainColor, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+    );
+    cardRing.scale.set(1.24, 0.68, 1);
+    lockShowcase.add(cardRing);
+
+    const pickedTex = this.getWeaponCutoutTexture(pSkin.img);
+    if (pickedTex && THREE.PlaneGeometry) {
+      const heroGun = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.52, 0.76),
+        new THREE.MeshBasicMaterial({ map: pickedTex, transparent: true, alphaTest: 0.08, side: dblSide })
+      );
+      heroGun.position.z = 0.06;
+      lockShowcase.add(heroGun);
+    }
+    const heroLblTex = this.buildSkinLabelTexture(`PULL: ${pSkin.shortName}`, pSkin.mainColor);
+    if (heroLblTex && THREE.PlaneGeometry) {
+      const heroLbl = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.18, 0.295),
+        new THREE.MeshBasicMaterial({ map: heroLblTex, transparent: true, side: dblSide })
+      );
+      heroLbl.position.set(0, 0.56, 0.08);
+      lockShowcase.add(heroLbl);
+    }
+    wheelGroup.add(lockShowcase);
+
     const reticleGroup = new THREE.Group();
-    reticleGroup.position.set(0, 0.84, 0.16);
-    const lockMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+    reticleGroup.position.set(0, 0.96, 0.28);
+    const lockMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
     const cornerGroups = [];
     [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sy]) => {
       const cg = new THREE.Group();
-      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 4), lockMat);
-      hBar.rotation.z = Math.PI / 2; hBar.position.set(-sx * 0.12, 0, 0);
-      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 4), lockMat);
-      vBar.position.set(0, -sy * 0.12, 0);
+      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 4), lockMat);
+      hBar.rotation.z = Math.PI / 2; hBar.position.set(-sx * 0.17, 0, 0);
+      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 4), lockMat);
+      vBar.position.set(0, -sy * 0.17, 0);
       cg.add(hBar, vBar);
-      cg.position.set(sx * 0.52, sy * 0.36, 0);
+      cg.position.set(sx * 0.78, sy * 0.44, 0);
       cg.userData = { sx, sy };
       reticleGroup.add(cg);
       cornerGroups.push(cg);
     });
     wheelGroup.add(reticleGroup);
 
-    wheelGroup.userData = { outerRing, innerRing, spinner, gunSlots, reticleGroup, cornerGroups, lockMat, count: pool.length };
+    wheelGroup.userData = { outerRing, innerRing, spinner, gunSlots, reticleGroup, lockShowcase, cornerGroups, lockMat, count: pool.length };
     this.game.scene3D.scene.add(wheelGroup);
     run.effect = wheelGroup;
   }
@@ -1870,13 +1973,14 @@ class SuperAttackManager {
 
     if (run.effect) {
       const ud = run.effect.userData;
-      run.effect.position.set(ox + facing * 1.28, oy + 1.56, 0.45);
+      run.effect.position.set(ox + facing * 1.48, oy + 1.66, 0.55);
       const isLockPhase = progress >= 0.54;
 
       if (!isLockPhase) {
         ud.spinner.rotation.z += delta * (12.0 - progress * 6.0);
         ud.gunSlots.forEach((slot) => { slot.rotation.z = -ud.spinner.rotation.z; });
         ud.reticleGroup.visible = false;
+        if (ud.lockShowcase) ud.lockShowcase.visible = false;
       } else {
         const count = ud.count || 8;
         const targetSpin = (Math.PI / 2) - (run.pickedIdx * ((Math.PI * 2) / count));
@@ -1884,13 +1988,18 @@ class SuperAttackManager {
         ud.gunSlots.forEach((slot, idx) => {
           slot.rotation.z = -ud.spinner.rotation.z;
           const isWin = idx === run.pickedIdx;
-          if (slot.scale && slot.scale.setScalar) slot.scale.setScalar(isWin ? 1.65 : 0.62);
+          if (slot.scale && slot.scale.setScalar) slot.scale.setScalar(isWin ? 1.35 : 0.68);
         });
+        if (ud.lockShowcase) {
+          ud.lockShowcase.visible = true;
+          const popT = Math.min(1, (progress - 0.54) / 0.14);
+          if (ud.lockShowcase.scale && ud.lockShowcase.scale.setScalar) ud.lockShowcase.scale.setScalar(0.6 + popT * 0.52);
+        }
         ud.reticleGroup.visible = true;
-        ud.reticleGroup.position.set(0, 0.84, 0.16);
-        const squeeze = Math.max(0.32, 0.62 - (progress - 0.54) * 0.72);
+        ud.reticleGroup.position.set(0, 0.96, 0.28);
+        const squeeze = Math.max(0.42, 0.85 - (progress - 0.54) * 0.95);
         ud.cornerGroups.forEach((cg) => {
-          cg.position.set(cg.userData.sx * squeeze, cg.userData.sy * (squeeze * 0.68), 0);
+          cg.position.set(cg.userData.sx * squeeze, cg.userData.sy * (squeeze * 0.58), 0);
         });
 
         if (!run.lockedIn && picked) {

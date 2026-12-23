@@ -1212,6 +1212,11 @@ function step(actor, opponent, count, delta = 0.05) {
   manager.finish(true);
 }
 
+// Verify all 8 high-res Valorant weapon cutout sprites exist on disk cleanly
+for (const cutout of ['01_Reaver_cutout.png', '02_Kuronami_cutout.png', '03_Blackthorn_cutout.png', '04_Mystbloom_cutout.png', '05_Ayakashi_cutout.png', '06_Ora_DJ_cutout.png', '07_Dolmirs_Revenge_cutout.png', '08_Champions_2025_cutout.png']) {
+  assert.ok(fs.statSync(path.join(root, 'assets/weapons', cutout)).size > 20000, `${cutout} must exist cleanly`);
+}
+
 // Verify Screenshot Ubham "THE SKIN ROULETTE!!" spins 8-skin Valorant wheel (Reaver, Kuronami, Blackthorn, Mystbloom, Ayakashi, Ora, Dolmir, Champions), locks in, swaps fighter skin, and fires signature finisher across all 8 skins
 for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ayakashi', 'ora', 'dolmir', 'champions']) {
   const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
