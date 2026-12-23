@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="ubg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#6b2fa0"/>
+      <stop offset="100%" stop-color="#140d21"/>
+    </radialGradient>
+    <linearGradient id="uskin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ebbfa4"/>
+      <stop offset="100%" stop-color="#d29f82"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="128" cy="128" r="126" fill="url(#ubg)"/>
+  <circle cx="128" cy="128" r="118" fill="none" stroke="#c084fc" stroke-opacity="0.35" stroke-width="3"/>
+
+  <!-- Inner Black Crescent T-Shirt -->
+  <path d="M40 246 C46 188, 76 170, 128 170 C180 170, 210 188, 216 246 Z" fill="#16161c"/>
+  <!-- Glowing Purple Crescent Moon Graphic -->
+  <path d="M126 196 A16 16 0 1 0 144 218 A12 12 0 1 1 126 196 Z" fill="#b47dff"/>
+  <path d="M108 214 A10 10 0 1 0 120 228 A8 8 0 1 1 108 214 Z" fill="#9333ea"/>
+
+  <!-- Open Kokushibo Purple-Black Checker Haori Lapels -->
+  <polygon points="30,246 72,166 106,164 96,246" fill="#74399e" stroke="#18121f" stroke-width="3"/>
+  <polygon points="226,246 184,166 150,164 160,246" fill="#58287c" stroke="#18121f" stroke-width="3"/>
+  <polygon points="52,216 74,186 92,202 74,234" fill="#1b1624"/>
+  <polygon points="204,216 182,186 164,202 182,234" fill="#1b1624"/>
+
+  <!-- Neck & Silver Crescent Pendant -->
+  <path d="M110 142 L110 170 Q128 178 146 170 L146 142 Z" fill="#d4a083"/>
+  <path d="M110 162 Q128 182 146 162" fill="none" stroke="#1e293b" stroke-width="2.5"/>
+  <path d="M125 178 A7 7 0 1 0 135 186 A5.5 5.5 0 1 1 125 178 Z" fill="#e2e8f0"/>
+
+  <!-- Slender Jaw & Light Peach-Tan Face -->
+  <ellipse cx="82" cy="112" rx="8" ry="14" fill="#d4a083"/>
+  <ellipse cx="174" cy="112" rx="8" ry="14" fill="#d4a083"/>
+  <path d="M84 86 C84 52, 172 52, 172 86 C172 124, 152 152, 128 154 C104 152, 84 124, 84 86 Z" fill="url(#uskin)"/>
+
+  <!-- Alert Dark Brows & Eyes -->
+  <path d="M94 94 L118 98" fill="none" stroke="#18181f" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M162 94 L138 98" fill="none" stroke="#18181f" stroke-width="4.5" stroke-linecap="round"/>
+  <ellipse cx="106" cy="107" rx="10" ry="6.5" fill="#ffffff"/>
+  <ellipse cx="150" cy="107" rx="10" ry="6.5" fill="#ffffff"/>
+  <circle cx="106" cy="107" r="5" fill="#1f1e28"/>
+  <circle cx="150" cy="107" r="5" fill="#1f1e28"/>
+  <circle cx="104" cy="105" r="1.8" fill="#ffffff"/>
+  <circle cx="148" cy="105" r="1.8" fill="#ffffff"/>
+
+  <!-- Calm Nose & Neutral Mouth -->
+  <path d="M128 106 L126 121 Q128 123 131 121" fill="none" stroke="#a67258" stroke-width="2" stroke-linecap="round"/>
+  <path d="M117 134 Q128 136 139 134" fill="none" stroke="#85513b" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Short Spiky Black Hair with Subtle M-Shaped Hairline -->
+  <path d="M82 96 C78 60, 102 38, 128 38 C154 38, 178 60, 174 96
+           L166 74 L152 62 L144 76 L136 56 L128 74 L120 56 L112 76 L104 62 L90 74 Z"
+        fill="#18181f" stroke="#0d0d12" stroke-width="2"/>
+</svg>

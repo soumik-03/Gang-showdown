@@ -773,9 +773,16 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(brahminJson.images.length, 6, 'expected 6 embedded 2K PBR images in fuzan_brahmin.glb');
   assert.ok(Array.isArray(brahminJson.buffers) && brahminJson.buffers[0].byteLength > 0, 'fuzan_brahmin.glb must declare glTF binary buffer');
 
+  const ubhamJson = parseGlbJson('assets/models/ubham.glb');
+  const ubhamTris = ubhamJson.meshes.reduce((acc, m) => acc + (ubhamJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(ubhamTris >= 15000 && ubhamTris <= 19000, `expected ~15.9k triangles in ubham.glb, got ${ubhamTris}`);
+  assert.equal(ubhamJson.skins[0].joints.length, 25, 'expected 25 skeleton bones (Humanoid + Haori Flaps + Finger Curl)');
+  assert.equal(ubhamJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Outfit D/N/R)');
+  assert.ok(Array.isArray(ubhamJson.buffers) && ubhamJson.buffers[0].byteLength > 0, 'ubham.glb must declare glTF binary buffer');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : gokuJson)));
+      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : gokuJson))));
       const rootNode = new AnimeGroup();
       const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
       boneNames.forEach(bn => {
@@ -908,6 +915,22 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(fuzanRigged.fuzanHangerL.visible, true, 'Left red coat hanger must appear during Imposter Brahmin charge');
   assert.equal(fuzanRigged.fuzanHangerR.visible, true, 'Right green coat hanger must appear during Imposter Brahmin charge');
   assert.equal(fuzanRigged.fuzanHangerL.userData.barColor, 0xff1e2d, 'Left coat hanger must be red');
+
+  // Verify assets/models/ubham.glb loads cleanly into 7 PBR meshes, sneakers, Haori flaps & crescent accessories
+  const ubhamRigged = new AnimeModel(animeScene, { id: 'ubham', color: '#74399e', modelPath: 'assets/models/ubham.glb?v=1.0' });
+  assert.equal(ubhamRigged.hasSkinnedGlb, true, 'ubham must bind skinned ubham.glb skeleton');
+  const ubhamMeshes = {};
+  ubhamRigged.meshParts.forEach(m => { ubhamMeshes[m.name] = m; });
+  assert.ok(ubhamMeshes.Ubham_Skin.material instanceof PhysicalMaterial && ubhamMeshes.Ubham_Skin.material.roughness === 0.62, 'Ubham skin must use calibrated peach PBR PhysicalMaterial');
+  assert.ok(ubhamMeshes.Ubham_Face_Eyes.material instanceof PhysicalMaterial && ubhamMeshes.Ubham_Face_Eyes.material.clearcoat === 1.0, 'Ubham eyes must use glossy clearcoat 1.0 PBR');
+  assert.equal(ubhamMeshes.Ubham_Hair.material.alphaTest, 0.5, 'Ubham spiky hair must set alphaTest 0.5');
+  assert.equal(ubhamMeshes.Ubham_Haori_Cloth.material.roughness, 0.85, 'Ubham purple-hex Haori + tee cloth must use roughness 0.85');
+  assert.equal(ubhamMeshes.Ubham_Cargo_Pants.material.roughness, 0.85, 'Ubham cargo pants must use roughness 0.85');
+  assert.equal(ubhamMeshes.Ubham_Sneakers.material.roughness, 0.55, 'Ubham sneakers must use roughness 0.55');
+  assert.equal(ubhamMeshes.Ubham_Metal.material.metalness, 0.85, 'Ubham silver crescent pendant must use brushed metalness 0.85');
+  assert.equal(ubhamRigged.ubhamHaoriFlaps.length, 2, 'Screenshot Ubham must bind both Haori_Flap_L/R cloth bones');
+  ubhamRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'screenshot_flash', 'idle', false, { vx: 4.5, vy: 0 });
+  assert.ok(Math.abs(ubhamRigged.ubhamHaoriFlaps[0].rotation.z) + Math.abs(ubhamRigged.ubhamHaoriFlaps[0].rotation.x) > 0.02, 'Ubham Haori flaps must sway dynamically during movement');
   assert.equal(fuzanRigged.fuzanHangerR.userData.barColor, 0x16db48, 'Right coat hanger must be green');
   assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
@@ -1158,4 +1181,25 @@ function step(actor, opponent, count, delta = 0.05) {
   manager.finish(true);
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify Screenshot Ubham Crescent Screenshot ultimate attack frames, flashes, hits, and triggers screenshot_launch
+{
+  const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
+  const manager = new Manager(game);
+  const ubham = new Fighter(scene, { id: 'ubham', name: 'Screenshot Ubham', superMove: { type: 'screenshot_flash', name: 'CRESCENT SCREENSHOT!!', damage: 82, blockDamage: 24, range: 14.0, reaction: 'screenshot_launch', cinematic: { charge: 1.0, flight: 0.7, recovery: 0.5 } } }, 0, true);
+  ubham.superMeter = 100;
+  const opp = fighter(2.6, false);
+  const hpBefore = opp.health;
+
+  assert.equal(manager.start(ubham, opp), true, 'screenshot_flash must start when superMeter=100');
+  assert.ok(manager.active && manager.active.effect && manager.active.effect.userData.cornerGroups.length === 4, 'screenshot_flash charge must create 4 camera viewfinder corner brackets');
+  manager.update(0.5);
+  manager.update(0.6); // triggers release
+  manager.update(0.2);
+
+  assert.ok(opp.health < hpBefore, `screenshot_flash must deal damage to opponent (before=${hpBefore}, after=${opp.health})`);
+  assert.equal(opp.state, 'knockdown', 'screenshot_flash screenshot_launch reaction must knock opponent into knockdown');
+  assert.ok(opp.vel.y > 4 && opp.vel.x > 4, 'screenshot_flash screenshot_launch must knock opponent upward & back');
+  manager.finish(true);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Crescent Screenshot, Sansad Showdown dramatic face close-up and ultimate lockout.');

@@ -237,6 +237,32 @@ window.CHARACTERS = [
       blockDamage: 25, range: 14.0, reaction: "brahmin_expose", impactLabel: "IMPOSTER BRAHMIN!! 🚬🔥",
       cinematic: { charge: 2.35, flight: 0.90, recovery: 0.72, zoom: 1.12 }
     }
+  },
+  {
+    id: "ubham",
+    name: "Screenshot Ubham",
+    nickname: "Kokushibo Street Snapper",
+    tagline: "160 cm crescent-haori streetwear prodigy who frames every rival in 4K before slicing through the flash.",
+    avatar: "assets/avatars/ubham.svg?v=1.0",
+    modelPath: "assets/models/ubham.glb?v=1.1",
+    themeColor: "#9333ea",
+    combat: { speed: 5.7, jumpForce: 9.7 },
+    body: { type: "ubham", primary: "#74399e", secondary: "#1e1e26", hat: "#18181f", glow: "#c084fc" },
+    quotes: { intro: "Hold still — this crescent shot's going straight to the gallery!", super: "CRESCENT SCREENSHOT!! 📸🌙", win: "Caught in 4K under Moon Breathing! Next!", roast: "Still blurry even after a flashbang?" },
+    superMove: {
+      id: "ubham_screenshot_flash",
+      name: "CRESCENT SCREENSHOT!!",
+      shout: "CRESCENT SCREENSHOT!! 📸🌙",
+      type: "screenshot_flash",
+      category: "moon_flash",
+      auraColor: "#a855f7",
+      damage: 82,
+      blockDamage: 24,
+      range: 14.0,
+      reaction: "screenshot_launch",
+      impactLabel: "CAUGHT IN 4K!! 📸🌙",
+      cinematic: { charge: 1.25, flight: 0.85, recovery: 0.65, zoom: 1.15 }
+    }
   }
 ];
 

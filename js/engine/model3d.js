@@ -64,8 +64,8 @@ class HumanoidFighter3D {
     this.buildCombatVFX();
     if (this.charId === 'itachi') this.buildSusanooRig();
 
-    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL & Fuzan Mistisuji) when available
-    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan') && this.config.modelPath) {
+    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL, Fuzan Mistisuji & Screenshot Ubham) when available
+    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham') && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
     if (this.charId === 'fuzan') {
@@ -211,12 +211,13 @@ class HumanoidFighter3D {
     } else if (label.includes('skin')) {
       const isCandy = this.charId === 'candymal';
       const isFuzan = this.charId === 'fuzan';
+      const isUbham = this.charId === 'ubham';
       const isBrahmin = label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: isBrahmin ? 0.74 : (isFuzan ? 0.72 : 0.45),
+        roughness: isBrahmin ? 0.74 : (isFuzan ? 0.72 : (isUbham ? 0.62 : 0.45)),
         metalness: 0.0,
-        clearcoat: (isBrahmin || isFuzan) ? 0.0 : (isCandy ? 0.02 : 0.15),
+        clearcoat: (isBrahmin || isFuzan) ? 0.0 : ((isCandy || isUbham) ? 0.02 : 0.15),
         clearcoatRoughness: (isBrahmin || isFuzan) ? 0.8 : (isCandy ? 0.7 : 0.4),
         skinning: isSkinned,
         ...sharedMaps
@@ -469,6 +470,7 @@ class HumanoidFighter3D {
     else if (this.charId === 'golem') auraColor = 0xff4757;
     else if (this.charId === 'candymal') auraColor = 0xff6bc9;
     else if (this.charId === 'fuzan') auraColor = 0x3b82f6;
+    else if (this.charId === 'ubham') auraColor = 0xa855f7;
 
     this.auraLight = new THREE.PointLight(auraColor, 1.2, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
@@ -1044,12 +1046,12 @@ class HumanoidFighter3D {
         if (obj.isBone && obj.name) bonesByName[obj.name] = obj;
       });
 
-      // Skinned humanoid armature path (goku.glb, itachi.glb, candymal.glb, fuzan.glb)
+      // Skinned humanoid armature path (goku.glb, itachi.glb, candymal.glb, fuzan.glb, ubham.glb)
       if (bonesByName.Hips) {
         this.hasSkinnedGlb = true;
         this.pelvisRestOffset = (bonesByName.Hips.position && bonesByName.Hips.position.y > 0.5)
           ? (bonesByName.Hips.position.y - 1.45)
-          : (this.charId === 'candymal' ? 0.03 : 0.17);
+          : (this.charId === 'candymal' ? 0.03 : (this.charId === 'ubham' ? 0.02 : 0.17));
         if (this.pelvis && this.pelvis.parent) this.pelvis.parent.remove(this.pelvis);
         this.meshParts = [];
         this.gokuHairMat = null;
@@ -1084,6 +1086,7 @@ class HumanoidFighter3D {
         ].map(n => bonesByName[n]).filter(Boolean);
         this.candyHoodieFlaps = [bonesByName.Hoodie_Flap_L, bonesByName.Hoodie_Flap_R].filter(Boolean);
         this.fuzanKurtaFlaps = [bonesByName.Kurta_Flap_L, bonesByName.Kurta_Flap_R].filter(Boolean);
+        this.ubhamHaoriFlaps = [bonesByName.Haori_Flap_L, bonesByName.Haori_Flap_R].filter(Boolean);
 
         // Wire Itachi Uchiha cloak, sleeve flare, ponytail, headband tail & dual-seal finger bones
         this.itachiCloakSkirtBones = [
@@ -1133,7 +1136,7 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
         if (this.umangPropGroup && this.head && typeof this.head.add === 'function') {
@@ -2550,6 +2553,17 @@ class HumanoidFighter3D {
         leftHandMode = 'open'; rightHandMode = 'fist';
         if (this.auraLight) this.auraLight.intensity = 2.3;
         lerpSpeed = 0.48;
+      } else if (this.charId === 'ubham') {
+        // Screenshot Ubham: Camera-frame hand box [ ] + sharp agile stance
+        pelvisY = 1.44;
+        torsoRot.y = -facing * 0.16;
+        headRot.y = facing * 0.12; headRot.x = 0.04;
+        lShoulder.x = -1.32; lShoulder.z = -0.18; lElbow.x = -1.75;
+        rShoulder.x = -1.32; rShoulder.z = 0.18; rElbow.x = -1.75;
+        lHip.x = -0.24; lKnee.x = 0.42; rHip.x = 0.24; rKnee.x = 0.38;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        if (this.auraLight) this.auraLight.intensity = 2.5;
+        lerpSpeed = 0.5;
       }
     }
     // -----------------------------------------------------------------
@@ -3282,6 +3296,16 @@ class HumanoidFighter3D {
         rHip.x = -1.28; rHip.y = 0.32; rHip.z = 0.82; rKnee.x = 1.92;
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.56;
+      } else if (superType === 'screenshot_flash') {
+        // Screenshot Ubham: Both hands raised framing the opponent like a viewfinder before snapping the shutter
+        pelvisY = 1.38; mPos.y = 0.08 + Math.sin(this.animTime * 10) * 0.03;
+        torsoRot.x = 0.1; torsoRot.y = -facing * 0.12;
+        headRot.x = -0.05; headRot.y = facing * 0.12;
+        lShoulder.x = -1.42; lShoulder.z = 0.12; lElbow.x = -1.45;
+        rShoulder.x = -1.42; rShoulder.z = -0.12; rElbow.x = -1.45;
+        lHip.x = -0.36; lKnee.x = 0.58; rHip.x = 0.28; rKnee.x = 0.36;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.65;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -3386,6 +3410,18 @@ class HumanoidFighter3D {
         lHip.x = -0.82; rHip.x = 0.32; lKnee.x = 0.16; rKnee.x = 0.58;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.86;
+      } else if (superType === 'screenshot_flash') {
+        // Explosive Moon Breathing crescent flash slash dash!
+        const snapT = Math.min(1, actionTime / 0.36);
+        const arc = Math.sin(snapT * Math.PI);
+        pelvisY = 1.34; mPos.x = facing * (0.38 + arc * 0.42); mPos.y = arc * 0.24;
+        torsoRot.x = 0.22; torsoRot.y = facing * 0.45;
+        headRot.x = -0.08; headRot.y = -facing * 0.28;
+        rShoulder.x = -1.55; rShoulder.z = 0.85; rElbow.x = -0.12;
+        lShoulder.x = -0.45; lShoulder.z = -0.55; lElbow.x = -1.1;
+        lHip.x = -0.58; rHip.x = 0.38; lKnee.x = 0.72; rKnee.x = 0.28;
+        leftHandMode = 'open'; rightHandMode = 'fist';
+        lerpSpeed = 0.88;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -3419,6 +3455,10 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.06;
         lShoulder.x = -0.62; rShoulder.x = -0.52; lElbow.x = -1.45; rElbow.x = -1.25;
         lerpSpeed = 0.3;
+      } else if (superType === 'screenshot_flash') {
+        pelvisY = 1.42; torsoRot.x = 0.12; headRot.x = 0.05;
+        rShoulder.x = -0.52; rElbow.x = -1.35; lShoulder.x = -0.68; lElbow.x = -1.52;
+        lerpSpeed = 0.32;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;
         lShoulder.x = -0.2; rShoulder.x = -0.2; lElbow.x = -1.05; rElbow.x = -1.05; headRot.x = 0.25; lerpSpeed = 0.32;
@@ -3635,6 +3675,18 @@ class HumanoidFighter3D {
         const flareOut = (isMoving ? 0.16 : 0.03) + (state === 'super_charge' || state === 'super_attack' ? 0.20 : 0) + kneeKick * 0.38;
         const targetX = -kneeKick * 0.36 - sashSwingX * 0.25 + wave;
         const targetZ = sideSign * flareOut + velDragZ * 0.16;
+        flap.rotation.x += (targetX - flap.rotation.x) * 0.25;
+        flap.rotation.z += (targetZ - flap.rotation.z) * 0.25;
+      });
+    }
+    if (this.ubhamHaoriFlaps && this.ubhamHaoriFlaps.length) {
+      const kneeKick = Math.max(0, j.leftHip ? -j.leftHip.rotation.x : 0, j.rightHip ? -j.rightHip.rotation.x : 0);
+      this.ubhamHaoriFlaps.forEach((flap, idx) => {
+        const sideSign = idx === 0 ? -1 : 1;
+        const wave = Math.sin(this.animTime * 5.5 + idx * 1.2) * 0.04;
+        const flareOut = (isMoving ? 0.18 : 0.04) + (state === 'super_charge' || state === 'super_attack' ? 0.24 : 0) + kneeKick * 0.35;
+        const targetX = -kneeKick * 0.32 - sashSwingX * 0.28 + wave;
+        const targetZ = sideSign * flareOut + velDragZ * 0.22;
         flap.rotation.x += (targetX - flap.rotation.x) * 0.25;
         flap.rotation.z += (targetZ - flap.rotation.z) * 0.25;
       });

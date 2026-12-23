@@ -67,6 +67,15 @@ class SuperAttackManager {
         this.dispose(run.shockwave);
       }
     });
+    this.register('screenshot_flash', {
+      start: run => this.createScreenshotFlashCharge(run),
+      update: (run, delta, progress) => this.updateScreenshotFlashCharge(run, delta, progress),
+      release: run => this.releaseScreenshotFlash(run),
+      cleanup: run => {
+        this.dispose(run.effect);
+        this.dispose(run.slashBurst);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -545,6 +554,143 @@ class SuperAttackManager {
     }
   }
 
+  createScreenshotFlashCharge(run) {
+    const group = new THREE.Group();
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    group.position.set(oppX, oppY + 1.45, 0.35);
+
+    const frameMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending
+    });
+    const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+    const cornerGroups = [];
+    corners.forEach(([sx, sy]) => {
+      const cg = new THREE.Group();
+      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      hBar.rotation.z = Math.PI / 2;
+      hBar.position.set(-sx * 0.21, 0, 0);
+      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      vBar.position.set(0, -sy * 0.21, 0);
+      cg.add(hBar);
+      cg.add(vBar);
+      cg.position.set(sx * 1.4, sy * 1.6, 0);
+      cg.userData = { sx, sy };
+      group.add(cg);
+      cornerGroups.push(cg);
+    });
+
+    const reticle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.82, 0.048, 8, 28, Math.PI * 1.35),
+      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    group.add(reticle);
+
+    const crescent = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.055, 8, 28, Math.PI * 1.1),
+      new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    group.add(crescent);
+
+    group.userData = { cornerGroups, reticle, crescent };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateScreenshotFlashCharge(run, delta, progress) {
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    if (run.effect) {
+      run.effect.position.set(oppX, oppY + 1.45, 0.35);
+      const tighten = Math.max(0.56, 1.45 - progress * 0.82);
+      if (run.effect.userData.cornerGroups) {
+        run.effect.userData.cornerGroups.forEach((cg) => {
+          cg.position.set(cg.userData.sx * tighten, cg.userData.sy * (tighten * 1.18), 0);
+        });
+      }
+      if (run.effect.userData.reticle) run.effect.userData.reticle.rotation.z += delta * 4.5;
+      if (run.effect.userData.crescent) run.effect.userData.crescent.rotation.z -= delta * 5.8;
+      if (run.released) {
+        const postT = Math.max(0, run.elapsed - run.sequence.charge);
+        run.effect.scale.setScalar(Math.max(0.05, 1.0 - postT * 2.5));
+      } else if (Math.random() < delta * 12) {
+        const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
+        const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox, oy + 1.4, 0.25), 0xc084fc, 2);
+      }
+    }
+    if (run.slashBurst) {
+      const burstT = Math.max(0, run.elapsed - run.sequence.charge);
+      run.slashBurst.rotation.z += delta * 9.5;
+      run.slashBurst.scale.setScalar(1.0 + burstT * 2.6);
+      if (run.slashBurst.userData.flashSphere) {
+        const flashScale = Math.max(0.1, 1.65 - burstT * 4.2);
+        run.slashBurst.userData.flashSphere.scale.setScalar(flashScale);
+      }
+    }
+  }
+
+  releaseScreenshotFlash(run) {
+    const { definition: move, opponent, owner } = run;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
+    const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
+
+    if (opponent && opponent.pos) {
+      const dir = opponent.pos.x >= ownerX ? 1 : -1;
+      owner.pos.x = opponent.pos.x - dir * 1.45;
+      owner.facing = dir;
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+    }
+
+    const burst = new THREE.Group();
+    burst.position.set(oppX, oppY + 1.42, 0.25);
+
+    const flashSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.92, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfaf5ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    burst.add(flashSphere);
+
+    const slashSpecs = [
+      { r: 1.05, rotZ: 0.45, rotY: 0.35, color: 0xa855f7 },
+      { r: 1.32, rotZ: -0.62, rotY: -0.28, color: 0xe11d48 },
+      { r: 1.56, rotZ: 1.15, rotY: 0.42, color: 0xc084fc },
+      { r: 1.82, rotZ: -1.35, rotY: -0.35, color: 0x7e22ce }
+    ];
+    slashSpecs.forEach((sp) => {
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(sp.r, 0.072, 8, 28, Math.PI * 1.25),
+        new THREE.MeshBasicMaterial({ color: sp.color, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+      );
+      arc.rotation.z = sp.rotZ;
+      arc.rotation.y = sp.rotY;
+      burst.add(arc);
+    });
+    burst.userData = { flashSphere };
+    this.game.scene3D.scene.add(burst);
+    run.slashBurst = burst;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 14.0)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'screenshot_launch');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 1.32, 0.25);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 18 : 38);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfaf5ff, 18);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 'SHUTTER BLOCKED!' : (move.impactLabel || 'CAUGHT IN 4K!! 📸🌙'));
+      this.game.scene3D.triggerShake(blocked ? 0.34 : 0.86);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
   createUmangGoliCharge(run) {
     const group = new THREE.Group();
     const core = new THREE.Mesh(
@@ -728,6 +874,143 @@ class SuperAttackManager {
       this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff4757, blocked ? 18 : 38);
       this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff4757, blocked ? 'BLOCKED!' : (move.impactLabel || 'TOO SPICY!!'));
       this.game.scene3D.triggerShake(blocked ? 0.35 : 0.88);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createScreenshotFlashCharge(run) {
+    const group = new THREE.Group();
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    group.position.set(oppX, oppY + 1.45, 0.35);
+
+    const frameMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending
+    });
+    const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+    const cornerGroups = [];
+    corners.forEach(([sx, sy]) => {
+      const cg = new THREE.Group();
+      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      hBar.rotation.z = Math.PI / 2;
+      hBar.position.set(-sx * 0.21, 0, 0);
+      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      vBar.position.set(0, -sy * 0.21, 0);
+      cg.add(hBar);
+      cg.add(vBar);
+      cg.position.set(sx * 1.4, sy * 1.6, 0);
+      cg.userData = { sx, sy };
+      group.add(cg);
+      cornerGroups.push(cg);
+    });
+
+    const reticle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.82, 0.048, 8, 28, Math.PI * 1.35),
+      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    group.add(reticle);
+
+    const crescent = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.055, 8, 28, Math.PI * 1.1),
+      new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    group.add(crescent);
+
+    group.userData = { cornerGroups, reticle, crescent };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateScreenshotFlashCharge(run, delta, progress) {
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    if (run.effect) {
+      run.effect.position.set(oppX, oppY + 1.45, 0.35);
+      const tighten = Math.max(0.56, 1.45 - progress * 0.82);
+      if (run.effect.userData.cornerGroups) {
+        run.effect.userData.cornerGroups.forEach((cg) => {
+          cg.position.set(cg.userData.sx * tighten, cg.userData.sy * (tighten * 1.18), 0);
+        });
+      }
+      if (run.effect.userData.reticle) run.effect.userData.reticle.rotation.z += delta * 4.5;
+      if (run.effect.userData.crescent) run.effect.userData.crescent.rotation.z -= delta * 5.8;
+      if (run.released) {
+        const postT = Math.max(0, run.elapsed - run.sequence.charge);
+        run.effect.scale.setScalar(Math.max(0.05, 1.0 - postT * 2.5));
+      } else if (Math.random() < delta * 12) {
+        const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
+        const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox, oy + 1.4, 0.25), 0xc084fc, 2);
+      }
+    }
+    if (run.slashBurst) {
+      const burstT = Math.max(0, run.elapsed - run.sequence.charge);
+      run.slashBurst.rotation.z += delta * 9.5;
+      run.slashBurst.scale.setScalar(1.0 + burstT * 2.6);
+      if (run.slashBurst.userData.flashSphere) {
+        const flashScale = Math.max(0.1, 1.65 - burstT * 4.2);
+        run.slashBurst.userData.flashSphere.scale.setScalar(flashScale);
+      }
+    }
+  }
+
+  releaseScreenshotFlash(run) {
+    const { definition: move, opponent, owner } = run;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
+    const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
+
+    if (opponent && opponent.pos) {
+      const dir = opponent.pos.x >= ownerX ? 1 : -1;
+      owner.pos.x = opponent.pos.x - dir * 1.45;
+      owner.facing = dir;
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+    }
+
+    const burst = new THREE.Group();
+    burst.position.set(oppX, oppY + 1.42, 0.25);
+
+    const flashSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.92, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfaf5ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    burst.add(flashSphere);
+
+    const slashSpecs = [
+      { r: 1.05, rotZ: 0.45, rotY: 0.35, color: 0xa855f7 },
+      { r: 1.32, rotZ: -0.62, rotY: -0.28, color: 0xe11d48 },
+      { r: 1.56, rotZ: 1.15, rotY: 0.42, color: 0xc084fc },
+      { r: 1.82, rotZ: -1.35, rotY: -0.35, color: 0x7e22ce }
+    ];
+    slashSpecs.forEach((sp) => {
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(sp.r, 0.072, 8, 28, Math.PI * 1.25),
+        new THREE.MeshBasicMaterial({ color: sp.color, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+      );
+      arc.rotation.z = sp.rotZ;
+      arc.rotation.y = sp.rotY;
+      burst.add(arc);
+    });
+    burst.userData = { flashSphere };
+    this.game.scene3D.scene.add(burst);
+    run.slashBurst = burst;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 14.0)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'screenshot_launch');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 1.32, 0.25);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 18 : 38);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfaf5ff, 18);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 'SHUTTER BLOCKED!' : (move.impactLabel || 'CAUGHT IN 4K!! 📸🌙'));
+      this.game.scene3D.triggerShake(blocked ? 0.34 : 0.86);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
@@ -934,6 +1217,143 @@ class SuperAttackManager {
       this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff6bc9, blocked ? 18 : 38);
       this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff6bc9, blocked ? 'BLOCKED!' : (move.impactLabel || 'SUGAR CRASH!!'));
       this.game.scene3D.triggerShake(blocked ? 0.35 : 0.88);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createScreenshotFlashCharge(run) {
+    const group = new THREE.Group();
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    group.position.set(oppX, oppY + 1.45, 0.35);
+
+    const frameMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending
+    });
+    const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+    const cornerGroups = [];
+    corners.forEach(([sx, sy]) => {
+      const cg = new THREE.Group();
+      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      hBar.rotation.z = Math.PI / 2;
+      hBar.position.set(-sx * 0.21, 0, 0);
+      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      vBar.position.set(0, -sy * 0.21, 0);
+      cg.add(hBar);
+      cg.add(vBar);
+      cg.position.set(sx * 1.4, sy * 1.6, 0);
+      cg.userData = { sx, sy };
+      group.add(cg);
+      cornerGroups.push(cg);
+    });
+
+    const reticle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.82, 0.048, 8, 28, Math.PI * 1.35),
+      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    group.add(reticle);
+
+    const crescent = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.055, 8, 28, Math.PI * 1.1),
+      new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    group.add(crescent);
+
+    group.userData = { cornerGroups, reticle, crescent };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateScreenshotFlashCharge(run, delta, progress) {
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    if (run.effect) {
+      run.effect.position.set(oppX, oppY + 1.45, 0.35);
+      const tighten = Math.max(0.56, 1.45 - progress * 0.82);
+      if (run.effect.userData.cornerGroups) {
+        run.effect.userData.cornerGroups.forEach((cg) => {
+          cg.position.set(cg.userData.sx * tighten, cg.userData.sy * (tighten * 1.18), 0);
+        });
+      }
+      if (run.effect.userData.reticle) run.effect.userData.reticle.rotation.z += delta * 4.5;
+      if (run.effect.userData.crescent) run.effect.userData.crescent.rotation.z -= delta * 5.8;
+      if (run.released) {
+        const postT = Math.max(0, run.elapsed - run.sequence.charge);
+        run.effect.scale.setScalar(Math.max(0.05, 1.0 - postT * 2.5));
+      } else if (Math.random() < delta * 12) {
+        const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
+        const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox, oy + 1.4, 0.25), 0xc084fc, 2);
+      }
+    }
+    if (run.slashBurst) {
+      const burstT = Math.max(0, run.elapsed - run.sequence.charge);
+      run.slashBurst.rotation.z += delta * 9.5;
+      run.slashBurst.scale.setScalar(1.0 + burstT * 2.6);
+      if (run.slashBurst.userData.flashSphere) {
+        const flashScale = Math.max(0.1, 1.65 - burstT * 4.2);
+        run.slashBurst.userData.flashSphere.scale.setScalar(flashScale);
+      }
+    }
+  }
+
+  releaseScreenshotFlash(run) {
+    const { definition: move, opponent, owner } = run;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
+    const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
+
+    if (opponent && opponent.pos) {
+      const dir = opponent.pos.x >= ownerX ? 1 : -1;
+      owner.pos.x = opponent.pos.x - dir * 1.45;
+      owner.facing = dir;
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+    }
+
+    const burst = new THREE.Group();
+    burst.position.set(oppX, oppY + 1.42, 0.25);
+
+    const flashSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.92, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfaf5ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    burst.add(flashSphere);
+
+    const slashSpecs = [
+      { r: 1.05, rotZ: 0.45, rotY: 0.35, color: 0xa855f7 },
+      { r: 1.32, rotZ: -0.62, rotY: -0.28, color: 0xe11d48 },
+      { r: 1.56, rotZ: 1.15, rotY: 0.42, color: 0xc084fc },
+      { r: 1.82, rotZ: -1.35, rotY: -0.35, color: 0x7e22ce }
+    ];
+    slashSpecs.forEach((sp) => {
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(sp.r, 0.072, 8, 28, Math.PI * 1.25),
+        new THREE.MeshBasicMaterial({ color: sp.color, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+      );
+      arc.rotation.z = sp.rotZ;
+      arc.rotation.y = sp.rotY;
+      burst.add(arc);
+    });
+    burst.userData = { flashSphere };
+    this.game.scene3D.scene.add(burst);
+    run.slashBurst = burst;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 14.0)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'screenshot_launch');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 1.32, 0.25);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 18 : 38);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfaf5ff, 18);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 'SHUTTER BLOCKED!' : (move.impactLabel || 'CAUGHT IN 4K!! 📸🌙'));
+      this.game.scene3D.triggerShake(blocked ? 0.34 : 0.86);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
@@ -1177,6 +1597,143 @@ class SuperAttackManager {
       this.game.scene3D.spawn3DHitSparks(hitPos, 0xcbd5e1, 16);
       this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff5500, blocked ? 'MANTRA BLOCKED!' : (move.impactLabel || 'IMPOSTER BRAHMIN!! 🚬🔥'));
       this.game.scene3D.triggerShake(blocked ? 0.34 : 0.88);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  createScreenshotFlashCharge(run) {
+    const group = new THREE.Group();
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    group.position.set(oppX, oppY + 1.45, 0.35);
+
+    const frameMat = new THREE.MeshBasicMaterial({
+      color: 0xc084fc,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending
+    });
+    const corners = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+    const cornerGroups = [];
+    corners.forEach(([sx, sy]) => {
+      const cg = new THREE.Group();
+      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      hBar.rotation.z = Math.PI / 2;
+      hBar.position.set(-sx * 0.21, 0, 0);
+      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.42, 4), frameMat);
+      vBar.position.set(0, -sy * 0.21, 0);
+      cg.add(hBar);
+      cg.add(vBar);
+      cg.position.set(sx * 1.4, sy * 1.6, 0);
+      cg.userData = { sx, sy };
+      group.add(cg);
+      cornerGroups.push(cg);
+    });
+
+    const reticle = new THREE.Mesh(
+      new THREE.TorusGeometry(0.82, 0.048, 8, 28, Math.PI * 1.35),
+      new THREE.MeshBasicMaterial({ color: 0x9333ea, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    group.add(reticle);
+
+    const crescent = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.055, 8, 28, Math.PI * 1.1),
+      new THREE.MeshBasicMaterial({ color: 0xe11d48, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    group.add(crescent);
+
+    group.userData = { cornerGroups, reticle, crescent };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateScreenshotFlashCharge(run, delta, progress) {
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : 0;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+    if (run.effect) {
+      run.effect.position.set(oppX, oppY + 1.45, 0.35);
+      const tighten = Math.max(0.56, 1.45 - progress * 0.82);
+      if (run.effect.userData.cornerGroups) {
+        run.effect.userData.cornerGroups.forEach((cg) => {
+          cg.position.set(cg.userData.sx * tighten, cg.userData.sy * (tighten * 1.18), 0);
+        });
+      }
+      if (run.effect.userData.reticle) run.effect.userData.reticle.rotation.z += delta * 4.5;
+      if (run.effect.userData.crescent) run.effect.userData.crescent.rotation.z -= delta * 5.8;
+      if (run.released) {
+        const postT = Math.max(0, run.elapsed - run.sequence.charge);
+        run.effect.scale.setScalar(Math.max(0.05, 1.0 - postT * 2.5));
+      } else if (Math.random() < delta * 12) {
+        const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
+        const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox, oy + 1.4, 0.25), 0xc084fc, 2);
+      }
+    }
+    if (run.slashBurst) {
+      const burstT = Math.max(0, run.elapsed - run.sequence.charge);
+      run.slashBurst.rotation.z += delta * 9.5;
+      run.slashBurst.scale.setScalar(1.0 + burstT * 2.6);
+      if (run.slashBurst.userData.flashSphere) {
+        const flashScale = Math.max(0.1, 1.65 - burstT * 4.2);
+        run.slashBurst.userData.flashSphere.scale.setScalar(flashScale);
+      }
+    }
+  }
+
+  releaseScreenshotFlash(run) {
+    const { definition: move, opponent, owner } = run;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
+    const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
+
+    if (opponent && opponent.pos) {
+      const dir = opponent.pos.x >= ownerX ? 1 : -1;
+      owner.pos.x = opponent.pos.x - dir * 1.45;
+      owner.facing = dir;
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+    }
+
+    const burst = new THREE.Group();
+    burst.position.set(oppX, oppY + 1.42, 0.25);
+
+    const flashSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.92, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfaf5ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    burst.add(flashSphere);
+
+    const slashSpecs = [
+      { r: 1.05, rotZ: 0.45, rotY: 0.35, color: 0xa855f7 },
+      { r: 1.32, rotZ: -0.62, rotY: -0.28, color: 0xe11d48 },
+      { r: 1.56, rotZ: 1.15, rotY: 0.42, color: 0xc084fc },
+      { r: 1.82, rotZ: -1.35, rotY: -0.35, color: 0x7e22ce }
+    ];
+    slashSpecs.forEach((sp) => {
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(sp.r, 0.072, 8, 28, Math.PI * 1.25),
+        new THREE.MeshBasicMaterial({ color: sp.color, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+      );
+      arc.rotation.z = sp.rotZ;
+      arc.rotation.y = sp.rotY;
+      burst.add(arc);
+    });
+    burst.userData = { flashSphere };
+    this.game.scene3D.scene.add(burst);
+    run.slashBurst = burst;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 14.0)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 82), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'screenshot_launch');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 1.32, 0.25);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 18 : 38);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xfaf5ff, 18);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 'SHUTTER BLOCKED!' : (move.impactLabel || 'CAUGHT IN 4K!! 📸🌙'));
+      this.game.scene3D.triggerShake(blocked ? 0.34 : 0.86);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
