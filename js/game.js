@@ -234,12 +234,25 @@ class GameApp3D {
     this.state = 'KO';
     this.loser = loser;
     this.winner = loser === this.p1 ? this.p2 : this.p1;
-    this.stateTimer = 2.8;
+    const isUbhamWin = !!(this.winner && this.winner.config && this.winner.config.id === 'ubham');
+    this.stateTimer = isUbhamWin ? 3.85 : 2.8;
 
-    // Winner does the FightKaro celebratory victory dance!
+    // Winner celebrates! Screenshot Ubham holsters his gun, walks up to the fallen body, and snaps a photo on his phone!
     this.winner.state = 'victory_dance';
     this.winner.stateTimer = 999;
-    this.winner.sayBubble(this.winner.config.quotes.win || "BALLE BALLE! 🏆", 3.2);
+    this.winner.actionTime = 0;
+    if (isUbhamWin) {
+      this.winner.ubhamRifleActive = false;
+      if (this.winner.ubhamSkinId) {
+        this.winner.ubhamSkinTimer = Math.max(this.winner.ubhamSkinTimer || 0, 12.0);
+      }
+      this.winner.ubhamVictoryWalking = true;
+      this.winner.ubhamPhotoTaken = false;
+      this.winner.ubhamPhotoFlashTimer = 0;
+      this.winner.sayBubble("HOLD STILL FOR THE STORY!! 📱🚶", 1.8);
+    } else {
+      this.winner.sayBubble(this.winner.config.quotes.win || "BALLE BALLE! 🏆", 3.2);
+    }
 
     // Show big bold K.O. Announcement
     const koText = document.getElementById('koOverlayText');

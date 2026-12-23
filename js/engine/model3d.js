@@ -538,6 +538,8 @@ class HumanoidFighter3D {
 
     if (this.charId === 'ubham') {
       this.buildUbhamRifle();
+      this.buildUbhamDressAura();
+      this.buildUbhamSmartphone();
     }
 
     this.buildDizzyStars();
@@ -1165,6 +1167,11 @@ class HumanoidFighter3D {
           this.ubhamRifleGroup.position.set(-0.04, -0.08, 0.11);
           this.ubhamRifleGroup.rotation.set(Math.PI / 2, 0, 0);
           (this.joints.rightHand || this.joints.rightElbow).add(this.ubhamRifleGroup);
+        }
+        if (this.ubhamPhoneGroup && (this.joints.rightHand || this.joints.rightElbow)) {
+          this.ubhamPhoneGroup.position.set(0, -0.07, 0.08);
+          this.ubhamPhoneGroup.rotation.set(Math.PI / 2, 0, 0);
+          (this.joints.rightHand || this.joints.rightElbow).add(this.ubhamPhoneGroup);
         }
 
         this.morphTargetMeshes = [];
@@ -2254,6 +2261,83 @@ class HumanoidFighter3D {
     this.ubhamRifleParts = { bodyMat, accentMat, glowMat, muzzle, gunArtMesh };
   }
 
+  buildUbhamDressAura() {
+    if (typeof THREE === 'undefined' || !this.motionGroup) return;
+    const auraGrp = new THREE.Group();
+    auraGrp.visible = false;
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xa855f7,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const chestRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.048, 8, 28), ringMat);
+    chestRing.rotation.x = Math.PI / 2;
+    chestRing.position.y = 1.62;
+    const waistRing = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.042, 8, 28), ringMat);
+    waistRing.rotation.x = Math.PI / 2;
+    waistRing.position.y = 1.18;
+    auraGrp.add(chestRing, waistRing);
+
+    const wispMat = new THREE.MeshBasicMaterial({
+      color: 0xd8b4fe,
+      transparent: true,
+      opacity: 0.68,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const wisps = [];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const wisp = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.052, 0.68, 6), wispMat);
+      wisp.position.set(Math.cos(ang) * 0.56, 1.38 + (i % 2) * 0.22, Math.sin(ang) * 0.42);
+      wisp.userData = { baseAngle: ang, baseY: wisp.position.y };
+      auraGrp.add(wisp);
+      wisps.push(wisp);
+    }
+
+    this.motionGroup.add(auraGrp);
+    this.ubhamDressAuraGroup = auraGrp;
+    this.ubhamDressAuraParts = { chestRing, waistRing, ringMat, wispMat, wisps };
+  }
+
+  buildUbhamSmartphone() {
+    if (typeof THREE === 'undefined') return;
+    const phone = new THREE.Group();
+    phone.visible = false;
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.21, 0.022),
+      new THREE.MeshStandardMaterial({ color: 0x161822, roughness: 0.25, metalness: 0.85 })
+    );
+    const screen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.095, 0.175, 0.026),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    const camBump = new THREE.Mesh(
+      new THREE.BoxGeometry(0.044, 0.052, 0.028),
+      new THREE.MeshBasicMaterial({ color: 0x090b10 })
+    );
+    camBump.position.set(-0.022, 0.062, 0.004);
+    const lensGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.016, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    lensGlow.position.set(-0.016, 0.068, 0.022);
+    const flashBurst = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    flashBurst.position.set(0, 0.065, 0.055);
+    flashBurst.visible = false;
+
+    phone.add(body, screen, camBump, lensGlow, flashBurst);
+    this.ubhamPhoneGroup = phone;
+    this.ubhamPhoneFlashMesh = flashBurst;
+  }
+
   getUbhamWeaponTex(path) {
     if (!this._ubhamWeaponTexCache) this._ubhamWeaponTexCache = {};
     if (this._ubhamWeaponTexCache[path]) return this._ubhamWeaponTexCache[path];
@@ -2271,50 +2355,50 @@ class HumanoidFighter3D {
     const themes = {
       reaver: {
         img: 'assets/weapons/01_Reaver_cutout.png?v=1.0',
-        clothColor: 0xd8b4fe, clothEmissive: 0x7c3aed, clothEmInt: 0.45,
-        hairColor: 0x7c3aed, hairEmissive: 0x581c87, hairEmInt: 0.50,
+        clothColor: 0xd8b4fe, clothEmissive: 0x9333ea, clothEmInt: 0.78,
+        hairColor: 0x7c3aed, hairEmissive: 0x6b21a8, hairEmInt: 0.62,
         pantsColor: 0x1e132d, gunBody: 0x1e132d, gunAccent: 0x9333ea, gunGlow: 0xe879f9, aura: 0xa855f7
       },
       kuronami: {
         img: 'assets/weapons/02_Kuronami_cutout.png?v=1.0',
-        clothColor: 0x7dd3fc, clothEmissive: 0x0284c7, clothEmInt: 0.48,
-        hairColor: 0x38bdf8, hairEmissive: 0x0c4a6e, hairEmInt: 0.52,
+        clothColor: 0x7dd3fc, clothEmissive: 0x0ea5e9, clothEmInt: 0.80,
+        hairColor: 0x38bdf8, hairEmissive: 0x0369a1, hairEmInt: 0.64,
         pantsColor: 0x0f1f2e, gunBody: 0x162636, gunAccent: 0x38bdf8, gunGlow: 0xe0f2fe, aura: 0x38bdf8
       },
       blackthorn: {
         img: 'assets/weapons/03_Blackthorn_cutout.png?v=1.0',
-        clothColor: 0xfca5a5, clothEmissive: 0xb91c1c, clothEmInt: 0.50,
-        hairColor: 0xdc2626, hairEmissive: 0x7f1d1d, hairEmInt: 0.56,
+        clothColor: 0xfca5a5, clothEmissive: 0xdc2626, clothEmInt: 0.82,
+        hairColor: 0xdc2626, hairEmissive: 0x991b1b, hairEmInt: 0.65,
         pantsColor: 0x1a090c, gunBody: 0x1b0b0e, gunAccent: 0xdc2626, gunGlow: 0xfda4af, aura: 0xef4444
       },
       mystbloom: {
         img: 'assets/weapons/04_Mystbloom_cutout.png?v=1.0',
-        clothColor: 0xfbcfe8, clothEmissive: 0xec4899, clothEmInt: 0.46,
-        hairColor: 0xf9a8d4, hairEmissive: 0xdb2777, hairEmInt: 0.52,
+        clothColor: 0xfbcfe8, clothEmissive: 0xec4899, clothEmInt: 0.78,
+        hairColor: 0xf9a8d4, hairEmissive: 0xdb2777, hairEmInt: 0.62,
         pantsColor: 0x2c1626, gunBody: 0x361b2e, gunAccent: 0xf472b6, gunGlow: 0xfef08a, aura: 0xf472b6
       },
       ayakashi: {
         img: 'assets/weapons/05_Ayakashi_cutout.png?v=1.0',
-        clothColor: 0xf8fafc, clothEmissive: 0xdc2626, clothEmInt: 0.44,
-        hairColor: 0xf1f5f9, hairEmissive: 0xef4444, hairEmInt: 0.55,
+        clothColor: 0xf8fafc, clothEmissive: 0xe11d48, clothEmInt: 0.76,
+        hairColor: 0xf1f5f9, hairEmissive: 0xef4444, hairEmInt: 0.64,
         pantsColor: 0x161218, gunBody: 0x1a151c, gunAccent: 0xe11d48, gunGlow: 0xfca5a5, aura: 0xef4444
       },
       ora: {
         img: 'assets/weapons/06_Ora_DJ_cutout.png?v=1.0',
-        clothColor: 0x86efac, clothEmissive: 0x16a34a, clothEmInt: 0.48,
-        hairColor: 0x4ade80, hairEmissive: 0x15803d, hairEmInt: 0.56,
+        clothColor: 0x86efac, clothEmissive: 0x22c55e, clothEmInt: 0.80,
+        hairColor: 0x4ade80, hairEmissive: 0x16a34a, hairEmInt: 0.66,
         pantsColor: 0x0d2116, gunBody: 0x16261d, gunAccent: 0x22c55e, gunGlow: 0xd9f99d, aura: 0x4ade80
       },
       dolmir: {
         img: 'assets/weapons/07_Dolmirs_Revenge_cutout.png?v=1.0',
-        clothColor: 0xf0abfc, clothEmissive: 0xa21caf, clothEmInt: 0.48,
-        hairColor: 0xd946ef, hairEmissive: 0x701a75, hairEmInt: 0.54,
+        clothColor: 0xf0abfc, clothEmissive: 0xc026d3, clothEmInt: 0.80,
+        hairColor: 0xd946ef, hairEmissive: 0x86198f, hairEmInt: 0.64,
         pantsColor: 0x24152a, gunBody: 0x291a2e, gunAccent: 0xc026d3, gunGlow: 0xf5d0fe, aura: 0xd946ef
       },
       champions: {
         img: 'assets/weapons/08_Champions_2025_cutout.png?v=1.0',
-        clothColor: 0xffffff, clothEmissive: 0xd97706, clothEmInt: 0.50,
-        hairColor: 0xfef3c7, hairEmissive: 0xf59e0b, hairEmInt: 0.65,
+        clothColor: 0xffffff, clothEmissive: 0xf59e0b, clothEmInt: 0.82,
+        hairColor: 0xfef3c7, hairEmissive: 0xf59e0b, hairEmInt: 0.72,
         pantsColor: 0x1c1710, gunBody: 0x1a1610, gunAccent: 0xfacc15, gunGlow: 0xfef9c3, aura: 0xfacc15
       }
     };
@@ -2363,6 +2447,11 @@ class HumanoidFighter3D {
           rp.gunArtMesh.visible = false;
         }
       }
+    }
+    if (this.ubhamDressAuraParts && cfg) {
+      const dap = this.ubhamDressAuraParts;
+      if (dap.ringMat && dap.ringMat.color && dap.ringMat.color.setHex) dap.ringMat.color.setHex(cfg.aura);
+      if (dap.wispMat && dap.wispMat.color && dap.wispMat.color.setHex) dap.wispMat.color.setHex(cfg.gunGlow || cfg.aura);
     }
     if (this.auraLight && this.auraLight.color && this.auraLight.color.setHex) {
       this.auraLight.color.setHex(cfg ? cfg.aura : 0xa855f7);
@@ -2452,6 +2541,28 @@ class HumanoidFighter3D {
       this.applyUbhamSkinTheme(activeSkin);
       if (this.ubhamRifleGroup) {
         this.ubhamRifleGroup.visible = !!(motion && motion.ubhamRifle && !isDead);
+      }
+      if (this.ubhamDressAuraGroup) {
+        this.ubhamDressAuraGroup.visible = !!(activeSkin && !isDead);
+        if (this.ubhamDressAuraGroup.visible && this.ubhamDressAuraParts) {
+          this.ubhamDressAuraGroup.rotation.y += delta * 2.6;
+          this.ubhamDressAuraParts.wisps.forEach((w, idx) => {
+            const p = ((this.animTime * 2.4 + idx * 0.25) % 1.0);
+            w.position.y = 1.05 + p * 0.95;
+          });
+          if (this.auraLight) this.auraLight.intensity = 2.6 + Math.sin(this.animTime * 7.0) * 0.45;
+        }
+      }
+      if (this.ubhamPhoneGroup) {
+        const showPhone = !!(motion && motion.ubhamPhonePose && !isDead);
+        this.ubhamPhoneGroup.visible = showPhone;
+        if (this.ubhamPhoneFlashMesh) {
+          const flashing = !!(showPhone && motion && motion.ubhamPhotoFlash);
+          this.ubhamPhoneFlashMesh.visible = flashing;
+          if (flashing && this.ubhamPhoneFlashMesh.scale && this.ubhamPhoneFlashMesh.scale.setScalar) {
+            this.ubhamPhoneFlashMesh.scale.setScalar(2.4 + Math.sin(this.animTime * 38) * 0.5);
+          }
+        }
       }
     }
     const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
@@ -3366,27 +3477,55 @@ class HumanoidFighter3D {
     // 15. VICTORY CELEBRATION DANCE (FightKaro "Balle Balle" Dance!)
     // -----------------------------------------------------------------
     else if (state === 'victory_dance' || state === 'win') {
-      const danceStep = Math.sin(this.animTime * 9);
-      pelvisY = 1.45 + Math.abs(danceStep) * 0.12;
+      if (this.charId === 'ubham') {
+        if (motion && motion.ubhamVictoryWalking) {
+          // Brisk confident walk toward the fallen opponent while pulling out smartphone
+          const stride = Math.sin(this.animTime * 11.0);
+          pelvisY = 1.42 + Math.abs(stride) * 0.05;
+          mRot.z = -0.06 * facing;
+          lHip.x = stride * 0.62; rHip.x = -stride * 0.62;
+          lKnee.x = 0.24 + Math.max(0, -stride * 0.78);
+          rKnee.x = 0.24 + Math.max(0, stride * 0.78);
+          rShoulder.x = -0.95; rShoulder.z = 0.14; rElbow.x = -1.25;
+          lShoulder.x = -0.35 - stride * 0.25; lShoulder.z = -0.18; lElbow.x = -0.85;
+          torsoRot.x = 0.12; headRot.x = 0.18;
+          rightHandMode = 'fist'; leftHandMode = 'relax';
+          lerpSpeed = 0.45;
+        } else {
+          // Standing over fallen opponent, leaning down taking a photo with smartphone + camera flash!
+          pelvisY = 1.38;
+          torsoRot.x = 0.28; torsoRot.y = -facing * 0.14;
+          headRot.x = 0.42; headRot.y = facing * 0.10;
+          rShoulder.x = -1.22; rShoulder.z = 0.08; rElbow.x = -0.48;
+          lShoulder.x = -0.85; lShoulder.z = -0.36; lElbow.x = -1.45;
+          lHip.x = -0.24; rHip.x = 0.26; lKnee.x = 0.42; rKnee.x = 0.34;
+          rightHandMode = 'fist'; leftHandMode = 'seal';
+          if (motion && motion.ubhamPhotoFlash && this.auraLight) this.auraLight.intensity = 6.2;
+          lerpSpeed = 0.42;
+        }
+      } else {
+        const danceStep = Math.sin(this.animTime * 9);
+        pelvisY = 1.45 + Math.abs(danceStep) * 0.12;
 
-      // Both arms waving high in the air celebrating!
-      lShoulder.x = -2.85 + Math.sin(this.animTime * 6) * 0.25;
-      lShoulder.z = 0.45;
-      lElbow.x = -0.65;
+        // Both arms waving high in the air celebrating!
+        lShoulder.x = -2.85 + Math.sin(this.animTime * 6) * 0.25;
+        lShoulder.z = 0.45;
+        lElbow.x = -0.65;
 
-      rShoulder.x = -2.85 - Math.sin(this.animTime * 6) * 0.25;
-      rShoulder.z = -0.45;
-      rElbow.x = -0.65;
+        rShoulder.x = -2.85 - Math.sin(this.animTime * 6) * 0.25;
+        rShoulder.z = -0.45;
+        rElbow.x = -0.65;
 
-      // One knee bouncing high in celebration!
-      lHip.x = Math.max(-1.1, danceStep * 1.1);
-      lKnee.x = Math.max(0.2, danceStep * 1.5);
-      rHip.x = -danceStep * 0.3;
-      rKnee.x = 0.3;
+        // One knee bouncing high in celebration!
+        lHip.x = Math.max(-1.1, danceStep * 1.1);
+        lKnee.x = Math.max(0.2, danceStep * 1.5);
+        rHip.x = -danceStep * 0.3;
+        rKnee.x = 0.3;
 
-      headRot.y = Math.sin(this.animTime * 5) * 0.35;
-      headRot.x = -0.25; // Looking up joyfully
-      torsoRot.z = Math.sin(this.animTime * 4.5) * 0.15;
+        headRot.y = Math.sin(this.animTime * 5) * 0.35;
+        headRot.x = -0.25; // Looking up joyfully
+        torsoRot.z = Math.sin(this.animTime * 4.5) * 0.15;
+      }
     }
     // -----------------------------------------------------------------
     // 16. SUPER MOVE CHARGE (Power Levitation with Vibration)

@@ -935,9 +935,15 @@ function step(actor, opponent, count, delta = 0.05) {
   // Verify dynamic skin swap morphs Ubham hair/Haori/gun and restores cleanly
   ubhamRigged.updateAnimation('super_attack', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 0, vy: 0, ubhamSkinId: 'champions', ubhamRifle: true });
   assert.equal(ubhamRigged.ubhamRifleGroup.visible, true, '3D Valorant rifle must appear when equipped in Skin Roulette');
+  assert.equal(ubhamRigged.ubhamDressAuraGroup.visible, true, 'Glowing dress aura must radiate in pulled skin color');
+  assert.equal(ubhamRigged.ubhamDressAuraParts.ringMat.color.value, 0xfacc15, 'Champions 2025 dress aura must glow gold (0xfacc15)');
   assert.equal(ubhamMeshes.Ubham_Hair.material.emissive.value, 0xf59e0b, 'Champions 2025 form must morph Ubham hair to glowing gold-white');
-  assert.equal(ubhamMeshes.Ubham_Haori_Cloth.material.emissive.value, 0xd97706, 'Champions 2025 form must morph Ubham Haori to Champions gold');
+  assert.equal(ubhamMeshes.Ubham_Haori_Cloth.material.emissive.value, 0xf59e0b, 'Champions 2025 form must morph Ubham Haori to Champions gold glow');
   assert.equal(ubhamRigged.ubhamRifleParts.accentMat.color.value, 0xfacc15, 'Rifle accent must match Champions 2025 Gold');
+  ubhamRigged.updateAnimation('victory_dance', 1, 0.05, 0.6, 'skin_roulette', 'idle', false, { vx: 0, vy: 0, ubhamSkinId: 'champions', ubhamRifle: false, ubhamPhonePose: true, ubhamPhotoFlash: true });
+  assert.equal(ubhamRigged.ubhamPhoneGroup.visible, true, 'Smartphone must appear in Ubham hand during KO victory photo pose');
+  assert.equal(ubhamRigged.ubhamPhoneFlashMesh.visible, true, 'Smartphone flash must illuminate on victory snap');
+  assert.equal(ubhamRigged.ubhamDressAuraGroup.visible, true, 'Dress color aura must remain visible through victory');
   ubhamRigged.updateAnimation('idle', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 0, vy: 0, ubhamSkinId: null, ubhamRifle: false });
   assert.equal(ubhamRigged.ubhamRifleGroup.visible, false, '3D rifle must hide after Skin Roulette ends');
   assert.equal(ubhamMeshes.Ubham_Hair.material.emissiveIntensity, 0.0, 'Original Ubham black hair emissive must restore cleanly');
@@ -1245,4 +1251,16 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   manager.finish(true);
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette (all 8 video skins), Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify Screenshot Ubham KO victory: walks up to fallen opponent and snaps smartphone photo
+{
+  const ubhamVic = new Fighter(scene, { id: 'ubham', name: 'Screenshot Ubham', superMove: { type: 'skin_roulette' } }, -3.0, true);
+  const loser = fighter(3.5, false);
+  loser.isDead = true; loser.health = 0; loser.state = 'knockdown';
+  ubhamVic.state = 'victory_dance'; ubhamVic.actionTime = 0; ubhamVic.ubhamVictoryWalking = true;
+  for (let i = 0; i < 40; i++) ubhamVic.update(loser, 0.05);
+  assert.ok(Math.abs(loser.pos.x - ubhamVic.pos.x) <= 1.5, `Ubham must walk right beside fallen opponent (${Math.abs(loser.pos.x - ubhamVic.pos.x)})`);
+  assert.equal(ubhamVic.ubhamVictoryWalking, false, 'Ubham must stop walking once positioned beside fallen body');
+  assert.equal(ubhamVic.ubhamPhotoTaken, true, 'Ubham must trigger smartphone photo snap over fallen opponent');
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Sansad Showdown dramatic face close-up and ultimate lockout.');

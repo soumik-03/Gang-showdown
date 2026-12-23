@@ -68,6 +68,9 @@ class Fighter3D {
     this.ubhamSkinTimer = 0;
     this.ubhamRifleActive = false;
     this.nextRouletteSkin = null;
+    this.ubhamVictoryWalking = false;
+    this.ubhamPhotoTaken = false;
+    this.ubhamPhotoFlashTimer = 0;
     this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
     this.deferKOForSuper = false;
@@ -707,6 +710,35 @@ class Fighter3D {
         this.hasHitOpponent = false;
       }
     }
+    if (this.ubhamPhotoFlashTimer > 0) {
+      this.ubhamPhotoFlashTimer = Math.max(0, this.ubhamPhotoFlashTimer - delta);
+    }
+    // Screenshot Ubham Victory: walk right up to fallen opponent and snap a smartphone photo!
+    if (this.state === 'victory_dance' && !this.isDead && this.config && this.config.id === 'ubham' && opponent && opponent.pos) {
+      const dx = opponent.pos.x - this.pos.x;
+      if (Math.abs(dx) > 0.1) this.facing = dx >= 0 ? 1 : -1;
+      const stopGap = 1.42;
+      if (Math.abs(dx) > stopGap) {
+        this.ubhamVictoryWalking = true;
+        this.vel.x = this.facing * 4.8;
+      } else {
+        this.ubhamVictoryWalking = false;
+        this.vel.x = 0;
+        if (!this.ubhamPhotoTaken && this.actionTime >= 0.35) {
+          this.ubhamPhotoTaken = true;
+          this.ubhamPhotoFlashTimer = 0.42;
+          this.sayBubble("SNAP!! CAUGHT IN 4K!! 📸😭", 2.4);
+          if (this.scene3D) {
+            const flashPos = new THREE.Vector3(this.pos.x + this.facing * 0.65, this.pos.y + 1.65, 0.35);
+            this.scene3D.spawn3DHitSparks(flashPos, 0xffffff, 26);
+            this.scene3D.spawnImpactFlash(new THREE.Vector3(opponent.pos.x, 1.15, 0.25), 0xfaf5ff, 'SNAP!! 4K RECEIPT 📸');
+          }
+          if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playSuperHit === 'function') {
+            window.soundEngine.playSuperHit();
+          }
+        }
+      }
+    }
     if (this.isManualBlocking && this.isGrounded && (this.canMove() || this.state === 'block' || this.state === 'low_block')) {
       this.state = this.isCrouching ? 'low_block' : 'block';
       this.vel.x = 0;
@@ -759,7 +791,7 @@ class Fighter3D {
     // Platform Boundary Limits
     this.pos.x = Math.max(-9.5, Math.min(9.5, this.pos.x));
 
-    if (this.isGrounded && !this.state.startsWith('walk') && !(this.drunkFrenzyTimer > 0 && this.state.startsWith('drunk_'))) {
+    if (this.isGrounded && !this.state.startsWith('walk') && !(this.drunkFrenzyTimer > 0 && this.state.startsWith('drunk_')) && !(this.state === 'victory_dance' && this.ubhamVictoryWalking)) {
       this.vel.x *= 0.78;
     }
 
@@ -904,7 +936,10 @@ class Fighter3D {
         dizzy: this.dizzyTimer > 0 && !this.isDead,
         bellyCounter: this.bellyCounterTriggered,
         ubhamSkinId: this.ubhamSkinId,
-        ubhamRifle: this.ubhamRifleActive && !this.isDead
+        ubhamRifle: this.ubhamRifleActive && !this.isDead,
+        ubhamVictoryWalking: !!(this.state === 'victory_dance' && this.ubhamVictoryWalking),
+        ubhamPhotoFlash: this.ubhamPhotoFlashTimer > 0,
+        ubhamPhonePose: !!(this.state === 'victory_dance' && this.config && this.config.id === 'ubham' && !this.isDead)
       }
     );
     this.updateModelTransform();
