@@ -1194,7 +1194,7 @@ class GameScene3D {
       if (!tex) return;
       if (typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
       this.domainBgTex = tex;
-      if (this.domainVoidActive && this.scene) {
+      if (this.domainVoidActive && this.domainProgress >= 0.78 && this.scene) {
         this.scene.background = tex;
       }
     });
@@ -1206,7 +1206,7 @@ class GameScene3D {
     const group = new THREE.Group();
     group.visible = false;
 
-    // 1) Semi-translucent dark cosmic mirror floor so galaxies in fuzan_domain.jpg shimmer beneath their feet
+    // 1) Semi-translucent dark cosmic mirror floor so galaxies shimmer beneath their feet
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(52, 30),
       new THREE.MeshBasicMaterial({ color: 0x040718, transparent: true, opacity: 0.42 })
@@ -1215,6 +1215,7 @@ class GameScene3D {
     floor.position.y = 0.015;
     group.add(floor);
 
+    const floorRings = [];
     [4.5, 8.2, 12.5].forEach((r, idx) => {
       const floorRing = new THREE.Mesh(
         new THREE.TorusGeometry(r, 0.035, 6, 48),
@@ -1223,11 +1224,56 @@ class GameScene3D {
       floorRing.rotation.x = Math.PI / 2;
       floorRing.position.y = 0.03;
       group.add(floorRing);
+      floorRings.push(floorRing);
     });
 
-    // 2) Subtle outer cosmic starlight streaks along the arena perimeter (never covering central black-hole eye art!)
+    // 2) Stage 2: Expanding Jagged Black Ink Rift behind Fuzan (swallows stark white into void)
+    const inkGroup = new THREE.Group();
+    inkGroup.position.set(0, 3.0, -2.6);
+    inkGroup.visible = false;
+    const inkMat = new THREE.MeshBasicMaterial({ color: 0x020006 });
+    const inkRimMat = new THREE.MeshBasicMaterial({ color: 0x7e22ce, transparent: true, opacity: 0.55 });
+    const centerInk = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 12), inkMat);
+    inkGroup.add(centerInk);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(0.42 + (i % 3) * 0.18, 10, 8), inkMat);
+      blob.position.set(Math.cos(a) * 0.85, Math.sin(a) * 0.85, -0.15);
+      const tendril = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35 + (i % 2) * 0.55, 6), i % 3 === 0 ? inkRimMat : inkMat);
+      tendril.position.set(Math.cos(a) * 1.15, Math.sin(a) * 1.15, -0.2);
+      tendril.rotation.z = a - Math.PI / 2;
+      inkGroup.add(blob, tendril);
+    }
+    group.add(inkGroup);
+
+    // 3) Stage 3: High-Speed Neon Magenta / Violet / White Hyperspace Warp Speedlines!
+    const warpLinesGroup = new THREE.Group();
+    warpLinesGroup.position.set(0, 3.2, -7.5);
+    warpLinesGroup.visible = false;
+    const warpPalette = [0xff2e93, 0xd946ef, 0x8b5cf6, 0xffffff, 0xf43f5e];
+    const warpLines = [];
+    for (let i = 0; i < 42; i++) {
+      const ang = (i / 42) * Math.PI * 2 + (i % 3) * 0.04;
+      const dist = 0.8 + (i % 5) * 1.15;
+      const len = 3.2 + (i % 4) * 1.9;
+      const line = new THREE.Mesh(
+        new THREE.BoxGeometry(0.055 + (i % 2) * 0.035, len, 0.055),
+        new THREE.MeshBasicMaterial({ color: warpPalette[i % warpPalette.length], transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+      );
+      line.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, (i % 3) * 1.8 - 1.2);
+      line.rotation.z = ang - Math.PI / 2;
+      line.userData.ang = ang;
+      line.userData.baseDist = dist;
+      line.userData.speed = 18.0 + (i % 5) * 4.5;
+      warpLinesGroup.add(line);
+      warpLines.push(line);
+    }
+    group.add(warpLinesGroup);
+
+    // 4) Stage 4: Subtle outer cosmic starlight streaks framing the final Black-Hole Infinite Void art
     const voidCore = new THREE.Group();
     voidCore.position.set(0, 4.2, -10.5);
+    voidCore.visible = false;
 
     const lightStreaks = [];
     for (let i = 0; i < 18; i++) {
@@ -1248,6 +1294,11 @@ class GameScene3D {
     }
 
     group.add(voidCore);
+    group.userData.floor = floor;
+    group.userData.floorRings = floorRings;
+    group.userData.inkGroup = inkGroup;
+    group.userData.warpLinesGroup = warpLinesGroup;
+    group.userData.warpLines = warpLines;
     group.userData.voidCore = voidCore;
     group.userData.lightStreaks = lightStreaks;
 
@@ -1256,27 +1307,25 @@ class GameScene3D {
     return group;
   }
 
+  _setDomainBgColor(hex) {
+    if (!this.scene) return;
+    if (this.scene.background && !this.scene.background.isTexture && typeof this.scene.background.setHex === 'function') {
+      this.scene.background.setHex(hex);
+    } else {
+      this.scene.background = new THREE.Color(hex);
+    }
+  }
+
   setInfiniteVoidDomain(active, centerX = 0) {
     this.domainVoidActive = !!active;
     if (active) {
+      this.domainProgress = 0;
       this.preloadInfiniteVoidBackdrop();
       const voidGroup = this.buildInfiniteVoidDomain();
       if (this.arenaGroup) this.arenaGroup.visible = false;
       voidGroup.visible = true;
       voidGroup.position.x = (centerX || 0) * 0.25;
-      if (this.scene) {
-        if (this.domainBgTex) {
-          this.scene.background = this.domainBgTex;
-        } else if (this.scene.background && !this.scene.background.isTexture && typeof this.scene.background.setHex === 'function') {
-          this.scene.background.setHex(0x010209);
-        } else {
-          this.scene.background = new THREE.Color(0x010209);
-        }
-      }
-      if (this.scene && this.scene.fog) {
-        if (this.scene.fog.color && typeof this.scene.fog.color.setHex === 'function') this.scene.fog.color.setHex(0x040718);
-        this.scene.fog.density = 0.002;
-      }
+      this.updateInfiniteVoidDomain(0, 0);
     } else {
       if (this.domainVoidGroup) this.domainVoidGroup.visible = false;
       if (this.arenaGroup) this.arenaGroup.visible = true;
@@ -1284,17 +1333,79 @@ class GameScene3D {
       const bgHex = arena === 'field' ? 0x4ea8ee : (arena === 'festive' ? 0x160b2e : 0x0b0518);
       const fogHex = arena === 'field' ? 0x7cc4f8 : bgHex;
       const fogDensity = arena === 'field' ? 0.0075 : (arena === 'festive' ? 0.018 : 0.015);
-      if (this.scene) {
-        if (this.scene.background && !this.scene.background.isTexture && typeof this.scene.background.setHex === 'function') {
-          this.scene.background.setHex(bgHex);
-        } else {
-          this.scene.background = new THREE.Color(bgHex);
-        }
-      }
+      this._setDomainBgColor(bgHex);
       if (this.scene && this.scene.fog) {
         if (this.scene.fog.color && typeof this.scene.fog.color.setHex === 'function') this.scene.fog.color.setHex(fogHex);
         this.scene.fog.density = fogDensity;
       }
+    }
+  }
+
+  /**
+   * Orchestrates the 4-beat JJK-style Domain Expansion opening transition:
+   *   1. Stark whiteout flash (0..0.14)
+   *   2. Expanding black ink rift blooming behind caster (0.14..0.34)
+   *   3. Racing pink/violet/white warp speedlines across dark void (0.34..0.72)
+   *   4. White horizon flash -> final Black-Hole Infinite Void artwork (0.72..1.0+)
+   */
+  updateInfiniteVoidDomain(progress = 1.0, delta = 1 / 60) {
+    if (!this.domainVoidActive || !this.domainVoidGroup) return;
+    this.domainProgress = progress;
+    this._voidAnimTime = (this._voidAnimTime || 0) + delta;
+    const ud = this.domainVoidGroup.userData;
+
+    const showInk = progress >= 0.14 && progress < 0.34;
+    const showWarp = progress >= 0.32 && progress < 0.72;
+    const showVoidFinal = progress >= 0.78;
+
+    if (ud.inkGroup) {
+      ud.inkGroup.visible = showInk;
+      if (showInk) {
+        const inkT = Math.min(1, Math.max(0, (progress - 0.14) / 0.20));
+        const sc = 0.25 + Math.pow(inkT, 1.55) * 14.5;
+        if (ud.inkGroup.scale && typeof ud.inkGroup.scale.setScalar === 'function') ud.inkGroup.scale.setScalar(sc);
+        ud.inkGroup.rotation.z += delta * 2.8;
+      }
+    }
+
+    if (ud.warpLinesGroup) {
+      ud.warpLinesGroup.visible = showWarp;
+      if (showWarp && ud.warpLines) {
+        ud.warpLines.forEach((ln, idx) => {
+          const r = ln.userData.baseDist + ((this._voidAnimTime * ln.userData.speed + idx * 0.45) % 14.5);
+          ln.position.x = Math.cos(ln.userData.ang) * r;
+          ln.position.y = Math.sin(ln.userData.ang) * r;
+        });
+      }
+    }
+
+    if (ud.voidCore) ud.voidCore.visible = showVoidFinal;
+    if (ud.floor && ud.floor.material) {
+      ud.floor.material.opacity = showVoidFinal ? 0.42 : (progress >= 0.30 ? 0.78 : 0.0);
+    }
+    if (ud.floorRings) {
+      ud.floorRings.forEach((r) => { r.visible = progress >= 0.30; });
+    }
+
+    if (progress < 0.30) {
+      this._setDomainBgColor(0xfaf8ff);
+    } else if (progress < 0.72) {
+      this._setDomainBgColor(0x03000a);
+    } else if (progress < 0.78) {
+      this._setDomainBgColor(0xf2f7ff);
+    } else {
+      if (this.domainBgTex && this.scene) {
+        this.scene.background = this.domainBgTex;
+      } else {
+        this._setDomainBgColor(0x010209);
+      }
+    }
+
+    if (this.scene && this.scene.fog) {
+      if (this.scene.fog.color && typeof this.scene.fog.color.setHex === 'function') {
+        this.scene.fog.color.setHex(progress < 0.30 ? 0xfaf8ff : 0x040718);
+      }
+      this.scene.fog.density = progress < 0.78 ? 0.004 : 0.002;
     }
   }
 

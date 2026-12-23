@@ -978,16 +978,22 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(pbrScene.fieldProps, null, 'Playing Field props must clear when switching back to Festive Rotunda');
   assert.ok(pbrScene.diyas.length === 14, 'Festive Rotunda must rebuild perimeter diyas');
 
-  // Verify Gojo Infinite Void Domain Expansion toggles cleanly on pbrScene with uploaded backdrop and restores active arena
+  // Verify Gojo Infinite Void 4-stage Domain Expansion opening transitions -> uploaded backdrop -> clean arena restore
   const domainBgStat = fs.statSync(path.join(root, 'assets/backgrounds/fuzan_domain.jpg'));
   assert.ok(domainBgStat.size > 50000, 'fuzan_domain.jpg must exist cleanly');
   pbrScene.domainBgTex = { isTexture: true };
   pbrScene.setArena('field');
   pbrScene.setInfiniteVoidDomain(true, 1.5);
   assert.equal(pbrScene.domainVoidActive, true, 'Infinite Void domain must mark active');
-  assert.equal(pbrScene.scene.background.isTexture, true, 'Infinite Void must apply uploaded artwork texture to scene.background');
-  assert.equal(pbrScene.domainVoidGroup.visible, true, 'Infinite Void floor/streaks group must be visible');
   assert.equal(pbrScene.arenaGroup.visible, false, 'Regular arena must hide during Infinite Void domain');
+  pbrScene.updateInfiniteVoidDomain(0.05, 0.016); // Stage 1: stark whiteout
+  assert.equal(pbrScene.domainVoidGroup.userData.inkGroup.visible, false);
+  pbrScene.updateInfiniteVoidDomain(0.24, 0.016); // Stage 2: expanding black ink rift
+  assert.equal(pbrScene.domainVoidGroup.userData.inkGroup.visible, true, 'Stage 2 must expand ink void behind caster');
+  pbrScene.updateInfiniteVoidDomain(0.50, 0.016); // Stage 3: pink/violet/white warp speedlines
+  assert.equal(pbrScene.domainVoidGroup.userData.warpLinesGroup.visible, true, 'Stage 3 must stream warp speedlines across dark void');
+  pbrScene.updateInfiniteVoidDomain(0.90, 0.016); // Stage 4: Infinite Void Black-Hole artwork
+  assert.equal(pbrScene.scene.background.isTexture, true, 'Stage 4 must apply uploaded artwork texture to scene.background');
   pbrScene.setInfiniteVoidDomain(false);
   assert.equal(pbrScene.domainVoidGroup.visible, false, 'Infinite Void must hide on domain exit');
   assert.equal(pbrScene.arenaGroup.visible, true, 'Regular arena must restore after domain exit');

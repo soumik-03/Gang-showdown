@@ -1101,6 +1101,9 @@ class SuperAttackManager {
   }
 
   updateImposterBrahminCharge(run, delta, progress) {
+    if (this.game && this.game.scene3D && typeof this.game.scene3D.updateInfiniteVoidDomain === 'function') {
+      this.game.scene3D.updateInfiniteVoidDomain(run.released ? 1.0 : progress, delta);
+    }
     const ox = run.owner.pos ? run.owner.pos.x : 0;
     const oy = run.owner.pos ? run.owner.pos.y : 0;
     if (run.effect) {
