@@ -56,7 +56,9 @@ class GameScene3D {
     this.discoProps = null;
     this.fieldProps = null;
     this.currentArena = 'disco';
+    this.domainBgTex = null;
     this.baseLighting = { ambient: 0.26, main: 1.08, hemi: 0.56 };
+    this.preloadInfiniteVoidBackdrop();
 
     this.arenaGroup = new THREE.Group();
     this.scene.add(this.arenaGroup);
@@ -1185,15 +1187,29 @@ class GameScene3D {
     }
   }
 
+  preloadInfiniteVoidBackdrop() {
+    if (this.domainBgTex || typeof THREE === 'undefined' || typeof THREE.TextureLoader !== 'function') return null;
+    const loader = new THREE.TextureLoader();
+    loader.load('assets/backgrounds/fuzan_domain.jpg?v=1.0', (tex) => {
+      if (!tex) return;
+      if (typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
+      this.domainBgTex = tex;
+      if (this.domainVoidActive && this.scene) {
+        this.scene.background = tex;
+      }
+    });
+    return null;
+  }
+
   buildInfiniteVoidDomain() {
     if (this.domainVoidGroup) return this.domainVoidGroup;
     const group = new THREE.Group();
     group.visible = false;
 
-    // 1) Obsidian Infinite Void floor plane + glowing cyan-indigo cosmic rim
+    // 1) Semi-translucent dark cosmic mirror floor so galaxies in fuzan_domain.jpg shimmer beneath their feet
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(52, 30),
-      new THREE.MeshBasicMaterial({ color: 0x030512 })
+      new THREE.MeshBasicMaterial({ color: 0x040718, transparent: true, opacity: 0.42 })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.015;
@@ -1202,60 +1218,28 @@ class GameScene3D {
     [4.5, 8.2, 12.5].forEach((r, idx) => {
       const floorRing = new THREE.Mesh(
         new THREE.TorusGeometry(r, 0.035, 6, 48),
-        new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x38bdf8 : 0x6366f1, transparent: true, opacity: 0.48 - idx * 0.1, blending: THREE.AdditiveBlending })
+        new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x38bdf8 : 0x818cf8, transparent: true, opacity: 0.52 - idx * 0.1, blending: THREE.AdditiveBlending })
       );
       floorRing.rotation.x = Math.PI / 2;
       floorRing.position.y = 0.03;
       group.add(floorRing);
     });
 
-    // 2) Gojo Satoru Event Horizon Black Hole Core + Blinding White/Cyan Accretion Halo (center-back)
+    // 2) Subtle outer cosmic starlight streaks along the arena perimeter (never covering central black-hole eye art!)
     const voidCore = new THREE.Group();
-    voidCore.position.set(0, 4.2, -11.5);
+    voidCore.position.set(0, 4.2, -10.5);
 
-    const blackSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(2.35, 28, 22),
-      new THREE.MeshBasicMaterial({ color: 0x000000 })
-    );
-    const whiteRing = new THREE.Mesh(
-      new THREE.TorusGeometry(2.58, 0.14, 10, 48),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending })
-    );
-    const cyanRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.25, 0.16, 10, 48),
-      new THREE.MeshBasicMaterial({ color: 0x38e8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
-    );
-    const indigoRing = new THREE.Mesh(
-      new THREE.TorusGeometry(4.45, 0.11, 8, 48),
-      new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
-    );
-    voidCore.add(blackSphere, whiteRing, cyanRing, indigoRing);
-
-    // Tilted Orbital Information Light Loops around the Black Hole
-    const orbitLoops = [];
-    [0.52, -0.58, 1.05].forEach((tilt, idx) => {
-      const loop = new THREE.Mesh(
-        new THREE.TorusGeometry(4.1 + idx * 1.15, 0.055, 6, 48),
-        new THREE.MeshBasicMaterial({ color: idx === 1 ? 0xe0f2fe : 0x38bdf8, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
-      );
-      loop.rotation.x = tilt;
-      loop.rotation.y = tilt * 0.7;
-      voidCore.add(loop);
-      orbitLoops.push(loop);
-    });
-
-    // 26 Radiating Infinite Void Starlight Beams & Motion Streaks shooting outward from the Void
     const lightStreaks = [];
-    for (let i = 0; i < 26; i++) {
-      const ang = (i / 26) * Math.PI * 2;
-      const dist = 4.6 + (i % 4) * 2.1;
-      const len = 2.6 + (i % 3) * 1.8;
-      const col = i % 3 === 0 ? 0xffffff : (i % 3 === 1 ? 0x38e8ff : 0x818cf8);
+    for (let i = 0; i < 18; i++) {
+      const ang = (i / 18) * Math.PI * 2;
+      const dist = 6.8 + (i % 3) * 2.2;
+      const len = 1.8 + (i % 3) * 1.2;
+      const col = i % 3 === 0 ? 0xffffff : (i % 3 === 1 ? 0x7de8ff : 0x818cf8);
       const streak = new THREE.Mesh(
-        new THREE.BoxGeometry(0.055, len, 0.055),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+        new THREE.BoxGeometry(0.04, len, 0.04),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending })
       );
-      streak.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, (i % 2 === 0 ? 1.2 : -0.8));
+      streak.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.4);
       streak.rotation.z = ang - Math.PI / 2;
       streak.userData.ang = ang;
       streak.userData.baseDist = dist;
@@ -1263,26 +1247,8 @@ class GameScene3D {
       lightStreaks.push(streak);
     }
 
-    // 64 Cosmic Starlight Points scattered across the Infinite Sky
-    for (let i = 0; i < 64; i++) {
-      const th = (i * 2.39996) % (Math.PI * 2);
-      const ph = 0.25 + ((i * 7) % 19) * 0.085;
-      const r = 13.5 + (i % 5) * 1.8;
-      const starCol = i % 4 === 0 ? 0xffffff : (i % 2 === 0 ? 0x7de8ff : 0x818cf8);
-      const star = new THREE.Mesh(
-        new THREE.SphereGeometry(0.065 + (i % 3) * 0.035, 6, 5),
-        new THREE.MeshBasicMaterial({ color: starCol, transparent: true, opacity: 0.88 })
-      );
-      star.position.set(Math.cos(th) * r, 0.8 + Math.sin(ph) * r * 0.68, -3.5 - Math.abs(Math.sin(th)) * 10.5);
-      group.add(star);
-    }
-
     group.add(voidCore);
     group.userData.voidCore = voidCore;
-    group.userData.whiteRing = whiteRing;
-    group.userData.cyanRing = cyanRing;
-    group.userData.indigoRing = indigoRing;
-    group.userData.orbitLoops = orbitLoops;
     group.userData.lightStreaks = lightStreaks;
 
     this.scene.add(group);
@@ -1293,18 +1259,23 @@ class GameScene3D {
   setInfiniteVoidDomain(active, centerX = 0) {
     this.domainVoidActive = !!active;
     if (active) {
+      this.preloadInfiniteVoidBackdrop();
       const voidGroup = this.buildInfiniteVoidDomain();
       if (this.arenaGroup) this.arenaGroup.visible = false;
       voidGroup.visible = true;
-      voidGroup.position.x = (centerX || 0) * 0.35;
-      if (this.scene && this.scene.background && typeof this.scene.background.setHex === 'function') {
-        this.scene.background.setHex(0x010209);
-      } else if (this.scene) {
-        this.scene.background = new THREE.Color(0x010209);
+      voidGroup.position.x = (centerX || 0) * 0.25;
+      if (this.scene) {
+        if (this.domainBgTex) {
+          this.scene.background = this.domainBgTex;
+        } else if (this.scene.background && !this.scene.background.isTexture && typeof this.scene.background.setHex === 'function') {
+          this.scene.background.setHex(0x010209);
+        } else {
+          this.scene.background = new THREE.Color(0x010209);
+        }
       }
       if (this.scene && this.scene.fog) {
-        if (this.scene.fog.color && typeof this.scene.fog.color.setHex === 'function') this.scene.fog.color.setHex(0x010209);
-        this.scene.fog.density = 0.010;
+        if (this.scene.fog.color && typeof this.scene.fog.color.setHex === 'function') this.scene.fog.color.setHex(0x040718);
+        this.scene.fog.density = 0.002;
       }
     } else {
       if (this.domainVoidGroup) this.domainVoidGroup.visible = false;
@@ -1313,10 +1284,12 @@ class GameScene3D {
       const bgHex = arena === 'field' ? 0x4ea8ee : (arena === 'festive' ? 0x160b2e : 0x0b0518);
       const fogHex = arena === 'field' ? 0x7cc4f8 : bgHex;
       const fogDensity = arena === 'field' ? 0.0075 : (arena === 'festive' ? 0.018 : 0.015);
-      if (this.scene && this.scene.background && typeof this.scene.background.setHex === 'function') {
-        this.scene.background.setHex(bgHex);
-      } else if (this.scene) {
-        this.scene.background = new THREE.Color(bgHex);
+      if (this.scene) {
+        if (this.scene.background && !this.scene.background.isTexture && typeof this.scene.background.setHex === 'function') {
+          this.scene.background.setHex(bgHex);
+        } else {
+          this.scene.background = new THREE.Color(bgHex);
+        }
       }
       if (this.scene && this.scene.fog) {
         if (this.scene.fog.color && typeof this.scene.fog.color.setHex === 'function') this.scene.fog.color.setHex(fogHex);

@@ -978,15 +978,20 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(pbrScene.fieldProps, null, 'Playing Field props must clear when switching back to Festive Rotunda');
   assert.ok(pbrScene.diyas.length === 14, 'Festive Rotunda must rebuild perimeter diyas');
 
-  // Verify Gojo Infinite Void Domain Expansion toggles cleanly on pbrScene and restores active arena
+  // Verify Gojo Infinite Void Domain Expansion toggles cleanly on pbrScene with uploaded backdrop and restores active arena
+  const domainBgStat = fs.statSync(path.join(root, 'assets/backgrounds/fuzan_domain.jpg'));
+  assert.ok(domainBgStat.size > 50000, 'fuzan_domain.jpg must exist cleanly');
+  pbrScene.domainBgTex = { isTexture: true };
   pbrScene.setArena('field');
   pbrScene.setInfiniteVoidDomain(true, 1.5);
   assert.equal(pbrScene.domainVoidActive, true, 'Infinite Void domain must mark active');
-  assert.equal(pbrScene.domainVoidGroup.visible, true, 'Infinite Void event horizon group must be visible');
+  assert.equal(pbrScene.scene.background.isTexture, true, 'Infinite Void must apply uploaded artwork texture to scene.background');
+  assert.equal(pbrScene.domainVoidGroup.visible, true, 'Infinite Void floor/streaks group must be visible');
   assert.equal(pbrScene.arenaGroup.visible, false, 'Regular arena must hide during Infinite Void domain');
   pbrScene.setInfiniteVoidDomain(false);
   assert.equal(pbrScene.domainVoidGroup.visible, false, 'Infinite Void must hide on domain exit');
   assert.equal(pbrScene.arenaGroup.visible, true, 'Regular arena must restore after domain exit');
+  assert.ok(!pbrScene.scene.background.isTexture, 'scene.background must restore to Color after Infinite Void ends');
 
   // Verify pooled fighter energyLight activates on charge and decays cleanly toward 0
   const lightScene = {
