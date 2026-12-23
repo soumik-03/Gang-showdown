@@ -76,6 +76,15 @@ class SuperAttackManager {
         this.dispose(run.slashBurst);
       }
     });
+    this.register('skin_roulette', {
+      start: run => this.createSkinRouletteCharge(run),
+      update: (run, delta, progress) => this.updateSkinRouletteCharge(run, delta, progress),
+      release: run => this.releaseSkinRoulette(run),
+      cleanup: run => {
+        this.dispose(run.effect);
+        this.dispose(run.finisherVfx);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -1734,6 +1743,315 @@ class SuperAttackManager {
       this.game.scene3D.spawn3DHitSparks(hitPos, 0xfaf5ff, 18);
       this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xc084fc, blocked ? 'SHUTTER BLOCKED!' : (move.impactLabel || 'CAUGHT IN 4K!! 📸🌙'));
       this.game.scene3D.triggerShake(blocked ? 0.34 : 0.86);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  buildMiniValorantGun(bodyHex, accentHex, glowHex) {
+    const gun = new THREE.Group();
+    const BoxGeo = THREE.BoxGeometry || THREE.CylinderGeometry;
+    const bMat = new THREE.MeshBasicMaterial({ color: bodyHex });
+    const aMat = new THREE.MeshBasicMaterial({ color: accentHex });
+    const gMat = new THREE.MeshBasicMaterial({ color: glowHex });
+    const rec = new THREE.Mesh(new BoxGeo(0.46, 0.14, 0.08), bMat);
+    const stock = new THREE.Mesh(new BoxGeo(0.22, 0.11, 0.07), aMat);
+    stock.position.set(-0.28, -0.02, 0);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 6), aMat);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(0.36, 0.02, 0);
+    const mag = new THREE.Mesh(new BoxGeo(0.09, 0.22, 0.06), gMat);
+    mag.position.set(0.06, -0.14, 0);
+    mag.rotation.z = 0.25;
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), gMat);
+    tip.position.set(0.54, 0.02, 0);
+    gun.add(rec, stock, barrel, mag, tip);
+    return gun;
+  }
+
+  createSkinRouletteCharge(run) {
+    const pool = [
+      { id: 'spectral_purple', shortName: 'SPECTRAL PURPLE', title: 'SPECTRAL PURPLE VANDAL', mainColor: 0xa855f7, accentColor: 0xd8b4fe, gunBody: 0x241738, reaction: 'roulette_spectral', impactLabel: 'SPECTRAL VORTEX!! 💜🌀' },
+      { id: 'fiery_dragon', shortName: 'FIERY DRAGON', title: 'ELDERFLAME DRAGON', mainColor: 0xff5a14, accentColor: 0xff2200, gunBody: 0x2a0f0a, reaction: 'roulette_dragon', impactLabel: 'ELDERFLAME BLAST!! 🔥🐉' },
+      { id: 'white_gold', shortName: 'WHITE-GOLD PRIME', title: 'PRIME WHITE-AND-GOLD', mainColor: 0xfacc15, accentColor: 0xf8fafc, gunBody: 0xf8fafc, reaction: 'roulette_gold', impactLabel: 'PRIME EXECUTION!! ✨👑' },
+      { id: 'cyberpunk', shortName: 'CYBERPUNK GLITCH', title: 'GLITCHPOP CYBERPUNK', mainColor: 0x06b6d4, accentColor: 0xec4899, gunBody: 0x162436, reaction: 'roulette_cyber', impactLabel: 'GLITCHPOP FINISH!! ⚡👾' }
+    ];
+    const forcedId = run.owner && run.owner.nextRouletteSkin;
+    const pickedIdx = forcedId
+      ? Math.max(0, pool.findIndex(s => s.id === forcedId))
+      : Math.floor(Math.random() * pool.length);
+    run.pickedIdx = pickedIdx;
+    run.pickedSkin = pool[pickedIdx];
+    run.lockedIn = false;
+
+    const wheelGroup = new THREE.Group();
+    const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
+    const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
+    const facing = (run.owner && run.owner.facing) || 1;
+    wheelGroup.position.set(ox + facing * 1.28, oy + 1.56, 0.45);
+    wheelGroup.scale.setScalar(0.84);
+
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.055, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+    );
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.036, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    wheelGroup.add(outerRing, innerRing);
+
+    const spinner = new THREE.Group();
+    const gunSlots = [];
+    pool.forEach((skin, idx) => {
+      const ang = (idx / pool.length) * Math.PI * 2;
+      const slot = new THREE.Group();
+      const rad = 0.78;
+      slot.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0.04);
+
+      const badgeRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.035, 6, 20),
+        new THREE.MeshBasicMaterial({ color: skin.mainColor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+      );
+      slot.add(badgeRing);
+
+      const gunModel = this.buildMiniValorantGun(skin.gunBody, skin.mainColor, skin.accentColor);
+      gunModel.scale.setScalar(0.56);
+      slot.add(gunModel);
+
+      const spoke = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.018, 0.68, 4),
+        new THREE.MeshBasicMaterial({ color: skin.accentColor, transparent: true, opacity: 0.65 })
+      );
+      const midAng = ang + Math.PI / 4;
+      spoke.position.set(Math.cos(midAng) * 0.76, Math.sin(midAng) * 0.76, 0);
+      spoke.rotation.z = midAng - Math.PI / 2;
+      spinner.add(spoke);
+
+      spinner.add(slot);
+      gunSlots.push(slot);
+    });
+    wheelGroup.add(spinner);
+
+    const reticleGroup = new THREE.Group();
+    reticleGroup.position.set(0, 0, 0.16);
+    const lockMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+    const cornerGroups = [];
+    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sy]) => {
+      const cg = new THREE.Group();
+      const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 4), lockMat);
+      hBar.rotation.z = Math.PI / 2; hBar.position.set(-sx * 0.12, 0, 0);
+      const vBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 4), lockMat);
+      vBar.position.set(0, -sy * 0.12, 0);
+      cg.add(hBar, vBar);
+      cg.position.set(sx * 0.52, sy * 0.36, 0);
+      cg.userData = { sx, sy };
+      reticleGroup.add(cg);
+      cornerGroups.push(cg);
+    });
+    wheelGroup.add(reticleGroup);
+
+    wheelGroup.userData = { outerRing, innerRing, spinner, gunSlots, reticleGroup, cornerGroups, lockMat };
+    this.game.scene3D.scene.add(wheelGroup);
+    run.effect = wheelGroup;
+  }
+
+  updateSkinRouletteCharge(run, delta, progress) {
+    const ox = run.owner && run.owner.pos ? run.owner.pos.x : 0;
+    const oy = run.owner && run.owner.pos ? run.owner.pos.y : 0;
+    const facing = (run.owner && run.owner.facing) || 1;
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + facing * 3;
+    const picked = run.pickedSkin;
+
+    if (run.effect) {
+      const ud = run.effect.userData;
+      run.effect.position.set(ox + facing * 1.28, oy + 1.56, 0.45);
+      const isLockPhase = progress >= 0.54;
+
+      if (!isLockPhase) {
+        ud.spinner.rotation.z += delta * (11.5 - progress * 6.0);
+        ud.gunSlots.forEach((slot) => { slot.rotation.z = -ud.spinner.rotation.z; });
+        ud.reticleGroup.visible = false;
+      } else {
+        const targetSpin = (Math.PI / 2) - (run.pickedIdx * (Math.PI / 2));
+        ud.spinner.rotation.z += (targetSpin - ud.spinner.rotation.z) * Math.min(1, delta * 18);
+        ud.gunSlots.forEach((slot, idx) => {
+          slot.rotation.z = -ud.spinner.rotation.z;
+          const isWin = idx === run.pickedIdx;
+          if (slot.scale && slot.scale.setScalar) slot.scale.setScalar(isWin ? 1.55 : 0.65);
+        });
+        ud.reticleGroup.visible = true;
+        ud.reticleGroup.position.set(0, 0.78, 0.16);
+        const squeeze = Math.max(0.32, 0.62 - (progress - 0.54) * 0.72);
+        ud.cornerGroups.forEach((cg) => {
+          cg.position.set(cg.userData.sx * squeeze, cg.userData.sy * (squeeze * 0.68), 0);
+        });
+
+        if (!run.lockedIn && picked) {
+          run.lockedIn = true;
+          if (ud.outerRing && ud.outerRing.material && ud.outerRing.material.color && ud.outerRing.material.color.setHex) {
+            ud.outerRing.material.color.setHex(picked.mainColor);
+          }
+          if (ud.lockMat && ud.lockMat.color && ud.lockMat.color.setHex) {
+            ud.lockMat.color.setHex(picked.accentColor);
+          }
+          if (run.owner && typeof run.owner.setUbhamRouletteSkin === 'function') {
+            run.owner.setUbhamRouletteSkin(picked.id, 10.5, true);
+          }
+          if (run.owner && typeof run.owner.sayBubble === 'function') {
+            run.owner.sayBubble(`LOCKED IN: ${picked.shortName}!! 🔫🔥`, 1.9);
+          }
+          if (typeof document !== 'undefined') {
+            const shout = document.getElementById('superMoveShout');
+            if (shout) shout.textContent = `"LOCKED IN: ${picked.title}!! 🎯🔫"`;
+          }
+          this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + facing * 1.45, oy + 1.58, 0.5), picked.mainColor, 24);
+          if (typeof window !== 'undefined' && window.soundEngine) window.soundEngine.playSuperCharge();
+        }
+      }
+
+      if (run.released) {
+        const postT = Math.max(0, run.elapsed - run.sequence.charge);
+        run.effect.scale.setScalar(Math.max(0.04, 1.0 - postT * 3.8));
+      } else if (Math.random() < delta * 14 && picked) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + facing * 0.4, oy + 1.45, 0.3), picked.mainColor, 2);
+      }
+    }
+
+    if (run.finisherVfx) {
+      const ft = Math.max(0, run.elapsed - run.sequence.charge);
+      const vud = run.finisherVfx.userData;
+      if (vud.vortexGroup) {
+        vud.vortexGroup.rotation.z -= delta * 7.5;
+        vud.vortexGroup.scale.setScalar(0.85 + Math.min(0.65, ft * 1.8));
+      }
+      if (vud.beamGroup) {
+        const pulse = 0.85 + Math.sin(ft * 28) * 0.22;
+        vud.beamGroup.scale.set(1, pulse, pulse);
+      }
+      if (vud.shards) {
+        vud.shards.forEach((sh) => {
+          sh.rotation.z += delta * 6.5;
+          sh.position.x += Math.cos(sh.userData.ang) * delta * 3.2;
+          sh.position.y += Math.sin(sh.userData.ang) * delta * 3.2;
+        });
+      }
+      if (Math.random() < delta * 18 && picked) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(oppX, (run.opponent.pos ? run.opponent.pos.y : 0) + 1.35, 0.25), picked.accentColor, 3);
+      }
+    }
+  }
+
+  releaseSkinRoulette(run) {
+    const { definition: move, opponent, owner } = run;
+    const picked = run.pickedSkin || { id: 'spectral_purple', mainColor: 0xa855f7, accentColor: 0xd8b4fe, reaction: 'roulette_spectral', impactLabel: 'SPECTRAL VORTEX!! 💜🌀' };
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const facing = owner.facing || (opponent && opponent.pos && opponent.pos.x >= ownerX ? 1 : -1);
+    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + facing * 4.0;
+    const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
+
+    if (owner && typeof owner.setUbhamRouletteSkin === 'function') {
+      owner.setUbhamRouletteSkin(picked.id, 10.5, true);
+    }
+
+    const finisher = new THREE.Group();
+    const startX = ownerX + facing * 1.05;
+    const span = Math.max(2.6, Math.abs(oppX - startX) + 0.6);
+
+    const beamGroup = new THREE.Group();
+    beamGroup.position.set(startX + facing * (span * 0.5), oppY + 1.38, 0.22);
+
+    const beamMat = new THREE.MeshBasicMaterial({ color: picked.mainColor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+    const coreMat = new THREE.MeshBasicMaterial({ color: picked.accentColor, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending });
+
+    const outerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, span, 12), beamMat);
+    outerBeam.rotation.z = Math.PI / 2;
+    const innerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, span, 10), coreMat);
+    innerBeam.rotation.z = Math.PI / 2;
+    beamGroup.add(outerBeam, innerBeam);
+
+    if (picked.id === 'cyberpunk') {
+      const neonTwin = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, span, 8), new THREE.MeshBasicMaterial({ color: 0xec4899, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending }));
+      neonTwin.rotation.z = Math.PI / 2;
+      neonTwin.position.y = 0.22;
+      beamGroup.add(neonTwin);
+    }
+    finisher.add(beamGroup);
+
+    const vortexGroup = new THREE.Group();
+    vortexGroup.position.set(oppX, oppY + 1.38, 0.25);
+
+    const ringSpecs = picked.id === 'spectral_purple'
+      ? [
+          { r: 1.55, tube: 0.11, col: 0x7e22ce, rx: 0.25, ry: 0.25 },
+          { r: 1.18, tube: 0.09, col: 0xa855f7, rx: -0.2, ry: 0.35 },
+          { r: 0.78, tube: 0.08, col: 0xe879f9, rx: 0.15, ry: -0.3 }
+        ]
+      : picked.id === 'fiery_dragon'
+      ? [
+          { r: 1.48, tube: 0.12, col: 0xd92600, rx: 0.4, ry: 0.2 },
+          { r: 1.05, tube: 0.10, col: 0xff5a14, rx: -0.35, ry: 0.15 },
+          { r: 0.68, tube: 0.07, col: 0xfef08a, rx: 0.1, ry: -0.25 }
+        ]
+      : picked.id === 'white_gold'
+      ? [
+          { r: 1.52, tube: 0.075, col: 0xfacc15, rx: 0.08, ry: 0.1 },
+          { r: 1.12, tube: 0.065, col: 0xf8fafc, rx: -0.1, ry: 0.2 },
+          { r: 0.72, tube: 0.055, col: 0xfde047, rx: 0.25, ry: -0.1 }
+        ]
+      : [
+          { r: 1.42, tube: 0.08, col: 0x06b6d4, rx: 0.3, ry: -0.2 },
+          { r: 1.02, tube: 0.075, col: 0xec4899, rx: -0.25, ry: 0.3 },
+          { r: 0.64, tube: 0.06, col: 0xf8fafc, rx: 0.1, ry: 0.15 }
+        ];
+
+    ringSpecs.forEach((sp) => {
+      const rMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(sp.r, sp.tube, 8, 32),
+        new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending })
+      );
+      rMesh.rotation.x = sp.rx;
+      rMesh.rotation.y = sp.ry;
+      vortexGroup.add(rMesh);
+    });
+
+    const coreSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(picked.id === 'spectral_purple' ? 0.56 : 0.48, 16, 14),
+      new THREE.MeshBasicMaterial({ color: picked.id === 'spectral_purple' ? 0x1e0936 : picked.accentColor, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+    );
+    vortexGroup.add(coreSphere);
+
+    const shards = [];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const sh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.52, 5),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? picked.mainColor : picked.accentColor, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
+      );
+      sh.position.set(Math.cos(ang) * 0.55, Math.sin(ang) * 0.55, 0);
+      sh.rotation.z = ang - Math.PI / 2;
+      sh.userData.ang = ang;
+      vortexGroup.add(sh);
+      shards.push(sh);
+    }
+
+    finisher.add(vortexGroup);
+    finisher.userData = { beamGroup, vortexGroup, shards };
+    this.game.scene3D.scene.add(finisher);
+    run.finisherVfx = finisher;
+
+    const distance = Math.abs(oppX - ownerX);
+    if (distance > (move.range || 14.5)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 26) : (move.damage || 86), owner, false, false);
+    if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, picked.reaction || move.reaction || 'roulette_blast');
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 1.38, 0.25);
+      this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : picked.mainColor, blocked ? 18 : 42);
+      this.game.scene3D.spawn3DHitSparks(hitPos, picked.accentColor, 20);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : picked.mainColor, blocked ? 'SKIN BLOCKED!' : picked.impactLabel);
+      this.game.scene3D.triggerShake(blocked ? 0.36 : 0.92);
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();

@@ -929,8 +929,18 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamMeshes.Ubham_Sneakers.material.roughness, 0.55, 'Ubham sneakers must use roughness 0.55');
   assert.equal(ubhamMeshes.Ubham_Metal.material.metalness, 0.85, 'Ubham silver crescent pendant must use brushed metalness 0.85');
   assert.equal(ubhamRigged.ubhamHaoriFlaps.length, 2, 'Screenshot Ubham must bind both Haori_Flap_L/R cloth bones');
-  ubhamRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'screenshot_flash', 'idle', false, { vx: 4.5, vy: 0 });
+  assert.ok(ubhamRigged.ubhamRifleGroup && ubhamRigged.ubhamRifleParts, 'Screenshot Ubham must build 3D Valorant rifle prop');
+  ubhamRigged.updateAnimation('walk_fwd', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 4.5, vy: 0 });
   assert.ok(Math.abs(ubhamRigged.ubhamHaoriFlaps[0].rotation.z) + Math.abs(ubhamRigged.ubhamHaoriFlaps[0].rotation.x) > 0.02, 'Ubham Haori flaps must sway dynamically during movement');
+  // Verify dynamic skin swap morphs Ubham hair/Haori/gun and restores cleanly
+  ubhamRigged.updateAnimation('super_attack', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 0, vy: 0, ubhamSkinId: 'white_gold', ubhamRifle: true });
+  assert.equal(ubhamRigged.ubhamRifleGroup.visible, true, '3D Valorant rifle must appear when equipped in Skin Roulette');
+  assert.equal(ubhamMeshes.Ubham_Hair.material.emissive.value, 0xcbd5e1, 'White-Gold form must morph Ubham hair to glowing silver-white');
+  assert.equal(ubhamMeshes.Ubham_Haori_Cloth.material.emissive.value, 0xf59e0b, 'White-Gold form must morph Ubham Haori to gold-lit white');
+  assert.equal(ubhamRigged.ubhamRifleParts.accentMat.color.value, 0xfacc15, 'Rifle accent must match White-Gold Prime');
+  ubhamRigged.updateAnimation('idle', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 0, vy: 0, ubhamSkinId: null, ubhamRifle: false });
+  assert.equal(ubhamRigged.ubhamRifleGroup.visible, false, '3D rifle must hide after Skin Roulette ends');
+  assert.equal(ubhamMeshes.Ubham_Hair.material.emissiveIntensity, 0.0, 'Original Ubham black hair emissive must restore cleanly');
   assert.equal(fuzanRigged.fuzanHangerR.userData.barColor, 0x16db48, 'Right coat hanger must be green');
   assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
@@ -1202,4 +1212,31 @@ function step(actor, opponent, count, delta = 0.05) {
   manager.finish(true);
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Crescent Screenshot, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify Screenshot Ubham "THE SKIN ROULETTE!!" spins 4-skin wheel, locks in, swaps fighter skin, and fires themed finisher across all 4 skins
+for (const expectedSkin of ['spectral_purple', 'fiery_dragon', 'white_gold', 'cyberpunk']) {
+  const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
+  const manager = new Manager(game);
+  const ubham = new Fighter(scene, { id: 'ubham', name: 'Screenshot Ubham', superMove: { type: 'skin_roulette', name: 'THE SKIN ROULETTE!!', damage: 86, blockDamage: 26, range: 14.5, reaction: 'roulette_blast', cinematic: { charge: 1.0, flight: 0.7, recovery: 0.5 } } }, 0, true);
+  ubham.superMeter = 100;
+  ubham.nextRouletteSkin = expectedSkin;
+  const opp = fighter(3.2, false);
+  const hpBefore = opp.health;
+
+  assert.equal(manager.start(ubham, opp), true, `skin_roulette must start (${expectedSkin})`);
+  assert.ok(manager.active && manager.active.effect && manager.active.effect.userData.gunSlots.length === 4, 'Skin Roulette wheel must display 4 Valorant gun skins');
+  manager.update(0.3); // Stage 01 spin
+  ubham.update(opp, 0.05);
+  assert.equal(ubham.ubhamSkinId, null, 'Character skin must stay default during initial wheel spin before RNG lock-in');
+  manager.update(0.35); // Stage 02/03 lock-in (progress = 0.65 >= 0.54)
+  ubham.update(opp, 0.05);
+  assert.equal(ubham.ubhamSkinId, expectedSkin, `Stage 02/03 RNG lock-in must swap Ubham character skin to ${expectedSkin}`);
+  assert.equal(ubham.ubhamRifleActive, true, `Stage 02/03 lock-in must equip matching Valorant rifle for ${expectedSkin}`);
+  manager.update(0.45); // Stage 04 release themed finisher
+  ubham.update(opp, 0.05);
+  assert.ok(manager.active && manager.active.finisherVfx, `Stage 04 release must spawn ${expectedSkin} finisher VFX`);
+  assert.equal(opp.health, hpBefore - 86, `${expectedSkin} finisher must deal 86 unblocked damage`);
+  assert.equal(opp.state, 'knockdown', `${expectedSkin} finisher must launch opponent into knockdown`);
+  manager.finish(true);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette (all 4 skins), Sansad Showdown dramatic face close-up and ultimate lockout.');

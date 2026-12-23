@@ -536,6 +536,10 @@ class HumanoidFighter3D {
       this.buildImposterBrahminProps();
     }
 
+    if (this.charId === 'ubham') {
+      this.buildUbhamRifle();
+    }
+
     this.buildDizzyStars();
   }
 
@@ -1157,8 +1161,14 @@ class HumanoidFighter3D {
           this.fuzanHangerR.rotation.set(0.12, 0, 0.32);
           (this.joints.rightHand || this.joints.rightElbow).add(this.fuzanHangerR);
         }
+        if (this.ubhamRifleGroup && (this.joints.rightHand || this.joints.rightElbow)) {
+          this.ubhamRifleGroup.position.set(-0.04, -0.08, 0.11);
+          this.ubhamRifleGroup.rotation.set(Math.PI / 2, 0, 0);
+          (this.joints.rightHand || this.joints.rightElbow).add(this.ubhamRifleGroup);
+        }
 
         this.morphTargetMeshes = [];
+        this.ubhamMeshThemeSlots = [];
         gltf.scene.traverse((child) => {
           if (!child.isMesh) return;
           child.frustumCulled = false;
@@ -1167,6 +1177,16 @@ class HumanoidFighter3D {
           child.material = this.createPbrMaterialFromSource(child.name, child.material, !!child.isSkinnedMesh);
           if ((child.name || '').toLowerCase().includes('hair')) {
             this.gokuHairMat = child.material;
+          }
+          if (this.charId === 'ubham' && child.material) {
+            const mName = child.name || '';
+            if (mName === 'Ubham_Haori_Cloth' || mName === 'Ubham_Hair' || mName === 'Ubham_Cargo_Pants' || mName === 'Ubham_Sneakers') {
+              this.ubhamMeshThemeSlots.push({
+                name: mName,
+                material: child.material,
+                origColor: child.material.color && typeof child.material.color.getHex === 'function' ? child.material.color.getHex() : 0xffffff
+              });
+            }
           }
           if (child.morphTargetDictionary && child.morphTargetInfluences) {
             this.morphTargetMeshes.push(child);
@@ -2185,7 +2205,122 @@ class HumanoidFighter3D {
         m.material.emissiveIntensity = 0.0;
       }
     });
+    if (this.charId === 'ubham' && this.ubhamActiveSkinId) {
+      this.applyUbhamSkinTheme(this.ubhamActiveSkinId, true);
+    }
     if (this.auraLight) this.auraLight.intensity = 1.2;
+  }
+
+  buildUbhamRifle() {
+    if (typeof THREE === 'undefined') return;
+    const rifle = new THREE.Group();
+    rifle.visible = false;
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x262135, roughness: 0.35, metalness: 0.65 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.25, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xd8b4fe });
+
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.17, 0.62), bodyMat);
+    receiver.position.set(0, 0.04, 0.18);
+    rifle.add(receiver);
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.14, 0.30), bodyMat);
+    stock.position.set(0, 0.02, -0.22);
+    rifle.add(stock);
+
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.42, 8), accentMat);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.05, 0.66);
+    rifle.add(barrel);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 8), glowMat);
+    muzzle.position.set(0, 0.05, 0.88);
+    rifle.add(muzzle);
+
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.24, 0.11), accentMat);
+    mag.position.set(0, -0.14, 0.22);
+    mag.rotation.x = 0.22;
+    rifle.add(mag);
+
+    [-0.062, 0.062].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.05, 0.56), glowMat);
+      rail.position.set(rx, 0.05, 0.24);
+      rifle.add(rail);
+    });
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.16, 8), accentMat);
+    scope.rotation.x = Math.PI / 2;
+    scope.position.set(0, 0.16, 0.14);
+    rifle.add(scope);
+
+    this.ubhamRifleGroup = rifle;
+    this.ubhamRifleParts = { bodyMat, accentMat, glowMat, muzzle };
+  }
+
+  applyUbhamSkinTheme(skinId = null, force = false) {
+    if (!force && this.ubhamActiveSkinId === skinId) return;
+    this.ubhamActiveSkinId = skinId || null;
+
+    const themes = {
+      spectral_purple: {
+        clothColor: 0xd8b4fe, clothEmissive: 0x7c3aed, clothEmInt: 0.42,
+        hairColor: 0x7c3aed, hairEmissive: 0x6d28d9, hairEmInt: 0.48,
+        pantsColor: 0x2a1e3d, gunBody: 0x241738, gunAccent: 0x9333ea, gunGlow: 0xe879f9, aura: 0xa855f7
+      },
+      fiery_dragon: {
+        clothColor: 0xff8c42, clothEmissive: 0xe03400, clothEmInt: 0.52,
+        hairColor: 0xff5e1a, hairEmissive: 0xb91c1c, hairEmInt: 0.55,
+        pantsColor: 0x2c1412, gunBody: 0x2a0f0a, gunAccent: 0xff5a14, gunGlow: 0xfef08a, aura: 0xff5a14
+      },
+      white_gold: {
+        clothColor: 0xffffff, clothEmissive: 0xf59e0b, clothEmInt: 0.48,
+        hairColor: 0xf8fafc, hairEmissive: 0xcbd5e1, hairEmInt: 0.72,
+        pantsColor: 0x475569, gunBody: 0xf8fafc, gunAccent: 0xfacc15, gunGlow: 0xfef9c3, aura: 0xfacc15
+      },
+      cyberpunk: {
+        clothColor: 0x67e8f9, clothEmissive: 0xec4899, clothEmInt: 0.46,
+        hairColor: 0xf472b6, hairEmissive: 0x06b6d4, hairEmInt: 0.52,
+        pantsColor: 0x162436, gunBody: 0x162436, gunAccent: 0x06b6d4, gunGlow: 0xf472b6, aura: 0x22d3ee
+      }
+    };
+    const cfg = skinId ? themes[skinId] : null;
+
+    if (this.ubhamMeshThemeSlots && this.hitFlashTimer <= 0) {
+      this.ubhamMeshThemeSlots.forEach((slot) => {
+        const mat = slot.material;
+        if (!mat) return;
+        if (!cfg) {
+          if (mat.color && mat.color.setHex) mat.color.setHex(slot.origColor);
+          if (mat.emissive && mat.emissive.setHex) {
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0.0;
+          }
+        } else if (slot.name === 'Ubham_Hair') {
+          if (mat.color && mat.color.setHex) mat.color.setHex(cfg.hairColor);
+          if (mat.emissive && mat.emissive.setHex) {
+            mat.emissive.setHex(cfg.hairEmissive);
+            mat.emissiveIntensity = cfg.hairEmInt;
+          }
+        } else if (slot.name === 'Ubham_Haori_Cloth' || slot.name === 'Ubham_Sneakers') {
+          if (mat.color && mat.color.setHex) mat.color.setHex(cfg.clothColor);
+          if (mat.emissive && mat.emissive.setHex) {
+            mat.emissive.setHex(cfg.clothEmissive);
+            mat.emissiveIntensity = cfg.clothEmInt;
+          }
+        } else if (slot.name === 'Ubham_Cargo_Pants') {
+          if (mat.color && mat.color.setHex) mat.color.setHex(cfg.pantsColor);
+        }
+      });
+    }
+
+    if (this.ubhamRifleParts && cfg) {
+      const rp = this.ubhamRifleParts;
+      if (rp.bodyMat && rp.bodyMat.color && rp.bodyMat.color.setHex) rp.bodyMat.color.setHex(cfg.gunBody);
+      if (rp.accentMat && rp.accentMat.color && rp.accentMat.color.setHex) rp.accentMat.color.setHex(cfg.gunAccent);
+      if (rp.glowMat && rp.glowMat.color && rp.glowMat.color.setHex) rp.glowMat.color.setHex(cfg.gunGlow);
+    }
+    if (this.auraLight && this.auraLight.color && this.auraLight.color.setHex) {
+      this.auraLight.color.setHex(cfg ? cfg.aura : 0xa855f7);
+    }
   }
 
   /**
@@ -2265,6 +2400,13 @@ class HumanoidFighter3D {
       this.fuzanCigSmoke = activeRig.cigSmoke;
       this.fuzanHangerL = activeRig.hangerL;
       this.fuzanHangerR = activeRig.hangerR;
+    }
+    if (this.charId === 'ubham') {
+      const activeSkin = isDead ? null : ((motion && motion.ubhamSkinId) || null);
+      this.applyUbhamSkinTheme(activeSkin);
+      if (this.ubhamRifleGroup) {
+        this.ubhamRifleGroup.visible = !!(motion && motion.ubhamRifle && !isDead);
+      }
     }
     const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
     if (this.dizzyStars) {
@@ -3306,6 +3448,26 @@ class HumanoidFighter3D {
         lHip.x = -0.36; lKnee.x = 0.58; rHip.x = 0.28; rKnee.x = 0.36;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.65;
+      } else if (superType === 'skin_roulette') {
+        // Stage 01: Right palm extended summoning spinning Skin Wheel -> Stage 02/03: Two-hand equips locked Valorant rifle!
+        const locked = actionTime >= 1.32;
+        pelvisY = 1.40;
+        if (!locked) {
+          torsoRot.x = 0.06; torsoRot.y = -facing * 0.18;
+          headRot.x = -0.04; headRot.y = facing * 0.16;
+          rShoulder.x = -1.32; rShoulder.z = -0.12; rElbow.x = -0.22;
+          lShoulder.x = 0.18; lShoulder.z = -0.28; lElbow.x = -1.05;
+          leftHandMode = 'open'; rightHandMode = 'open';
+        } else {
+          mPos.y = 0.06 + Math.sin(this.animTime * 10) * 0.025;
+          torsoRot.x = 0.08; torsoRot.y = -facing * 0.10;
+          headRot.x = -0.02; headRot.y = facing * 0.10;
+          rShoulder.x = -1.24; rShoulder.z = 0.22; rElbow.x = -1.18;
+          lShoulder.x = -1.08; lShoulder.z = -0.32; lElbow.x = -1.32;
+          leftHandMode = 'fist'; rightHandMode = 'fist';
+        }
+        lHip.x = -0.28; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.34;
+        lerpSpeed = 0.62;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -3422,6 +3584,17 @@ class HumanoidFighter3D {
         lHip.x = -0.58; rHip.x = 0.38; lKnee.x = 0.72; rKnee.x = 0.28;
         leftHandMode = 'open'; rightHandMode = 'fist';
         lerpSpeed = 0.88;
+      } else if (superType === 'skin_roulette') {
+        // Stage 04: Tactical braced Valorant rifle aim firing the skin-themed finisher vortex/blast!
+        const recoil = Math.max(0, 1 - actionTime * 3.5);
+        pelvisY = 1.34; mPos.x = -facing * (0.18 * recoil);
+        torsoRot.x = 0.14 - 0.16 * recoil; torsoRot.y = -facing * 0.18;
+        headRot.x = -0.04; headRot.y = facing * 0.18;
+        rShoulder.x = -1.52 - 0.12 * recoil; rShoulder.z = 0.08; rElbow.x = -0.16;
+        lShoulder.x = -1.36; lShoulder.z = -0.26; lElbow.x = -0.82;
+        lHip.x = -0.42; rHip.x = 0.28; lKnee.x = 0.54; rKnee.x = 0.24;
+        leftHandMode = 'fist'; rightHandMode = 'fist';
+        lerpSpeed = 0.82;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -3455,9 +3628,10 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.06;
         lShoulder.x = -0.62; rShoulder.x = -0.52; lElbow.x = -1.45; rElbow.x = -1.25;
         lerpSpeed = 0.3;
-      } else if (superType === 'screenshot_flash') {
-        pelvisY = 1.42; torsoRot.x = 0.12; headRot.x = 0.05;
-        rShoulder.x = -0.52; rElbow.x = -1.35; lShoulder.x = -0.68; lElbow.x = -1.52;
+      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette') {
+        pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.04;
+        rShoulder.x = -0.82; rShoulder.z = 0.14; rElbow.x = -1.25;
+        lShoulder.x = -0.68; lShoulder.z = -0.22; lElbow.x = -1.42;
         lerpSpeed = 0.32;
       } else {
         pelvisY = 1.1; torsoRot.x = 0.28; mPos.y = -0.16;

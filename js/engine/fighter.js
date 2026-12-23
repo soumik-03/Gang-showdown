@@ -64,6 +64,10 @@ class Fighter3D {
     this.drunkQuoteTimer = 0;
     this.drunkSwagPhase = 0;
     this.dizzyTimer = 0;
+    this.ubhamSkinId = null;
+    this.ubhamSkinTimer = 0;
+    this.ubhamRifleActive = false;
+    this.nextRouletteSkin = null;
     this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
     this.deferKOForSuper = false;
@@ -382,7 +386,7 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette') return;
     const isMegaBlaster = s.type === 'mega_blaster';
     const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
@@ -477,6 +481,11 @@ class Fighter3D {
       drunk_tumble: { vx: 7.4, vy: 5.2, timer: 0.75, bubble: 'BHANG EFFECT?! 🌿😵' },
       brahmin_expose: { vx: 10.2, vy: 9.4, timer: 1.22, bubble: 'IMPOSTER CAUGHT!! 🚨🕉️' },
       screenshot_launch: { vx: 10.6, vy: 8.6, timer: 1.15, bubble: 'CAUGHT IN 4K!! 📸😭' },
+      roulette_spectral: { vx: 11.4, vy: 8.8, timer: 1.22, bubble: 'SPECTRAL VORTEX DIFF!! 💜🌀' },
+      roulette_dragon: { vx: 10.8, vy: 9.4, timer: 1.22, bubble: 'ELDERFLAME ROASTED!! 🔥🐉' },
+      roulette_gold: { vx: 11.6, vy: 8.6, timer: 1.20, bubble: 'PRIME ONE-TAPPED!! ✨👑' },
+      roulette_cyber: { vx: 10.6, vy: 8.8, timer: 1.20, bubble: 'GLITCHPOP OVERDRIVE!! ⚡👾' },
+      roulette_blast: { vx: 11.0, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     const profile = launchProfiles[reaction];
@@ -838,6 +847,14 @@ class Fighter3D {
       }
     }
     this.actionTime += delta;
+    if (this.ubhamSkinTimer > 0) {
+      this.ubhamSkinTimer -= delta;
+      if (this.ubhamSkinTimer <= 0) {
+        this.ubhamSkinTimer = 0;
+        this.ubhamSkinId = null;
+        this.ubhamRifleActive = false;
+      }
+    }
     if (this.energyLight) {
       const auraColor = (this.config.superMove && this.config.superMove.auraColor) || this.config.themeColor || '#278cff';
       if (!this.energyLightExternal) {
@@ -881,7 +898,9 @@ class Fighter3D {
         drunk: this.drunkFrenzyTimer > 0 && !this.isDead,
         drunkTimeLeft: this.drunkFrenzyTimer,
         dizzy: this.dizzyTimer > 0 && !this.isDead,
-        bellyCounter: this.bellyCounterTriggered
+        bellyCounter: this.bellyCounterTriggered,
+        ubhamSkinId: this.ubhamSkinId,
+        ubhamRifle: this.ubhamRifleActive && !this.isDead
       }
     );
     this.updateModelTransform();
@@ -1007,6 +1026,12 @@ class Fighter3D {
         }
       }
     }
+  }
+
+  setUbhamRouletteSkin(skinId, duration = 10.0, withRifle = true) {
+    this.ubhamSkinId = skinId || null;
+    this.ubhamSkinTimer = skinId ? duration : 0;
+    this.ubhamRifleActive = !!withRifle;
   }
 
   updateModelTransform() {
