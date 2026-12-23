@@ -1246,25 +1246,25 @@ class GameScene3D {
     }
     group.add(inkGroup);
 
-    // 3) Stage 3: High-Speed Neon Magenta / Violet / White Hyperspace Warp Speedlines!
+    // 3) Stage 3: Dense High-Speed Neon Magenta / Violet / White Hyperspace Warp Speedlines!
     const warpLinesGroup = new THREE.Group();
-    warpLinesGroup.position.set(0, 3.2, -7.5);
+    warpLinesGroup.position.set(0, 3.0, -6.8);
     warpLinesGroup.visible = false;
-    const warpPalette = [0xff2e93, 0xd946ef, 0x8b5cf6, 0xffffff, 0xf43f5e];
+    const warpPalette = [0xff2e93, 0xe879f9, 0xa855f7, 0xffffff, 0xf43f5e];
     const warpLines = [];
-    for (let i = 0; i < 42; i++) {
-      const ang = (i / 42) * Math.PI * 2 + (i % 3) * 0.04;
-      const dist = 0.8 + (i % 5) * 1.15;
-      const len = 3.2 + (i % 4) * 1.9;
+    for (let i = 0; i < 72; i++) {
+      const ang = (i / 72) * Math.PI * 2 + (i % 3) * 0.025;
+      const dist = 1.2 + (i % 6) * 0.85;
+      const len = 4.6 + (i % 4) * 1.8;
       const line = new THREE.Mesh(
-        new THREE.BoxGeometry(0.055 + (i % 2) * 0.035, len, 0.055),
-        new THREE.MeshBasicMaterial({ color: warpPalette[i % warpPalette.length], transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
+        new THREE.BoxGeometry(0.068 + (i % 2) * 0.035, len, 0.068),
+        new THREE.MeshBasicMaterial({ color: warpPalette[i % warpPalette.length], transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
       );
-      line.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, (i % 3) * 1.8 - 1.2);
+      line.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, (i % 3) * 1.4 - 1.0);
       line.rotation.z = ang - Math.PI / 2;
       line.userData.ang = ang;
       line.userData.baseDist = dist;
-      line.userData.speed = 18.0 + (i % 5) * 4.5;
+      line.userData.speed = 14.0 + (i % 5) * 3.2;
       warpLinesGroup.add(line);
       warpLines.push(line);
     }
@@ -1324,7 +1324,7 @@ class GameScene3D {
       const voidGroup = this.buildInfiniteVoidDomain();
       if (this.arenaGroup) this.arenaGroup.visible = false;
       voidGroup.visible = true;
-      voidGroup.position.x = (centerX || 0) * 0.25;
+      voidGroup.position.x = (centerX || 0) * 0.85;
       this.updateInfiniteVoidDomain(0, 0);
     } else {
       if (this.domainVoidGroup) this.domainVoidGroup.visible = false;
@@ -1372,7 +1372,7 @@ class GameScene3D {
       ud.warpLinesGroup.visible = showWarp;
       if (showWarp && ud.warpLines) {
         ud.warpLines.forEach((ln, idx) => {
-          const r = ln.userData.baseDist + ((this._voidAnimTime * ln.userData.speed + idx * 0.45) % 14.5);
+          const r = 1.1 + ((ln.userData.baseDist + this._voidAnimTime * ln.userData.speed + idx * 0.28) % 8.2);
           ln.position.x = Math.cos(ln.userData.ang) * r;
           ln.position.y = Math.sin(ln.userData.ang) * r;
         });
