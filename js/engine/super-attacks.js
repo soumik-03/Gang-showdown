@@ -2023,11 +2023,23 @@ class SuperAttackManager {
           this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + facing * 1.28, oy + 1.56, 0.5), picked.mainColor, 24);
           if (typeof window !== 'undefined' && window.soundEngine) window.soundEngine.playSuperCharge();
         }
+        // Smooth tactical backstep after Lock-In to open a wide rifle shootout gap
+        if (!run.released && run.owner && run.owner.pos && run.opponent && run.opponent.pos) {
+          const curGap = Math.abs(run.opponent.pos.x - run.owner.pos.x);
+          if (curGap < 5.6) {
+            const stepAmt = delta * 5.2;
+            run.owner.pos.x = Math.max(-7.8, Math.min(7.8, run.owner.pos.x - facing * stepAmt * 0.65));
+            run.opponent.pos.x = Math.max(-7.8, Math.min(7.8, run.opponent.pos.x + facing * stepAmt * 0.35));
+            if (typeof run.owner.updateModelTransform === 'function') run.owner.updateModelTransform();
+            if (typeof run.opponent.updateModelTransform === 'function') run.opponent.updateModelTransform();
+          }
+        }
       }
 
       if (run.released) {
         const postT = Math.max(0, run.elapsed - run.sequence.charge);
-        run.effect.scale.setScalar(Math.max(0.04, 1.0 - postT * 3.8));
+        run.effect.scale.setScalar(Math.max(0.01, 1.0 - postT * 6.5));
+        if (postT > 0.16) run.effect.visible = false;
       } else if (Math.random() < delta * 14 && picked) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + facing * 0.4, oy + 1.45, 0.3), picked.mainColor, 2);
       }
@@ -2046,6 +2058,15 @@ class SuperAttackManager {
       if (vud.beamGroup) {
         const pulse = 0.85 + Math.sin(ft * 28) * 0.22;
         vud.beamGroup.scale.set(1, pulse, pulse);
+      }
+      if (vud.tracers) {
+        vud.tracers.forEach((tr) => {
+          const cycle = ((ft * 4.5 + tr.userData.phase) % 1.0);
+          tr.position.x = vud.startX + vud.facing * (vud.span * cycle);
+        });
+      }
+      if (vud.muzzleFlash) {
+        vud.muzzleFlash.scale.setScalar(Math.max(0.2, 1.25 - ft * 2.2) + Math.sin(ft * 42) * 0.15);
       }
       if (vud.shards) {
         vud.shards.forEach((sh) => {
@@ -2150,9 +2171,24 @@ class SuperAttackManager {
   releaseSkinRoulette(run) {
     const { definition: move, opponent, owner } = run;
     const picked = run.pickedSkin || { id: 'reaver', mainColor: 0x9333ea, accentColor: 0xe879f9, reaction: 'roulette_reaver', impactLabel: 'REAVER FINISHER!! 💜👻' };
-    const ownerX = owner.pos ? owner.pos.x : 0;
+    let ownerX = owner.pos ? owner.pos.x : 0;
     const facing = owner.facing || (opponent && opponent.pos && opponent.pos.x >= ownerX ? 1 : -1);
-    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + facing * 4.0;
+
+    // Ensure tactical gunfire shootout separation (~5.6m) within arena bounds so shooter, rifle tracers & finisher all read clearly
+    const minShootGap = 5.6;
+    if (opponent && opponent.pos && owner.pos && Math.abs(opponent.pos.x - owner.pos.x) < minShootGap) {
+      const mid = (owner.pos.x + opponent.pos.x) * 0.5;
+      owner.pos.x = Math.max(-7.8, Math.min(7.8, mid - facing * (minShootGap * 0.52)));
+      opponent.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + facing * minShootGap));
+      if (Math.abs(opponent.pos.x - owner.pos.x) < minShootGap) {
+        owner.pos.x = Math.max(-7.8, Math.min(7.8, opponent.pos.x - facing * minShootGap));
+      }
+      ownerX = owner.pos.x;
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+      if (typeof opponent.updateModelTransform === 'function') opponent.updateModelTransform();
+    }
+
+    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + facing * minShootGap;
     const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
 
     if (owner && typeof owner.setUbhamRouletteSkin === 'function') {
@@ -2160,21 +2196,42 @@ class SuperAttackManager {
     }
 
     const finisher = new THREE.Group();
-    const startX = ownerX + facing * 1.05;
-    const span = Math.max(2.6, Math.abs(oppX - startX) + 0.6);
+    const startX = ownerX + facing * 1.45;
+    const span = Math.max(3.2, Math.abs(oppX - startX));
+
+    // Rifle Muzzle Flash + Slim Gunfire Tracer Beam spanning from barrel -> opponent
+    const muzzleFlash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 10, 8),
+      new THREE.MeshBasicMaterial({ color: picked.accentColor, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+    );
+    muzzleFlash.position.set(startX, oppY + 1.48, 0.24);
+    finisher.add(muzzleFlash);
 
     const beamGroup = new THREE.Group();
-    beamGroup.position.set(startX + facing * (span * 0.5), oppY + 1.38, 0.22);
+    beamGroup.position.set(startX + facing * (span * 0.5), oppY + 1.46, 0.22);
 
-    const beamMat = new THREE.MeshBasicMaterial({ color: picked.mainColor, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
-    const coreMat = new THREE.MeshBasicMaterial({ color: picked.accentColor, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending });
+    const beamMat = new THREE.MeshBasicMaterial({ color: picked.mainColor, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending });
+    const coreMat = new THREE.MeshBasicMaterial({ color: picked.accentColor, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
 
-    const outerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, span, 12), beamMat);
+    const outerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, span, 10), beamMat);
     outerBeam.rotation.z = Math.PI / 2;
-    const innerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, span, 10), coreMat);
+    const innerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.03, span, 8), coreMat);
     innerBeam.rotation.z = Math.PI / 2;
     beamGroup.add(outerBeam, innerBeam);
     finisher.add(beamGroup);
+
+    const tracers = [];
+    for (let t = 0; t < 4; t++) {
+      const tr = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.85, 6),
+        new THREE.MeshBasicMaterial({ color: t % 2 === 0 ? 0xffffff : picked.accentColor, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+      );
+      tr.rotation.z = Math.PI / 2;
+      tr.position.set(startX + facing * (span * (t / 4)), oppY + 1.46 + (t % 2 === 0 ? 0.06 : -0.06), 0.25);
+      tr.userData = { phase: t / 4 };
+      finisher.add(tr);
+      tracers.push(tr);
+    }
 
     const vortexGroup = new THREE.Group();
     vortexGroup.position.set(oppX, oppY + 1.38, 0.25);
@@ -2212,7 +2269,7 @@ class SuperAttackManager {
     }
 
     finisher.add(vortexGroup);
-    finisher.userData = { beamGroup, vortexGroup, monumentSpin, staticMonument: true, shards };
+    finisher.userData = { beamGroup, vortexGroup, monumentSpin, muzzleFlash, tracers, startX, facing, span, staticMonument: true, shards };
     this.game.scene3D.scene.add(finisher);
     run.finisherVfx = finisher;
 

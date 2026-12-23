@@ -1073,6 +1073,14 @@ class GameScene3D {
           this.targetCameraPos.set(faceX, heroY + 0.18, (faceZ || 0) + camDist);
           this.targetLookAt.set(faceX, heroY - 0.08, 0);
           lerpSpeed = 0.32;
+        } else if (superType === 'skin_roulette') {
+          // Frame Ubham AND the full 8-skin Valorant roulette wheel beside him cleanly
+          const wheelFocusX = faceX + facing * 0.92;
+          const wheelFocusY = (ownerPos.y || 0) + 1.82;
+          const camDist = 6.25 - progress * 0.35;
+          this.targetCameraPos.set(wheelFocusX, wheelFocusY + 0.15, (faceZ || 0.2) + camDist);
+          this.targetLookAt.set(wheelFocusX, wheelFocusY - 0.05, 0.2);
+          lerpSpeed = 0.28;
         } else {
           const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
           const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
@@ -1105,8 +1113,11 @@ class GameScene3D {
           if (cinematic.projectile && cinematic.projectile.mesh) {
             focusX = ownerPos.x * 0.35 + cinematic.projectile.mesh.position.x * 0.65;
           }
-          const releaseZ = Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
-          this.targetCameraPos.set(focusX * 0.65, targetY + 0.1, releaseZ);
+          const isRoulette = superType === 'skin_roulette';
+          const releaseZ = isRoulette
+            ? Math.max(12.2, 9.2 + Math.abs(ownerPos.x - opponentPos.x) * 0.62)
+            : Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
+          this.targetCameraPos.set(focusX * (isRoulette ? 0.88 : 0.65), targetY + 0.1, releaseZ);
           this.targetLookAt.set(focusX, midY + 1.55, 0);
 
           lerpSpeed = 0.14;

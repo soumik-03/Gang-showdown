@@ -1238,7 +1238,8 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(ubham.ubhamRifleActive, true, `Stage 02/03 lock-in must equip matching Valorant rifle for ${expectedSkin}`);
   manager.update(0.45); // Stage 04 release themed finisher
   ubham.update(opp, 0.05);
-  assert.ok(manager.active && manager.active.finisherVfx && manager.active.finisherVfx.userData.monumentSpin, `Stage 04 release must spawn ${expectedSkin} finisher monument VFX`);
+  assert.ok(Math.abs(opp.pos.x - ubham.pos.x) >= 5.5, `Stage 04 gunfire shootout must open >=5.5m separation, got ${Math.abs(opp.pos.x - ubham.pos.x)}`);
+  assert.ok(manager.active && manager.active.finisherVfx && manager.active.finisherVfx.userData.monumentSpin && manager.active.finisherVfx.userData.tracers.length === 4, `Stage 04 release must spawn ${expectedSkin} finisher monument + bullet tracers`);
   assert.equal(opp.health, hpBefore - 86, `${expectedSkin} finisher must deal 86 unblocked damage`);
   assert.equal(opp.state, 'knockdown', `${expectedSkin} finisher must launch opponent into knockdown`);
   manager.finish(true);
