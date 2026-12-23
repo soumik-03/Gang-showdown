@@ -1062,10 +1062,12 @@ function step(actor, opponent, count, delta = 0.05) {
   const amaterasuStat = fs.statSync(path.join(root, 'assets/audio/itachi_amaterasu.mp3'));
   const umangStat = fs.statSync(path.join(root, 'assets/audio/candymal_umang.mp3'));
   const fuzanAudioStat = fs.statSync(path.join(root, 'assets/audio/fuzan_domain.m4a'));
+  const ubhamAudioStat = fs.statSync(path.join(root, 'assets/audio/ubham_gun_pick.ogg'));
   assert.ok(mp3Stat.size > 10000, 'goku_kamehameha.mp3 must exist cleanly');
   assert.ok(amaterasuStat.size > 10000, 'itachi_amaterasu.mp3 must exist cleanly');
   assert.ok(umangStat.size > 10000, 'candymal_umang.mp3 must exist cleanly');
   assert.ok(fuzanAudioStat.size > 10000, 'fuzan_domain.m4a must exist cleanly');
+  assert.ok(ubhamAudioStat.size > 2000, 'ubham_gun_pick.ogg must exist cleanly');
   const played = [];
   class MockAudio {
     constructor(src) { this.src = src; this.paused = false; this.volume = 1; this.currentTime = 0; }
@@ -1083,6 +1085,8 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(played[2], 'assets/audio/candymal_umang.mp3?v=1.0', 'playUmangVati fallback must play Candy MAL voice clip');
   audioCtx.window.soundEngine.playFuzanDomain();
   assert.equal(played[3], 'assets/audio/fuzan_domain.m4a?v=1.0', 'playFuzanDomain fallback must play Fuzan Domain Expansion voice clip');
+  audioCtx.window.soundEngine.playUbhamGunPick();
+  assert.equal(played[4], 'assets/audio/ubham_gun_pick.ogg?v=1.0', 'playUbhamGunPick fallback must play Ubham gun-pick voice clip');
 
   let started = 0;
   const decodedMock = { duration: 3.0 };
@@ -1097,11 +1101,13 @@ function step(actor, opponent, count, delta = 0.05) {
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/itachi_amaterasu.mp3?v=1.0', decodedMock);
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/candymal_umang.mp3?v=1.0', decodedMock);
   audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/fuzan_domain.m4a?v=1.0', decodedMock);
+  audioCtx.window.soundEngine.decodedBuffers.set('assets/audio/ubham_gun_pick.ogg?v=1.0', decodedMock);
   audioCtx.window.soundEngine.playKamehamehaCharge();
   audioCtx.window.soundEngine.playAmaterasu();
   audioCtx.window.soundEngine.playUmangVati();
   audioCtx.window.soundEngine.playFuzanDomain();
-  assert.equal(started, 4, 'decoded Web Audio buffers must play immediately for Goku, Itachi, Candy MAL & Fuzan Domain');
+  audioCtx.window.soundEngine.playUbhamGunPick();
+  assert.equal(started, 5, 'decoded Web Audio buffers must play immediately for Goku, Itachi, Candy MAL, Fuzan Domain & Ubham Gun Pick');
 
   audioCtx.window.soundEngine.toggleMute();
   assert.equal(audioCtx.window.soundEngine.activeVoices.size, 0, 'muting soundEngine must pause/clear active voice clips');
@@ -1248,7 +1254,13 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.ok(manager.active && manager.active.finisherVfx && manager.active.finisherVfx.userData.monumentSpin && manager.active.finisherVfx.userData.tracers.length === 4, `Stage 04 release must spawn ${expectedSkin} finisher monument + bullet tracers`);
   assert.equal(opp.health, hpBefore - 86, `${expectedSkin} finisher must deal 86 unblocked damage`);
   assert.equal(opp.state, 'knockdown', `${expectedSkin} finisher must launch opponent into knockdown`);
-  manager.finish(true);
+  const projCountBefore = scene.projectiles3D.length;
+  manager.finish(false); // Normal end throws the currently held gun at the opponent!
+  assert.equal(ubham.ubhamRifleActive, false, 'In-hand rifle must be thrown once Ult finishes');
+  assert.equal(scene.projectiles3D.length, projCountBefore + 1, `Normal completion of ${expectedSkin} must hurl held Valorant rifle projectile`);
+  const thrown = scene.projectiles3D.pop();
+  assert.equal(thrown.damage, 18, 'Thrown Valorant rifle must hurt opponent for 18 damage');
+  assert.ok(thrown.spin > 5 && thrown.vel.x > 10, 'Thrown Valorant rifle must spin forward fast toward opponent');
 }
 
 // Verify Screenshot Ubham KO victory: walks up to fallen opponent and snaps smartphone photo

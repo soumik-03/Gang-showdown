@@ -2021,7 +2021,10 @@ class SuperAttackManager {
             if (shout) shout.textContent = `"LOCKED IN: ${picked.title}!! 🎯🔫"`;
           }
           this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + facing * 1.28, oy + 1.56, 0.5), picked.mainColor, 24);
-          if (typeof window !== 'undefined' && window.soundEngine) window.soundEngine.playSuperCharge();
+          if (typeof window !== 'undefined' && window.soundEngine) {
+            if (typeof window.soundEngine.playUbhamGunPick === 'function') window.soundEngine.playUbhamGunPick();
+            else window.soundEngine.playSuperCharge();
+          }
         }
         // Smooth tactical backstep after Lock-In to open a wide rifle shootout gap
         if (!run.released && run.owner && run.owner.pos && run.opponent && run.opponent.pos) {
@@ -2287,6 +2290,75 @@ class SuperAttackManager {
     }
     if (typeof window !== 'undefined' && window.soundEngine) {
       blocked ? window.soundEngine.playBlock() : window.soundEngine.playSuperHit();
+    }
+  }
+
+  spawnThrownValorantGun(run) {
+    if (!run || !run.owner || !run.opponent || !this.game || !this.game.scene3D) return;
+    const owner = run.owner;
+    const opponent = run.opponent;
+    const picked = run.pickedSkin || { id: 'reaver', shortName: 'REAVER', img: 'assets/weapons/01_Reaver_cutout.png?v=1.0', mainColor: 0x9333ea, accentColor: 0xe879f9, gunBody: 0x1e132d };
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const ownerY = owner.pos ? owner.pos.y : 0;
+    const oppX = opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 4;
+    const oppY = opponent.pos ? opponent.pos.y : 0;
+    const dir = oppX >= ownerX ? 1 : -1;
+    owner.facing = dir;
+    owner.ubhamRifleActive = false;
+
+    const projGroup = new THREE.Group();
+    const gunCore = this.buildMiniValorantGun(picked.gunBody || 0x1e132d, picked.mainColor, picked.accentColor);
+    gunCore.scale.setScalar(1.15);
+    projGroup.add(gunCore);
+
+    const tex = picked.img ? this.getWeaponCutoutTexture(picked.img) : null;
+    if (tex && typeof THREE.PlaneGeometry === 'function') {
+      const dblSide = typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2;
+      const sprite = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.55, 0.78),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.08, side: dblSide })
+      );
+      sprite.scale.x = dir;
+      sprite.position.z = 0.05;
+      projGroup.add(sprite);
+    }
+
+    const auraHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.68, 0.045, 6, 20),
+      new THREE.MeshBasicMaterial({ color: picked.mainColor, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    projGroup.add(auraHalo);
+
+    const startX = ownerX + dir * 0.95;
+    const startY = ownerY + 1.55;
+    projGroup.position.set(startX, startY, 0.25);
+    if (this.game.scene3D.scene && typeof this.game.scene3D.scene.add === 'function') {
+      this.game.scene3D.scene.add(projGroup);
+    }
+
+    const flightT = Math.max(0.22, Math.abs(oppX - startX) / 16.5);
+    const vy = Math.max(-2.5, Math.min(4.5, ((oppY + 1.32) - startY) / flightT));
+    if (Array.isArray(this.game.scene3D.projectiles3D)) {
+      this.game.scene3D.projectiles3D.push({
+        mesh: projGroup,
+        owner,
+        vel: new THREE.Vector3(dir * 16.5, vy, 0),
+        spin: 12.5,
+        damage: 18,
+        hitRadius: 1.75,
+        color: picked.mainColor,
+        hitLabel: 'GUN YEET!! 🔫💥',
+        reaction: 'roulette_blast',
+        blockable: true,
+        life: 1.25
+      });
+    }
+
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("OUT OF AMMO — CATCH THIS!! 🔫💨", 1.7);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playWhoosh === 'function') {
+      window.soundEngine.playWhoosh();
     }
   }
 
@@ -2603,7 +2675,14 @@ class SuperAttackManager {
       opponent.deferKOForSuper = false;
       opponent.pendingSuperKO = false;
     }
+    const shouldThrowGun = !interrupted && !resolvePendingKO && opponent && !opponent.isDead && run.owner && !run.owner.isDead && run.definition && run.definition.type === 'skin_roulette';
+    if (run.definition && run.definition.type === 'skin_roulette' && run.owner) {
+      run.owner.ubhamRifleActive = false;
+    }
     this.active = null;
+    if (shouldThrowGun) {
+      this.spawnThrownValorantGun(run);
+    }
     if (resolvePendingKO && typeof opponent.die === 'function') {
       opponent.die();
     }
