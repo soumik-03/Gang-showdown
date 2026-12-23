@@ -244,7 +244,7 @@ window.CHARACTERS = [
     nickname: "Valorant Skin Collector",
     tagline: "160 cm Kokushibo-dripped Valorant skin whale who spins the Skin Roulette, morphs into pulled skins & fires themed finishers.",
     avatar: "assets/avatars/ubham.svg?v=1.1",
-    modelPath: "assets/models/ubham.glb?v=1.2",
+    modelPath: "assets/models/ubham.glb?v=1.3",
     themeColor: "#9333ea",
     combat: { speed: 5.7, jumpForce: 9.7 },
     body: { type: "ubham", primary: "#74399e", secondary: "#1e1e26", hat: "#18181f", glow: "#c084fc" },
