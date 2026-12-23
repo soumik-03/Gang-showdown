@@ -481,10 +481,14 @@ class Fighter3D {
       drunk_tumble: { vx: 7.4, vy: 5.2, timer: 0.75, bubble: 'BHANG EFFECT?! 🌿😵' },
       brahmin_expose: { vx: 10.2, vy: 9.4, timer: 1.22, bubble: 'IMPOSTER CAUGHT!! 🚨🕉️' },
       screenshot_launch: { vx: 10.6, vy: 8.6, timer: 1.15, bubble: 'CAUGHT IN 4K!! 📸😭' },
-      roulette_spectral: { vx: 11.4, vy: 8.8, timer: 1.22, bubble: 'SPECTRAL VORTEX DIFF!! 💜🌀' },
-      roulette_dragon: { vx: 10.8, vy: 9.4, timer: 1.22, bubble: 'ELDERFLAME ROASTED!! 🔥🐉' },
-      roulette_gold: { vx: 11.6, vy: 8.6, timer: 1.20, bubble: 'PRIME ONE-TAPPED!! ✨👑' },
-      roulette_cyber: { vx: 10.6, vy: 8.8, timer: 1.20, bubble: 'GLITCHPOP OVERDRIVE!! ⚡👾' },
+      roulette_reaver: { vx: 11.4, vy: 8.8, timer: 1.22, bubble: 'REAVER VORTEX!! 💜👻' },
+      roulette_kuronami: { vx: 10.8, vy: 9.6, timer: 1.24, bubble: 'CAUGHT IN KURONAMI!! ⛈️⚡' },
+      roulette_blackthorn: { vx: 10.6, vy: 9.0, timer: 1.22, bubble: 'BLACKTHORN PIERCE!! 🌹🩸' },
+      roulette_mystbloom: { vx: 10.4, vy: 9.2, timer: 1.22, bubble: 'MYSTBLOOM LOTUS!! 🌸✨' },
+      roulette_ayakashi: { vx: 11.6, vy: 9.0, timer: 1.24, bubble: 'AYAKASHI CURSE!! 🦊🌕' },
+      roulette_ora: { vx: 11.0, vy: 9.4, timer: 1.22, bubble: 'ORA BASS DROP!! 🎧🔊' },
+      roulette_dolmir: { vx: 11.2, vy: 9.0, timer: 1.24, bubble: 'DOLMIR SMASHED!! 🪨💜' },
+      roulette_champions: { vx: 11.8, vy: 9.2, timer: 1.25, bubble: 'CHAMPIONS 2025 DIFF!! 🏆✨' },
       roulette_blast: { vx: 11.0, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };

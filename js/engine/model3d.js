@@ -2261,25 +2261,45 @@ class HumanoidFighter3D {
     this.ubhamActiveSkinId = skinId || null;
 
     const themes = {
-      spectral_purple: {
-        clothColor: 0xd8b4fe, clothEmissive: 0x7c3aed, clothEmInt: 0.42,
-        hairColor: 0x7c3aed, hairEmissive: 0x6d28d9, hairEmInt: 0.48,
-        pantsColor: 0x2a1e3d, gunBody: 0x241738, gunAccent: 0x9333ea, gunGlow: 0xe879f9, aura: 0xa855f7
+      reaver: {
+        clothColor: 0xd8b4fe, clothEmissive: 0x7c3aed, clothEmInt: 0.45,
+        hairColor: 0x7c3aed, hairEmissive: 0x581c87, hairEmInt: 0.50,
+        pantsColor: 0x1e132d, gunBody: 0x1e132d, gunAccent: 0x9333ea, gunGlow: 0xe879f9, aura: 0xa855f7
       },
-      fiery_dragon: {
-        clothColor: 0xff8c42, clothEmissive: 0xe03400, clothEmInt: 0.52,
-        hairColor: 0xff5e1a, hairEmissive: 0xb91c1c, hairEmInt: 0.55,
-        pantsColor: 0x2c1412, gunBody: 0x2a0f0a, gunAccent: 0xff5a14, gunGlow: 0xfef08a, aura: 0xff5a14
+      kuronami: {
+        clothColor: 0x7dd3fc, clothEmissive: 0x0284c7, clothEmInt: 0.48,
+        hairColor: 0x38bdf8, hairEmissive: 0x0c4a6e, hairEmInt: 0.52,
+        pantsColor: 0x0f1f2e, gunBody: 0x162636, gunAccent: 0x38bdf8, gunGlow: 0xe0f2fe, aura: 0x38bdf8
       },
-      white_gold: {
-        clothColor: 0xffffff, clothEmissive: 0xf59e0b, clothEmInt: 0.48,
-        hairColor: 0xf8fafc, hairEmissive: 0xcbd5e1, hairEmInt: 0.72,
-        pantsColor: 0x475569, gunBody: 0xf8fafc, gunAccent: 0xfacc15, gunGlow: 0xfef9c3, aura: 0xfacc15
+      blackthorn: {
+        clothColor: 0xfca5a5, clothEmissive: 0xb91c1c, clothEmInt: 0.50,
+        hairColor: 0xdc2626, hairEmissive: 0x7f1d1d, hairEmInt: 0.56,
+        pantsColor: 0x1a090c, gunBody: 0x1b0b0e, gunAccent: 0xdc2626, gunGlow: 0xfda4af, aura: 0xef4444
       },
-      cyberpunk: {
-        clothColor: 0x67e8f9, clothEmissive: 0xec4899, clothEmInt: 0.46,
-        hairColor: 0xf472b6, hairEmissive: 0x06b6d4, hairEmInt: 0.52,
-        pantsColor: 0x162436, gunBody: 0x162436, gunAccent: 0x06b6d4, gunGlow: 0xf472b6, aura: 0x22d3ee
+      mystbloom: {
+        clothColor: 0xfbcfe8, clothEmissive: 0xec4899, clothEmInt: 0.46,
+        hairColor: 0xf9a8d4, hairEmissive: 0xdb2777, hairEmInt: 0.52,
+        pantsColor: 0x2c1626, gunBody: 0x361b2e, gunAccent: 0xf472b6, gunGlow: 0xfef08a, aura: 0xf472b6
+      },
+      ayakashi: {
+        clothColor: 0xf8fafc, clothEmissive: 0xdc2626, clothEmInt: 0.44,
+        hairColor: 0xf1f5f9, hairEmissive: 0xef4444, hairEmInt: 0.55,
+        pantsColor: 0x161218, gunBody: 0x1a151c, gunAccent: 0xe11d48, gunGlow: 0xfca5a5, aura: 0xef4444
+      },
+      ora: {
+        clothColor: 0x86efac, clothEmissive: 0x16a34a, clothEmInt: 0.48,
+        hairColor: 0x4ade80, hairEmissive: 0x15803d, hairEmInt: 0.56,
+        pantsColor: 0x0d2116, gunBody: 0x16261d, gunAccent: 0x22c55e, gunGlow: 0xd9f99d, aura: 0x4ade80
+      },
+      dolmir: {
+        clothColor: 0xf0abfc, clothEmissive: 0xa21caf, clothEmInt: 0.48,
+        hairColor: 0xd946ef, hairEmissive: 0x701a75, hairEmInt: 0.54,
+        pantsColor: 0x24152a, gunBody: 0x291a2e, gunAccent: 0xc026d3, gunGlow: 0xf5d0fe, aura: 0xd946ef
+      },
+      champions: {
+        clothColor: 0xffffff, clothEmissive: 0xd97706, clothEmInt: 0.50,
+        hairColor: 0xfef3c7, hairEmissive: 0xf59e0b, hairEmInt: 0.65,
+        pantsColor: 0x1c1710, gunBody: 0x1a1610, gunAccent: 0xfacc15, gunGlow: 0xfef9c3, aura: 0xfacc15
       }
     };
     const cfg = skinId ? themes[skinId] : null;
