@@ -211,7 +211,7 @@ class HumanoidFighter3D {
     } else if (label.includes('skin')) {
       const isCandy = this.charId === 'candymal';
       const isFuzan = this.charId === 'fuzan';
-      const isUbham = this.charId === 'ubham';
+      const isUbham = this.charId === 'ubham' || this.charId === 'shilion';
       const isBrahmin = label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,

@@ -966,11 +966,15 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamMeshes.Ubham_Hair.material.emissiveIntensity, 0.0, 'Original Ubham black hair emissive must restore cleanly');
 
   // Verify assets/models/shilion.glb loads cleanly into 7 PBR meshes, Activa scooty, Diet Coke & Black Dog transform
-  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.0' });
+  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.2' });
   assert.equal(shilionRigged.hasSkinnedGlb, true, 'shilion must bind skinned shilion.glb skeleton');
   const shilionMeshes = {};
   shilionRigged.meshParts.forEach(m => { shilionMeshes[m.name] = m; });
-  assert.ok(shilionMeshes.Shilion_Skin && shilionMeshes.Shilion_Jacket_Cloth && shilionMeshes.Shilion_Pants_Cloth && shilionMeshes.Shilion_Shoes, 'shilion.glb must expose all 7 outfit/skin PBR meshes');
+  assert.ok(shilionMeshes.Shilion_Skin && shilionMeshes.Shilion_Jacket_Cloth && shilionMeshes.Shilion_Pants_Cloth && shilionMeshes.Shilion_Shoes && shilionMeshes.Shilion_Face_Beard && shilionMeshes.Shilion_Glasses_Frame && shilionMeshes.Shilion_Glasses_Lens, 'shilion.glb must expose all 10 outfit/skin/glasses/beard PBR meshes');
+  assert.equal(shilionMeshes.Shilion_Skin.material.roughness, 0.62, 'Shi Lion skin must use calibrated golden-tan PBR roughness 0.62');
+  assert.equal(shilionMeshes.Shilion_Face_Beard.material.roughness, 0.82, 'Shi Lion beard/mustache must use matte PBR roughness 0.82');
+  assert.equal(shilionMeshes.Shilion_Glasses_Frame.material.roughness, 0.18, 'Shi Lion geometric glasses frame must use glossy acetate PBR roughness 0.18');
+  assert.ok(shilionMeshes.Shilion_Glasses_Lens.material.transparent, 'Shi Lion glasses lenses must use clear glass PBR');
   assert.equal(shilionMeshes.Shilion_Jacket_Cloth.material.roughness, 0.85, 'Shi Lion varsity jacket cloth must use roughness 0.85');
   assert.equal(shilionMeshes.Shilion_Shoes.material.roughness, 0.55, 'Shi Lion sneakers must use roughness 0.55');
   assert.equal(shilionRigged.shilionJacketFlaps.length, 2, 'Shi Lion must bind both Jacket_Flap_L/R cloth bones');
