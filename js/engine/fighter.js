@@ -74,6 +74,10 @@ class Fighter3D {
     this.shilionScootyActive = false;
     this.shilionDietCokeActive = false;
     this.raphShakerActive = false;
+    this.fettaGooTimer = 0;
+    this.fettaVomitTimer = 0;
+    this.fettaVomitBurstCooldown = 0;
+    this.fettaPendingVomit = false;
     this.blackDogForm = false;
     this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
@@ -498,9 +502,26 @@ class Fighter3D {
       roulette_champions: { vx: 6.0, vy: 9.2, timer: 1.25, bubble: 'CHAMPIONS 2025 DIFF!! 🏆✨' },
       roulette_blast: { vx: 5.6, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
       activa_dog_crash: { vx: 9.8, vy: 9.4, timer: 1.25, bubble: 'WOOF CRASHED!! 🐕💥🛵' },
-      fetta_soak: { vx: 8.8, vy: 8.2, timer: 1.22, bubble: 'DRENCHED IN FATTA RAIN!! ☁️🥛😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
+    if (reaction === 'fetta_soak') {
+      this.vel.x = 0;
+      this.vel.y = 0;
+      this.pos.y = 0;
+      this.isGrounded = true;
+      this.isCrouching = false;
+      this.fettaGooTimer = 3.0;
+      this.fettaVomitTimer = 0;
+      this.fettaVomitBurstCooldown = 0;
+      this.fettaPendingVomit = true;
+      this.state = 'fetta_goo';
+      this.stateTimer = 0;
+      this.actionTime = 0;
+      if (!this.isDead && typeof this.sayBubble === 'function') {
+        this.sayBubble('UGH!! COVERED IN WHITE GOO!! ☁️🥛😵', 2.85);
+      }
+      return;
+    }
     const profile = launchProfiles[reaction];
     if (!profile) return;
     this.vel.x = pushDir * profile.vx;
@@ -516,13 +537,13 @@ class Fighter3D {
   }
 
   canMove() {
-    if (this.pendingSuperKO) return false;
-    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
+    if (this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0) return false;
+    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','fetta_goo','fetta_vomit','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
-    if (this.isAttackPausedBySuper || this.pendingSuperKO) return false;
-    return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
+    if (this.isAttackPausedBySuper || this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0) return false;
+    return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','fetta_goo','fetta_vomit','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   // --- AIRBORNE FLYING LAUNCH (FIGHTKARO UPPERCUT PHYSICS) ---
@@ -656,6 +677,9 @@ class Fighter3D {
     this.susanooTimer = 0;
     this.drunkFrenzyTimer = 0;
     this.dizzyTimer = 0;
+    this.fettaGooTimer = 0;
+    this.fettaVomitTimer = 0;
+    this.fettaPendingVomit = false;
     this.state = 'knockdown';
     this.stateTimer = 999;
     const isRaphKO = !!(this.config && this.config.id === 'raph');
@@ -676,6 +700,43 @@ class Fighter3D {
       this.dizzyTimer = Math.max(0, this.dizzyTimer - delta);
       if (this.isGrounded && this.canMove()) {
         this.vel.x *= 0.65;
+      }
+    }
+    if (!this.isDead && this.fettaGooTimer > 0) {
+      this.fettaGooTimer = Math.max(0, this.fettaGooTimer - delta);
+      this.state = 'fetta_goo';
+      this.stateTimer = 0;
+      this.vel.x *= 0.5;
+      if (this.fettaGooTimer === 0 && this.fettaPendingVomit) {
+        this.fettaPendingVomit = false;
+        this.fettaVomitTimer = 3.0;
+        this.fettaVomitBurstCooldown = 0;
+        this.state = 'fetta_vomit';
+        this.actionTime = 0;
+        this.sayBubble("BLEEEH!! HEAD SPINNING!! 🤢🌀🤮", 2.95);
+        if (this.scene3D) {
+          this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.pos.x, this.pos.y + 1.45, 0.25), 0xffffff, 28);
+          this.scene3D.spawnImpactFlash(new THREE.Vector3(this.pos.x, this.pos.y + 1.85, 0.25), 0x84cc16, 'DIZZY NAUSEA!! 🤢🌀');
+        }
+        if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playComicVomit === 'function') {
+          window.soundEngine.playComicVomit();
+        }
+      }
+    } else if (!this.isDead && this.fettaVomitTimer > 0) {
+      this.fettaVomitTimer = Math.max(0, this.fettaVomitTimer - delta);
+      this.state = 'fetta_vomit';
+      this.stateTimer = 0;
+      this.vel.x *= 0.5;
+      this.fettaVomitBurstCooldown -= delta;
+      if (this.fettaVomitBurstCooldown <= 0) {
+        this.fettaVomitBurstCooldown = 0.24;
+        if (this.scene3D) {
+          this.scene3D.spawn3DHitSparks(new THREE.Vector3(this.pos.x + this.facing * 0.35, this.pos.y + 1.45, 0.26), 0x84cc16, 4);
+        }
+      }
+      if (this.fettaVomitTimer === 0 && !this.pendingSuperKO) {
+        this.state = 'idle';
+        this.actionTime = 0;
       }
     }
     if (this.drunkFrenzyTimer > 0 && !this.isDead) {
@@ -953,6 +1014,10 @@ class Fighter3D {
         shilionScooty: !!this.shilionScootyActive && !this.isDead,
         shilionDietCoke: !!this.shilionDietCokeActive && !this.isDead,
         raphShaker: !!this.raphShakerActive && !this.isDead,
+        fettaGoo: !this.isDead && this.fettaGooTimer > 0,
+        fettaGooTimeLeft: this.fettaGooTimer,
+        fettaNausea: !this.isDead && this.fettaVomitTimer > 0,
+        fettaNauseaTimeLeft: this.fettaVomitTimer,
         blackDogForm: !!this.blackDogForm && !this.isDead
       }
     );

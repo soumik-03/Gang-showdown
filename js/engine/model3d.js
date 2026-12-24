@@ -557,6 +557,7 @@ class HumanoidFighter3D {
     }
 
     this.buildDizzyStars();
+    this.buildFettaReactionVFX();
   }
 
   createCoatHangerProp(barColor = 0xff1e2d, hookColor = 0xff6b6b) {
@@ -1202,11 +1203,12 @@ class HumanoidFighter3D {
           this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
+        this.attachFettaHeadVFX();
         if (this.raphShakerGroup && (this.joints.rightHand || this.joints.rightElbow)) {
-          this.raphShakerGroup.position.set(0.02, -0.14, 0.14);
-          this.raphShakerGroup.rotation.set(Math.PI * 0.35, 0, 0);
+          this.raphShakerGroup.position.set(0.0, -0.10, 0.18);
+          this.raphShakerGroup.rotation.set(0.28, 0, -0.12);
           if (this.raphShakerGroup.scale && typeof this.raphShakerGroup.scale.setScalar === 'function') {
-            this.raphShakerGroup.scale.setScalar(1.32);
+            this.raphShakerGroup.scale.setScalar(1.48);
           }
           (this.joints.rightHand || this.joints.rightElbow).add(this.raphShakerGroup);
         }
@@ -1278,6 +1280,7 @@ class HumanoidFighter3D {
           }
           this.meshParts.push(child);
         });
+        this._fettaSavedMats = null;
 
         this.modelGroup.add(gltf.scene);
         if (this.charId === 'fuzan') {
@@ -2304,6 +2307,9 @@ class HumanoidFighter3D {
     if (this.charId === 'ubham' && this.ubhamActiveSkinId) {
       this.applyUbhamSkinTheme(this.ubhamActiveSkinId, true);
     }
+    if (this._fettaNauseaActive) {
+      this.applyPaleGreenNauseaTint(true, true);
+    }
     if (this.auraLight) this.auraLight.intensity = 1.2;
   }
 
@@ -2713,15 +2719,275 @@ class HumanoidFighter3D {
     const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.12 });
     const lidMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.21, 14), bodyMat);
-    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.054, 0.045, 14), lidMat);
-    lid.position.y = 0.12;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.032, 10), lidMat);
-    cap.position.set(0.024, 0.15, 0);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.051, 0.032, 14), stripeMat);
-    band.position.y = 0.04;
-    shaker.add(cup, lid, cap, band);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.22, 14), bodyMat);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.057, 0.054, 0.036, 14), stripeMat);
+    band.position.y = 0.045;
+    shaker.add(cup, band);
+
+    const lidGroup = new THREE.Group();
+    lidGroup.position.y = 0.125;
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.058, 0.046, 14), lidMat);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.034, 10), lidMat);
+    cap.position.set(0.024, 0.032, 0);
+    lidGroup.add(lid, cap);
+    shaker.add(lidGroup);
+
+    const frothMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
+    const frothBurst = new THREE.Group();
+    frothBurst.position.y = 0.16;
+    frothBurst.visible = false;
+    [[0, 0.05, 0, 0.058], [-0.04, 0.11, 0.02, 0.044], [0.04, 0.12, -0.02, 0.046], [0, 0.19, 0, 0.052]].forEach(([fx, fy, fz, fr]) => {
+      const fb = new THREE.Mesh(new THREE.SphereGeometry(fr, 10, 8), frothMat);
+      fb.position.set(fx, fy, fz);
+      frothBurst.add(fb);
+    });
+    shaker.add(frothBurst);
+
     this.raphShakerGroup = shaker;
+    this.raphShakerLidGroup = lidGroup;
+    this.raphShakerFrothBurst = frothBurst;
+  }
+
+  getFettaFaceOffsets() {
+    if (this.hasSkinnedGlb) {
+      if (this.charId === 'goku' || this.charId === 'itachi') {
+        return { eyeX: 0.068, eyeY: 0.130, eyeZ: 0.268, eyeR: 0.058, mouthY: 0.022, mouthZ: 0.242 };
+      }
+      return { eyeX: 0.064, eyeY: 0.184, eyeZ: 0.266, eyeR: 0.058, mouthY: 0.062, mouthZ: 0.242 };
+    }
+    return { eyeX: 0.145, eyeY: 0.115, eyeZ: 0.505, eyeR: 0.098, mouthY: -0.085, mouthZ: 0.492 };
+  }
+
+  attachFettaHeadVFX() {
+    if (!this.head || typeof this.head.add !== 'function') return;
+    const off = this.getFettaFaceOffsets();
+    if (this.fettaSpiralEyesGroup) {
+      const [eyeL, eyeR] = this.fettaSpiralEyesGroup.children || [];
+      const eyeScale = off.eyeR / 0.040;
+      if (eyeL) {
+        eyeL.position.set(-off.eyeX, off.eyeY, off.eyeZ);
+        if (eyeL.scale && eyeL.scale.setScalar) eyeL.scale.setScalar(eyeScale);
+      }
+      if (eyeR) {
+        eyeR.position.set(off.eyeX, off.eyeY, off.eyeZ);
+        if (eyeR.scale && eyeR.scale.setScalar) eyeR.scale.setScalar(eyeScale);
+      }
+      this.head.add(this.fettaSpiralEyesGroup);
+    }
+    if (this.fettaVomitGroup) {
+      this.fettaVomitGroup.position.set(0, off.mouthY, off.mouthZ);
+      const vScale = off.eyeR / 0.040;
+      if (this.fettaVomitGroup.scale && this.fettaVomitGroup.scale.setScalar) {
+        this.fettaVomitGroup.scale.setScalar(Math.min(1.45, Math.max(1.0, vScale)));
+      }
+      this.head.add(this.fettaVomitGroup);
+    }
+  }
+
+  buildFettaReactionVFX() {
+    if (typeof THREE === 'undefined' || !this.motionGroup) return;
+
+    // 1. Thick glossy white protein-goo cocoon wrapping opponent for 3 seconds
+    const gooGrp = new THREE.Group();
+    gooGrp.visible = false;
+    const PhysCtor = typeof THREE.MeshPhysicalMaterial === 'function' ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    const gooMat = new PhysCtor({
+      color: 0xfefefe,
+      emissive: 0xdbeafe,
+      emissiveIntensity: 0.22,
+      roughness: 0.14,
+      metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      transparent: true,
+      opacity: 0.93
+    });
+    const gooBodySpecs = [
+      [0, 1.48, 0.04, 0.54, 1.15, 0.44],
+      [-0.28, 1.72, 0.08, 0.34, 0.42, 0.32],
+      [0.28, 1.72, 0.08, 0.34, 0.42, 0.32],
+      [0, 2.04, 0.05, 0.36, 0.32, 0.34],
+      [-0.22, 1.12, 0.12, 0.32, 0.54, 0.32],
+      [0.22, 1.12, 0.12, 0.32, 0.54, 0.32],
+      [0, 0.62, 0.08, 0.42, 0.56, 0.36]
+    ];
+    const blobs = [];
+    gooBodySpecs.forEach(([gx, gy, gz, sx, sy, sz], idx) => {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), gooMat);
+      b.position.set(gx, gy, gz);
+      b.scale.set(sx, sy, sz);
+      b.userData = { sx, sy, sz, baseY: gy, phase: idx * 0.7 };
+      gooGrp.add(b);
+      blobs.push(b);
+    });
+    const drips = [];
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const strand = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.018, 0.46, 8), gooMat);
+      const sx = Math.cos(ang) * 0.44;
+      const sz = Math.sin(ang) * 0.32;
+      const sy = 1.15 + (i % 3) * 0.32;
+      strand.position.set(sx, sy, sz);
+      strand.userData = { baseY: sy, phase: i * 0.55 };
+      gooGrp.add(strand);
+      drips.push(strand);
+    }
+    const gooPuddle = new THREE.Mesh(
+      new THREE.CircleGeometry(0.88, 22),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.88 })
+    );
+    gooPuddle.rotation.x = -Math.PI / 2;
+    gooPuddle.position.set(0, 0.03, 0.08);
+    gooGrp.add(gooPuddle);
+    this.motionGroup.add(gooGrp);
+    this.fettaGooGroup = gooGrp;
+    this.fettaGooParts = { blobs, drips, gooPuddle };
+
+    // 2. Hypnotic spinning cartoon spiral eyes for 3-second nausea stage
+    const spiralGrp = new THREE.Group();
+    spiralGrp.visible = false;
+    let spiralTex = null;
+    if (typeof document !== 'undefined' && document.createElement && typeof THREE.CanvasTexture === 'function') {
+      const sc = document.createElement('canvas');
+      sc.width = 128; sc.height = 128;
+      const sctx = sc.getContext('2d');
+      sctx.fillStyle = '#ffffff';
+      sctx.beginPath();
+      sctx.arc(64, 64, 60, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.strokeStyle = '#65a30d';
+      sctx.lineWidth = 7;
+      sctx.stroke();
+
+      sctx.strokeStyle = '#09090b';
+      sctx.lineWidth = 7;
+      sctx.lineCap = 'round';
+      sctx.beginPath();
+      const maxTheta = Math.PI * 5.6;
+      for (let t = 0; t <= maxTheta; t += 0.14) {
+        const rad = (t / maxTheta) * 52;
+        const px = 64 + Math.cos(t) * rad;
+        const py = 64 + Math.sin(t) * rad;
+        if (t === 0) sctx.moveTo(px, py);
+        else sctx.lineTo(px, py);
+      }
+      sctx.stroke();
+      spiralTex = new THREE.CanvasTexture(sc);
+      if (typeof THREE.sRGBEncoding !== 'undefined') spiralTex.encoding = THREE.sRGBEncoding;
+    }
+    const spiralMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      map: spiralTex || undefined,
+      side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2,
+      transparent: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
+    });
+    const eyeGeo = new THREE.CircleGeometry(0.040, 20);
+    const sEyeL = new THREE.Mesh(eyeGeo, spiralMat);
+    const sEyeR = new THREE.Mesh(eyeGeo, spiralMat);
+    spiralGrp.add(sEyeL, sEyeR);
+    this.fettaSpiralEyesGroup = spiralGrp;
+
+    // 3. Comic green vomit stream + drops attached to mouth + floor puddle
+    const vomitGrp = new THREE.Group();
+    vomitGrp.visible = false;
+    const vomitMat = new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.90 });
+    const vomitCoreMat = new THREE.MeshBasicMaterial({ color: 0xbef264, transparent: true, opacity: 0.92 });
+    const mouthRing = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 8), vomitCoreMat);
+    mouthRing.scale.set(1.25, 0.85, 0.75);
+    vomitGrp.add(mouthRing);
+
+    const jetGeo = new THREE.CylinderGeometry(0.036, 0.115, 1.15, 10);
+    if (typeof jetGeo.translate === 'function') jetGeo.translate(0, -0.575, 0);
+    const jet = new THREE.Mesh(jetGeo, vomitMat);
+    jet.rotation.x = 0.36;
+    jet.position.set(0, 0, 0.02);
+    vomitGrp.add(jet);
+
+    const vDrops = [];
+    for (let i = 0; i < 14; i++) {
+      const d = new THREE.Mesh(new THREE.SphereGeometry(0.042 + (i % 3) * 0.014, 8, 6), i % 2 === 0 ? vomitCoreMat : vomitMat);
+      d.userData = { phase: i / 14, sideJitter: ((i % 5) - 2) * 0.042 };
+      vomitGrp.add(d);
+      vDrops.push(d);
+    }
+    this.fettaVomitGroup = vomitGrp;
+    this.fettaVomitParts = { jet, mouthRing, vDrops };
+
+    const vPuddle = new THREE.Mesh(
+      new THREE.CircleGeometry(0.62, 20),
+      new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.84 })
+    );
+    vPuddle.rotation.x = -Math.PI / 2;
+    vPuddle.position.set(0, 0.035, 0.52);
+    vPuddle.visible = false;
+    this.motionGroup.add(vPuddle);
+    this.fettaVomitPuddle = vPuddle;
+
+    this.attachFettaHeadVFX();
+  }
+
+  applyPaleGreenNauseaTint(active, force = false) {
+    if (!force && this._fettaNauseaActive === !!active) return;
+    this._fettaNauseaActive = !!active;
+
+    if (!this._fettaSavedMats || this._fettaSavedMats.length === 0) {
+      this._fettaSavedMats = [];
+      const seen = new Set();
+      const recordMesh = (mesh, isFace = false) => {
+        if (!mesh || !mesh.material || seen.has(mesh.material)) return;
+        const m = mesh.material;
+        seen.add(m);
+        const nm = (mesh.name || '').toLowerCase();
+        const isSkinMesh = isFace || (/skin|arm|hand|jaw|ear|neck/.test(nm) && !/beard|glasses|hair/.test(nm)) || (!this.hasCustomGlb && nm === '');
+        this._fettaSavedMats.push({
+          mat: m,
+          isSkin: isSkinMesh,
+          origColor: m.color && typeof m.color.getHex === 'function' ? m.color.getHex() : null,
+          origEmissive: m.emissive && typeof m.emissive.getHex === 'function' ? m.emissive.getHex() : null,
+          origEmInt: typeof m.emissiveIntensity === 'number' ? m.emissiveIntensity : 0
+        });
+      };
+      (this.meshParts || []).forEach(m => recordMesh(m, false));
+      if (this.faceDisc) recordMesh(this.faceDisc, true);
+    }
+
+    if (active) {
+      if (this.hitFlashTimer > 0) return;
+      this._fettaSavedMats.forEach((entry) => {
+        const m = entry.mat;
+        if (!m) return;
+        if (entry.isSkin) {
+          if (m.color && typeof m.color.setHex === 'function') m.color.setHex(0x28b836);
+          if (m.emissive && typeof m.emissive.setHex === 'function') {
+            m.emissive.setHex(0x64e86a);
+            m.emissiveIntensity = 0.42;
+          }
+        } else {
+          if (m.emissive && typeof m.emissive.setHex === 'function') {
+            m.emissive.setHex(0x1f4d1a);
+            m.emissiveIntensity = 0.14;
+          }
+        }
+      });
+    } else {
+      this._fettaSavedMats.forEach((entry) => {
+        const m = entry.mat;
+        if (!m) return;
+        if (entry.origColor !== null && m.color && typeof m.color.setHex === 'function') {
+          m.color.setHex(entry.origColor);
+        }
+        if (entry.origEmissive !== null && m.emissive && typeof m.emissive.setHex === 'function') {
+          m.emissive.setHex(entry.origEmissive);
+          m.emissiveIntensity = entry.origEmInt;
+        }
+      });
+      if (this.charId === 'ubham' && this.ubhamActiveSkinId) {
+        this.applyUbhamSkinTheme(this.ubhamActiveSkinId, true);
+      }
+    }
   }
 
   buildBlackDogForm() {
@@ -3137,11 +3403,78 @@ class HumanoidFighter3D {
       const showShaker = !!(motion && motion.raphShaker && !isDead);
       this.raphShakerGroup.visible = showShaker;
       if (showShaker && state === 'super_charge') {
-        this.raphShakerGroup.rotation.z = Math.sin(this.animTime * 26.0) * 0.35;
+        const popFrac = Math.max(0, Math.min(1, (actionTime - 1.76) / 0.35));
+        this.raphShakerGroup.rotation.z = -0.18 + Math.sin(this.animTime * 28.0) * 0.42;
+        if (this.raphShakerLidGroup) {
+          this.raphShakerLidGroup.position.y = 0.125 + popFrac * 0.38;
+          this.raphShakerLidGroup.rotation.z = popFrac * 1.15;
+        }
+        if (this.raphShakerFrothBurst) {
+          this.raphShakerFrothBurst.visible = popFrac > 0.08;
+          if (this.raphShakerFrothBurst.visible && this.raphShakerFrothBurst.scale && this.raphShakerFrothBurst.scale.setScalar) {
+            this.raphShakerFrothBurst.scale.setScalar(0.65 + popFrac * 1.55 + Math.sin(this.animTime * 24) * 0.12);
+          }
+        }
       } else {
-        this.raphShakerGroup.rotation.z = 0;
+        this.raphShakerGroup.rotation.z = -0.18;
+        if (this.raphShakerLidGroup) {
+          this.raphShakerLidGroup.position.y = 0.125;
+          this.raphShakerLidGroup.rotation.z = 0;
+        }
+        if (this.raphShakerFrothBurst) this.raphShakerFrothBurst.visible = false;
       }
     }
+    const showFettaGoo = !!(motion && motion.fettaGoo && !isDead);
+    const showFettaNausea = !!(motion && motion.fettaNausea && !isDead);
+    if (this.fettaGooGroup) {
+      this.fettaGooGroup.visible = showFettaGoo;
+      if (showFettaGoo && this.fettaGooParts) {
+        const timeLeft = typeof motion.fettaGooTimeLeft === 'number' ? motion.fettaGooTimeLeft : 3.0;
+        const peelOut = timeLeft < 0.35 ? Math.max(0.2, timeLeft / 0.35) : 1.0;
+        this.fettaGooParts.blobs.forEach((b) => {
+          const wob = 1.0 + Math.sin(this.animTime * 7.5 + b.userData.phase) * 0.07;
+          b.scale.set(b.userData.sx * wob * peelOut, b.userData.sy * (1.0 / wob) * peelOut, b.userData.sz * wob * peelOut);
+          b.position.y = b.userData.baseY + Math.sin(this.animTime * 5.0 + b.userData.phase) * 0.025;
+        });
+        this.fettaGooParts.drips.forEach((d) => {
+          const stretch = 0.85 + ((this.animTime * 0.6 + d.userData.phase) % 0.65);
+          d.scale.set(1, stretch, 1);
+          d.position.y = d.userData.baseY - (stretch - 0.85) * 0.18;
+        });
+      }
+    }
+    if (this.fettaSpiralEyesGroup) {
+      this.fettaSpiralEyesGroup.visible = showFettaNausea;
+      if (showFettaNausea) {
+        const [eyeL, eyeR] = this.fettaSpiralEyesGroup.children || [];
+        if (eyeL) eyeL.rotation.z += delta * 15.0;
+        if (eyeR) eyeR.rotation.z -= delta * 15.0;
+      }
+    }
+    if (this.fettaVomitGroup) {
+      this.fettaVomitGroup.visible = showFettaNausea;
+      if (showFettaNausea && this.fettaVomitParts) {
+        const pulse = 0.92 + Math.sin(this.animTime * 22.0) * 0.18;
+        if (this.fettaVomitParts.jet) {
+          this.fettaVomitParts.jet.scale.set(pulse, 1.0 + Math.sin(this.animTime * 16.0) * 0.08, pulse);
+        }
+        if (this.fettaVomitParts.mouthRing && this.fettaVomitParts.mouthRing.scale) {
+          this.fettaVomitParts.mouthRing.scale.setScalar(0.85 + Math.sin(this.animTime * 20.0) * 0.25);
+        }
+        this.fettaVomitParts.vDrops.forEach((vd) => {
+          const prog = (this.animTime * 2.1 + vd.userData.phase) % 1.0;
+          vd.position.set(vd.userData.sideJitter * prog, -prog * prog * 1.15 - prog * 0.15, prog * 0.68);
+          if (vd.scale && vd.scale.setScalar) vd.scale.setScalar(1.15 - prog * 0.45);
+        });
+      }
+    }
+    if (this.fettaVomitPuddle) {
+      this.fettaVomitPuddle.visible = showFettaNausea;
+      if (showFettaNausea && this.fettaVomitPuddle.scale && this.fettaVomitPuddle.scale.setScalar) {
+        this.fettaVomitPuddle.scale.setScalar(0.85 + Math.sin(this.animTime * 8.0) * 0.08);
+      }
+    }
+    this.applyPaleGreenNauseaTint(showFettaNausea);
     const isBlackDog = !!(motion && motion.blackDogForm && !isDead);
     if (isBlackDog && !this.blackDogGroup) {
       this.buildBlackDogForm();
@@ -3170,7 +3503,7 @@ class HumanoidFighter3D {
     }
     const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
     if (this.dizzyStars) {
-      const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy || !!(motion && motion.dizzy && !isDead);
+      const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy || !!(motion && motion.dizzy && !isDead) || !!(motion && motion.fettaNausea && !isDead);
       this.dizzyStars.visible = showStars;
       if (showStars) {
         this.dizzyStars.rotation.y += delta * (isDrunkFrenzy ? 6.4 : 4.6);
@@ -4078,8 +4411,36 @@ class HumanoidFighter3D {
       this.flashHitMaterial();
     }
     // -----------------------------------------------------------------
-    // 14. KNOCKDOWN (Tumbles Airborne and Lands Flat on Back)
+    // 14. KNOCKDOWN / WHITE GOO COAT / DIZZY VOMIT REACTIONS
     // -----------------------------------------------------------------
+    else if (state === 'fetta_goo') {
+      const struggle = Math.sin(this.animTime * 15.0);
+      pelvisY = 1.38 + Math.abs(struggle) * 0.03;
+      torsoRot.x = 0.08;
+      torsoRot.z = struggle * 0.09;
+      headRot.y = Math.sin(this.animTime * 12.0) * 0.28;
+      headRot.x = -0.10;
+      lShoulder.x = -1.12; lShoulder.z = 0.38; lElbow.x = -1.58;
+      rShoulder.x = -1.12; rShoulder.z = -0.38; rElbow.x = -1.58;
+      lHip.x = -0.22; rHip.x = 0.22; lKnee.x = 0.38; rKnee.x = 0.38;
+      leftHandMode = 'open'; rightHandMode = 'open';
+      lerpSpeed = 0.55;
+    }
+    else if (state === 'fetta_vomit') {
+      const retch = Math.sin(this.animTime * 11.0);
+      const spinT = this.animTime * 15.0;
+      pelvisY = 1.28 + retch * 0.04;
+      torsoRot.x = 0.28 + retch * 0.09;
+      torsoRot.z = Math.sin(this.animTime * 6.5) * 0.16;
+      headRot.z = Math.sin(spinT) * 0.38;
+      headRot.y = Math.cos(spinT) * 0.44;
+      headRot.x = -0.06 + Math.sin(this.animTime * 10.0) * 0.12;
+      lShoulder.x = -0.32; lShoulder.z = 0.24; lElbow.x = -1.12;
+      rShoulder.x = -0.32; rShoulder.z = -0.24; rElbow.x = -1.12;
+      lHip.x = -0.36; rHip.x = 0.34; lKnee.x = 0.62; rKnee.x = 0.58;
+      leftHandMode = 'open'; rightHandMode = 'open';
+      lerpSpeed = 0.65;
+    }
     else if (state === 'knockdown') {
       mPos.x = -1.1 * facing;
       mPos.y = -1.35;
@@ -4332,8 +4693,8 @@ class HumanoidFighter3D {
           lerpSpeed = 0.36;
         }
       } else if (superType === 'fetta_cloud') {
-        // Gym bro Fatta Master Raph: brief shy glance -> extrovert protein-paglu shaker pump!
-        const isShy = actionTime < 0.48;
+        // Gym bro Fatta Master Raph: brief shy peek -> overhead double-arm bartender protein shaker shake until lid pops!
+        const isShy = actionTime < 0.38;
         if (isShy) {
           pelvisY = 1.42;
           torsoRot.x = 0.14; torsoRot.y = -facing * 0.18;
@@ -4343,14 +4704,15 @@ class HumanoidFighter3D {
           leftHandMode = 'open'; rightHandMode = 'fist';
           lerpSpeed = 0.42;
         } else {
-          const shake = Math.sin(this.animTime * 26.0);
-          pelvisY = 1.40 + Math.abs(shake) * 0.03;
-          torsoRot.x = -0.06; torsoRot.y = facing * 0.12;
-          headRot.x = -0.14;
-          rShoulder.x = -1.35 + shake * 0.38; rShoulder.z = 0.36; rElbow.x = -0.92 + shake * 0.42;
-          lShoulder.x = -0.78; lShoulder.z = -0.48; lElbow.x = -1.55; // bicep flex pose!
+          const shake = Math.sin(this.animTime * 28.0);
+          const pump = Math.cos(this.animTime * 28.0);
+          pelvisY = 1.40 + Math.abs(shake) * 0.035;
+          torsoRot.x = -0.10; torsoRot.y = facing * 0.08 + shake * 0.06;
+          headRot.x = -0.18; headRot.z = shake * 0.08;
+          rShoulder.x = -2.05 + shake * 0.26; rShoulder.z = -0.16; rElbow.x = -0.82 + pump * 0.22;
+          lShoulder.x = -2.05 - shake * 0.26; lShoulder.z = 0.16; lElbow.x = -0.82 - pump * 0.22;
           leftHandMode = 'fist'; rightHandMode = 'fist';
-          lerpSpeed = 0.65;
+          lerpSpeed = 0.72;
         }
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;

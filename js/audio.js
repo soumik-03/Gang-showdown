@@ -519,7 +519,7 @@ class SoundEngine {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Rhythmic gym protein shaker rattle + foamy buildup
+    // Rhythmic overhead gym protein shaker rattle + lid pop at peak!
     for (let i = 0; i < 6; i++) {
       const t = now + i * 0.24;
       const bufLen = Math.floor(this.ctx.sampleRate * 0.10);
@@ -536,6 +536,52 @@ class SoundEngine {
       src.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
       src.start(t);
     }
+    const popTime = now + 1.80;
+    const popOsc = this.ctx.createOscillator();
+    const popGain = this.ctx.createGain();
+    popOsc.type = 'sine';
+    popOsc.frequency.setValueAtTime(240, popTime);
+    popOsc.frequency.exponentialRampToValueAtTime(920, popTime + 0.08);
+    popGain.gain.setValueAtTime(0.28, popTime);
+    popGain.gain.exponentialRampToValueAtTime(0.008, popTime + 0.10);
+    popOsc.connect(popGain); popGain.connect(this.ctx.destination);
+    popOsc.start(popTime); popOsc.stop(popTime + 0.11);
+  }
+
+  playComicVomit() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Cartoonish dizzy wobble + splashy comic gag sound
+    const wobble = this.ctx.createOscillator();
+    const wGain = this.ctx.createGain();
+    wobble.type = 'sawtooth';
+    wobble.frequency.setValueAtTime(190, now);
+    wobble.frequency.linearRampToValueAtTime(125, now + 0.45);
+    wobble.frequency.linearRampToValueAtTime(165, now + 0.75);
+    wobble.frequency.linearRampToValueAtTime(110, now + 1.15);
+    wGain.gain.setValueAtTime(0.16, now);
+    wGain.gain.exponentialRampToValueAtTime(0.01, now + 1.2);
+    wobble.connect(wGain); wGain.connect(this.ctx.destination);
+    wobble.start(now); wobble.stop(now + 1.22);
+
+    const bufLen = Math.floor(this.ctx.sampleRate * 1.1);
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      const pulse = 0.55 + 0.45 * Math.sin((i / this.ctx.sampleRate) * 26.0);
+      data[i] = (Math.random() * 2 - 1) * pulse * Math.exp(-i / (bufLen * 0.85));
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'bandpass'; lp.frequency.value = 620;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.20, now);
+    nGain.gain.exponentialRampToValueAtTime(0.008, now + 1.1);
+    src.connect(lp); lp.connect(nGain); nGain.connect(this.ctx.destination);
+    src.start(now);
   }
 
   playFettaRain() {

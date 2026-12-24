@@ -1420,7 +1420,7 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can must clear after Ult finishes');
 }
 
-// Verify Fatta Master Raph "FETTA CLOUD STORM!!" ultimate (protein shaker charge -> Fetta Cloud + white Fatta Rain soak)
+// Verify Fatta Master Raph "FETTA CLOUD STORM!!" ultimate (overhead shaker + lid pop -> Fetta Cloud + 3s White Goo coat -> 3s Pale Green Spiral-Eye Vomit)
 {
   let cloudSpawns = 0;
   const fettaScene = { ...scene, spawnFettaCloudAndRain() { cloudSpawns++; return { group: {} }; } };
@@ -1429,20 +1429,39 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   const raph = new Fighter(fettaScene, {
     id: 'raph',
     name: 'Fatta Master Raph',
-    superMove: { type: 'fetta_cloud', name: 'FETTA CLOUD STORM!!', auraColor: '#f8fafc', damage: 84, blockDamage: 24, range: 15.5, reaction: 'fetta_soak', cinematic: { charge: 1.0, flight: 1.65, recovery: 0.6 } }
+    superMove: { type: 'fetta_cloud', name: 'FETTA CLOUD STORM!!', auraColor: '#f8fafc', damage: 84, blockDamage: 24, range: 15.5, reaction: 'fetta_soak', cinematic: { charge: 2.0, flight: 6.5, recovery: 0.6 } }
   }, -2.8, true);
   const opp = fighter(2.8, false);
   raph.superMeter = 100;
   const hpBefore = opp.health;
   assert.equal(manager.start(raph, opp), true, 'Fatta Master Raph fetta_cloud ultimate must start');
-  assert.equal(raph.raphShakerActive, true, 'Protein shaker prop must activate during charge');
+  assert.equal(raph.raphShakerActive, true, 'Protein shaker prop must activate during overhead charge');
   manager.update(0.6);
-  assert.equal(manager.active.extrovertHyped, true, 'Raph must flip from shy to protein-paglu extrovert mid-charge');
-  manager.update(0.5); // triggers release
+  assert.equal(manager.active.extrovertHyped, true, 'Raph must flip from shy to overhead protein-paglu extrovert shake');
+  manager.update(1.25); // 1.85s >= 1.78s cap pop!
+  assert.equal(manager.active.capPopped, true, 'Shaker lid must pop off with white froth right before cloud release');
+  manager.update(0.2); // 2.05s triggers release
   assert.equal(cloudSpawns, 1, 'fetta_cloud release must spawn Fetta Cloud & Fatta Rain');
   assert.equal(raph.raphShakerActive, false, 'Protein shaker prop must deactivate on release');
   assert.equal(opp.health, hpBefore - 84, 'FETTA CLOUD STORM!! must deal 84 damage');
-  assert.equal(opp.state, 'knockdown', 'fetta_soak must launch opponent into knockdown');
+  assert.equal(opp.state, 'fetta_goo', 'Opponent must enter 3s white goo coat stage instead of immediate knockdown end');
+  assert.ok(opp.fettaGooTimer >= 2.95, 'White goo coat timer must last 3 seconds');
+  assert.equal(opp.canMove(), false, 'Opponent cannot move while encased in white goo');
+
+  // Advance 2.5s (still in 3s white goo coat)
+  for (let i = 0; i < 50; i++) opp.update(raph, 0.05);
+  assert.equal(opp.state, 'fetta_goo', 'Opponent remains covered in white goo until 3s elapses');
+
+  // Advance 0.6s past 3.0s mark -> white goo removes -> pale green dizzy spiral-eye vomit starts for next 3s!
+  for (let i = 0; i < 12; i++) opp.update(raph, 0.05);
+  assert.equal(opp.state, 'fetta_vomit', 'After 3s white goo clears, opponent must enter dizzy pale-green vomit stage');
+  assert.ok(opp.fettaVomitTimer > 2.5, 'Dizzy vomit stage must run for 3 seconds');
+  assert.equal(opp.canMove(), false, 'Opponent remains dizzy/locked during 3s vomit stage');
+
+  // Advance 3.1s through nausea vomit -> clean recovery to idle!
+  for (let i = 0; i < 62; i++) opp.update(raph, 0.05);
+  assert.equal(opp.fettaVomitTimer, 0, 'Vomit timer must expire cleanly after 3s');
+  assert.equal(opp.state, 'idle', 'Opponent recovers cleanly to idle once 3s vomit completes');
   manager.finish(false);
 
   // Verify Fatta Master Raph Special Defeat Passive (on KO defeat, spawns Farewell Fetta Cloud + Fatta Rain!)

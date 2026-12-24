@@ -1139,6 +1139,18 @@ class GameScene3D {
           this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.48, 4.75);
           this.targetLookAt.set(opponentPos.x, opponentPos.y + 0.72, 0.12);
           lerpSpeed = 0.52;
+        } else if (superType === 'fetta_cloud' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 2.25)) >= 0.65) {
+          // Frame opponent closely under the Fetta Cloud (white goo coat -> pale-green dizzy spiral-eye vomit!)
+          const relT = (cinematic.elapsed || 0) - (cinematic.chargeTime || 2.25);
+          const sideOff = ownerPos.x <= opponentPos.x ? -0.75 : 0.75;
+          const isNauseaClose = relT >= 3.45;
+          this.targetCameraPos.set(
+            opponentPos.x + sideOff * (isNauseaClose ? 0.62 : 0.95),
+            opponentPos.y + (isNauseaClose ? 2.15 : 2.38),
+            isNauseaClose ? 5.15 : 6.45
+          );
+          this.targetLookAt.set(opponentPos.x, opponentPos.y + (isNauseaClose ? 1.85 : 1.75), 0.15);
+          lerpSpeed = 0.24;
         } else {
           // Mid-arena shot: show both attacker pose/face and the attack hitting & launching the opponent
           let focusX = (ownerPos.x + opponentPos.x) / 2;
