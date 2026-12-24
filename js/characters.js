@@ -235,7 +235,7 @@ window.CHARACTERS = [
       id: "fuzan_imposter_brahmin", name: "IMPOSTER BRAHMIN", shout: "RYOIKI TENKAI!! IMPOSTER BRAHMIN!! 🤞🚬",
       type: "imposter_brahmin", category: "stealth_ritual", auraColor: "#38e8ff", damage: 84,
       blockDamage: 25, range: 14.0, reaction: "brahmin_expose", impactLabel: "IMPOSTER BRAHMIN!! 🚬🔥",
-      cinematic: { charge: 2.35, flight: 0.90, recovery: 0.72, zoom: 1.12 }
+      cinematic: { charge: 2.25, flight: 1.95, recovery: 0.65, zoom: 1.12 }
     }
   },
   {

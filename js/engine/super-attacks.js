@@ -1565,13 +1565,15 @@ class SuperAttackManager {
     }
     const ox = run.owner.pos ? run.owner.pos.x : 0;
     const oy = run.owner.pos ? run.owner.pos.y : 0;
-    if (run.effect) {
-      // Positioned directly behind his upper back / shoulders so the lower half passes behind him and upper half crowns above his head!
+    const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + (run.owner.facing || 1) * 3;
+    const oppY = run.opponent && run.opponent.pos ? run.opponent.pos.y : 0;
+
+    if (!run.released && run.effect) {
+      // Positioned directly behind his upper back / shoulders while Fuzan delivers Part 1 of dialogue
       run.effect.position.set(ox, oy + 2.95, -0.45);
-      const sc = run.released ? Math.max(0.05, 1.15 - (run.elapsed - run.sequence.charge) * 3.0) : (0.78 + progress * 0.26);
-      run.effect.scale.setScalar(sc);
-      // Slow, deliberate ominous spin as requested
-      run.effect.rotation.z -= delta * 0.55;
+      run.effect.rotation.x = 0;
+      run.effect.scale.setScalar(0.78 + progress * 0.28);
+      run.effect.rotation.z -= delta * 0.65;
       if (run.effect.userData.spokes) {
         run.effect.userData.spokes.forEach((sp, idx) => {
           if (sp.userData.puffs) {
@@ -1581,49 +1583,62 @@ class SuperAttackManager {
           }
         });
       }
-      if (!run.released && Math.random() < delta * 14) {
+      if (Math.random() < delta * 14) {
         const a = Math.random() * Math.PI * 2;
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + Math.cos(a) * 1.4, oy + 2.95 + Math.sin(a) * 1.4, -0.35), Math.random() < 0.6 ? 0xff4500 : 0xdbeafe, 2);
       }
+      return;
     }
-    if (run.shockwave) {
-      const t = Math.max(0, run.elapsed - run.sequence.charge);
-      const oppX = run.opponent && run.opponent.pos ? run.opponent.pos.x : ox + (run.owner.facing || 1) * 3;
-      const rushT = Math.min(1, t / 0.28);
-      run.shockwave.position.x = ox + (oppX - ox) * rushT;
-      run.shockwave.rotation.z -= delta * 6.5;
-      run.shockwave.scale.setScalar(1.0 + t * 2.4);
+
+    // Release phase: hurl the exact spinning aura circle straight at the opponent while voice completes!
+    const t = Math.max(0, run.elapsed - run.sequence.charge);
+    const flyDur = Math.min(0.45, Math.max(0.22, (run.sequence.flight || 1.95) * 0.25));
+    const flyFrac = Math.min(1, t / flyDur);
+    if (run.effect) {
+      const startX = typeof run.throwStartX === 'number' ? run.throwStartX : ox;
+      const startY = typeof run.throwStartY === 'number' ? run.throwStartY : (oy + 2.95);
+      const tgtX = oppX;
+      const tgtY = oppY + 1.45;
+      const curX = startX + (tgtX - startX) * flyFrac;
+      const arcLift = Math.sin(flyFrac * Math.PI) * 0.55;
+      const curY = startY + (tgtY - startY) * flyFrac + arcLift;
+      const curZ = -0.45 + Math.min(1, flyFrac * 1.4) * 0.72;
+      run.effect.position.set(curX, curY, curZ);
+      run.effect.rotation.z -= delta * (flyFrac < 1 ? 8.5 : 5.2);
+      run.effect.rotation.x = Math.sin(flyFrac * Math.PI * 0.5) * 0.32;
+      const sc = flyFrac < 1 ? (1.06 + flyFrac * 0.16) : (1.22 + Math.sin((t - flyDur) * 6.0) * 0.08);
+      run.effect.scale.setScalar(sc);
+      if (Math.random() < delta * 24) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(curX, curY, curZ + 0.1), Math.random() < 0.5 ? 0xff5500 : 0x38e8ff, 2);
+      }
+    }
+
+    if (!run.throwHitApplied && flyFrac >= 1) {
+      this.applyImposterBrahminAuraHit(run);
     }
   }
 
   releaseImposterBrahmin(run) {
-    const { definition: move, opponent, owner } = run;
-    const ownerX = owner.pos ? owner.pos.x : 0;
-    const oppX = opponent && opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
-    const barrage = new THREE.Group();
-    barrage.position.set(ownerX, (owner.pos ? owner.pos.y : 0) + 2.6, 0.15);
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const sp = this.buildLitCigaretteSpoke(0.85);
-      sp.position.set(Math.cos(ang) * 0.55, Math.sin(ang) * 0.55, 0);
-      sp.rotation.z = ang - Math.PI / 2;
-      barrage.add(sp);
+    const owner = run.owner;
+    if (!owner) return;
+    run.throwStartX = owner.pos ? owner.pos.x : 0;
+    run.throwStartY = (owner.pos ? owner.pos.y : 0) + 2.95;
+    run.throwHitApplied = false;
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("CHAKRA AURA THROW!! 🚬⭕🔥", 2.1);
     }
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.06, 8, 28),
-      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
-    );
-    barrage.add(ring);
-    this.game.scene3D.scene.add(barrage);
-    run.shockwave = barrage;
+    if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playWhoosh === 'function') {
+      window.soundEngine.playWhoosh();
+    }
+  }
 
-    // Teleport / dash straight beside opponent after levitation strike!
-    if (opponent && opponent.pos) {
-      const dir = opponent.pos.x >= ownerX ? 1 : -1;
-      owner.pos.x = opponent.pos.x - dir * 1.45;
-      owner.facing = dir;
-      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
-    }
+  applyImposterBrahminAuraHit(run) {
+    if (!run || run.throwHitApplied) return;
+    run.throwHitApplied = true;
+    const { definition: move, opponent, owner } = run;
+    if (!owner || !opponent) return;
+    const ownerX = owner.pos ? owner.pos.x : 0;
+    const oppX = opponent.pos ? opponent.pos.x : ownerX + (owner.facing || 1) * 3;
 
     const distance = Math.abs(oppX - ownerX);
     if (distance > (move.range || 14.0)) return;
@@ -1631,7 +1646,7 @@ class SuperAttackManager {
     opponent.takeDamage(blocked ? (move.blockDamage || 25) : (move.damage || 84), owner, false, false);
     if (!blocked && opponent.applySuperReaction) opponent.applySuperReaction(owner, move.reaction || 'brahmin_expose');
     if (this.game.scene3D) {
-      const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.25, 0.2);
+      const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.35, 0.2);
       this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0x71e9cc : 0xff4500, blocked ? 18 : 38);
       this.game.scene3D.spawn3DHitSparks(hitPos, 0xcbd5e1, 16);
       this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x71e9cc : 0xff5500, blocked ? 'MANTRA BLOCKED!' : (move.impactLabel || 'IMPOSTER BRAHMIN!! 🚬🔥'));

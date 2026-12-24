@@ -1019,7 +1019,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
   fuzanRigged.updateAnimation('super_attack', 1, 0.1, 0.2, 'imposter_brahmin', 'idle', false, { vx: 3.0, vy: 0 });
-  assert.ok(Math.abs(fuzanRigged.motionGroup.rotation.y) > 0.2, 'imposter_brahmin super_attack must turn into ambush kick');
+  assert.ok(fuzanRigged.joints.leftShoulder.rotation.x < -0.4 && fuzanRigged.joints.rightShoulder.rotation.x < -0.4, 'imposter_brahmin super_attack must thrust both arms forward throwing the aura circle');
   fuzanRigged.updateAnimation('idle', 1, 0.05, 0.1, 'imposter_brahmin', 'idle', false, { vx: 0, vy: 0 });
   assert.ok(fuzanRigged.defaultRig.root.visible === true && fuzanRigged.brahminRig.root.visible === false, 'Returning to idle must restore Fuzan normal Panjabi model');
 
@@ -1275,7 +1275,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(candyChase.vel.x < -1.0, `Drunken ultimate must steer leftward toward opponent, got vel.x=${candyChase.vel.x}`);
 }
 
-// Verify Fuzan Mistisuji Imposter Brahmin ultimate attack spawns, hits, and triggers brahmin_expose
+// Verify Fuzan Mistisuji Imposter Brahmin ultimate throws the spinning aura circle at opponent after first dialogue & completes full sequence
 {
   const game = { scene3D: scene, superCinematic: { active:false, fighter:null, timer:0 } };
   const manager = new Manager(game);
@@ -1290,10 +1290,12 @@ function step(actor, opponent, count, delta = 0.05) {
   const startAngle = manager.active.effect.rotation.z;
   manager.update(0.5);
   assert.ok(manager.active.effect.rotation.z < startAngle && manager.active.effect.position.z < 0, 'imposter_brahmin 2D cigarette aura must spin slowly behind back (z < 0)');
-  manager.update(0.45); // triggers release
-  manager.update(0.2);
+  manager.update(0.45); // triggers release & begins throwing the aura circle forward
+  assert.equal(fuzan.pos.x, 0, 'Fuzan must stay on his side and throw the aura circle instead of teleporting');
+  assert.ok(manager.active.effect.position.x > 0 && manager.active.effect.position.z > -0.45, 'Thrown aura circle must fly forward toward opponent');
+  manager.update(0.25); // circle hits opponent cleanly mid-flight!
 
-  assert.ok(opp.health < hpBefore, `imposter_brahmin must deal damage to opponent (before=${hpBefore}, after=${opp.health})`);
+  assert.ok(opp.health < hpBefore, `imposter_brahmin thrown aura circle must deal damage to opponent (before=${hpBefore}, after=${opp.health})`);
   assert.equal(opp.state, 'knockdown', 'imposter_brahmin brahmin_expose reaction must launch opponent into knockdown');
   assert.ok(opp.vel.y > 4 && opp.vel.x > 4, 'imposter_brahmin brahmin_expose must knock opponent high up & back');
   manager.finish(true);

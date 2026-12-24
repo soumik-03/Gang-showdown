@@ -4805,19 +4805,17 @@ class HumanoidFighter3D {
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.68;
       } else if (superType === 'imposter_brahmin') {
-        // Sudden Imposter Reveal! Drops the fake pranam disguise into an explosive wide-arm ambush kick!
-        const ambushT = Math.min(1, actionTime / 0.42);
-        const arc = Math.sin(ambushT * Math.PI);
-        pelvisY = 1.38 + arc * 0.34;
-        mPos.x = facing * (0.28 + arc * 0.44);
-        mRot.y = facing * arc * 0.38;
-        torsoRot.x = -0.14; torsoRot.y = facing * 0.26;
-        headRot.x = -0.12; headRot.y = -facing * 0.18;
-        lShoulder.x = -1.62; lShoulder.z = -0.78; lElbow.x = -0.15;
-        rShoulder.x = -1.62; rShoulder.z = 0.78; rElbow.x = -0.15;
-        lHip.x = -0.82; rHip.x = 0.32; lKnee.x = 0.16; rKnee.x = 0.58;
+        // Two-hand overhead-to-forward throw launching the spinning aura circle at the opponent!
+        const throwT = Math.min(1, actionTime / 0.38);
+        pelvisY = 1.40;
+        mPos.x = facing * (0.14 + throwT * 0.16);
+        torsoRot.x = 0.08 + throwT * 0.14; torsoRot.y = -facing * 0.12;
+        headRot.x = -0.06; headRot.y = facing * 0.12;
+        lShoulder.x = -2.05 + throwT * 0.56; lShoulder.z = -0.24; lElbow.x = -0.22;
+        rShoulder.x = -2.05 + throwT * 0.56; rShoulder.z = 0.24; rElbow.x = -0.22;
+        lHip.x = -0.38; rHip.x = 0.30; lKnee.x = 0.52; rKnee.x = 0.24;
         leftHandMode = 'open'; rightHandMode = 'open';
-        lerpSpeed = 0.86;
+        lerpSpeed = 0.78;
       } else if (superType === 'screenshot_flash') {
         // Explosive Moon Breathing crescent flash slash dash!
         const snapT = Math.min(1, actionTime / 0.36);
