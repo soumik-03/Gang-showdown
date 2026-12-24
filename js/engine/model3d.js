@@ -2489,62 +2489,99 @@ class HumanoidFighter3D {
       });
     }
 
-    // 2. Crisp 3D Diet Coke Can held in Shi Lion's hand
+    // 2. Crisp High-Contrast 3D Diet Coke Can (dual-sided 512x256 bold label facing both sides!)
     const coke = new THREE.Group();
     coke.visible = false;
     let cokeTex = null;
     if (typeof document !== 'undefined' && document.createElement && typeof THREE.CanvasTexture === 'function') {
       const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
+      c.width = 512; c.height = 256;
       const ctx = c.getContext('2d');
-      const bgGrad = ctx.createLinearGradient(0, 0, 256, 0);
-      bgGrad.addColorStop(0, '#cbd5e1');
-      bgGrad.addColorStop(0.5, '#f8fafc');
-      bgGrad.addColorStop(1, '#94a3b8');
+      // Brushed silver-pearl Diet Coke aluminum wrap
+      const bgGrad = ctx.createLinearGradient(0, 0, 512, 0);
+      bgGrad.addColorStop(0, '#cfd6df');
+      bgGrad.addColorStop(0.25, '#f1f5f9');
+      bgGrad.addColorStop(0.5, '#cbd5e1');
+      bgGrad.addColorStop(0.75, '#f1f5f9');
+      bgGrad.addColorStop(1, '#cfd6df');
       ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Iconic bold crimson Diet Coke top & bottom bands + diagonal wave stripe
       ctx.fillStyle = '#dc2626';
-      ctx.fillRect(0, 32, 256, 22);
-      ctx.fillRect(0, 196, 256, 18);
-      ctx.fillStyle = '#dc2626';
-      ctx.font = 'bold 42px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Diet', 128, 118);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 46px serif';
-      ctx.fillText('Coke', 128, 168);
+      ctx.fillRect(0, 0, 512, 34);
+      ctx.fillRect(0, 222, 512, 34);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(0, 34, 512, 6);
+      ctx.fillRect(0, 216, 512, 6);
+
+      // Paint bold "Diet Coke" TWICE (at u=0.25 x=128 and u=0.75 x=384 -> squarely faces camera on both sides!)
+      [128, 384].forEach((lx) => {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        // Bright red diagonal dynamic Diet Coke swoosh underline
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(lx - 86, 178);
+        ctx.quadraticCurveTo(lx, 152, lx + 88, 172);
+        ctx.quadraticCurveTo(lx, 166, lx - 86, 186);
+        ctx.fill();
+
+        // Bold crimson "Diet"
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.font = 'italic 900 44px Georgia, serif';
+        ctx.strokeText('Diet', lx, 90);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillText('Diet', lx, 90);
+
+        // Bold jet-black "Coke"
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.font = '900 58px Georgia, serif';
+        ctx.strokeText('Coke', lx, 144);
+        ctx.fillStyle = '#09090b';
+        ctx.fillText('Coke', lx, 144);
+        ctx.restore();
+      });
+
       cokeTex = new THREE.CanvasTexture(c);
       if (typeof THREE.sRGBEncoding !== 'undefined') cokeTex.encoding = THREE.sRGBEncoding;
     }
     const canMat = new THREE.MeshStandardMaterial({
       ...(cokeTex ? { map: cokeTex } : { color: 0xe2e8f0 }),
-      roughness: 0.22,
-      metalness: 0.78
+      roughness: 0.42,
+      metalness: 0.16,
+      ...(cokeTex ? { emissiveMap: cokeTex, emissive: 0xffffff, emissiveIntensity: 0.22 } : {})
     });
-    const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.22, 16), canMat);
-    const canTop = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.025, 16), chromeMetal);
-    canTop.position.y = 0.12;
-    const canRedRing = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.008, 6, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.25, 20), canMat);
+    const canTop = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.026, 20), chromeMetal);
+    canTop.position.y = 0.138;
+    const canBot = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.020, 20), chromeMetal);
+    canBot.position.y = -0.135;
+    const canRedRing = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.008, 6, 20), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
     canRedRing.rotation.x = Math.PI / 2;
-    canRedRing.position.y = 0.10;
+    canRedRing.position.y = 0.122;
     const fizzGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.065, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+      new THREE.SphereGeometry(0.052, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending })
     );
-    fizzGlow.position.y = 0.17;
+    fizzGlow.position.y = 0.195;
     const cokeTrail = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.062, 0.72, 10),
-      new THREE.MeshBasicMaterial({ color: 0xfef2f2, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(0.014, 0.048, 0.64, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef2f2, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    cokeTrail.position.y = 0.44;
+    cokeTrail.position.y = 0.56;
     cokeTrail.visible = false;
     const cokeHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.095, 0.014, 6, 20),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+      new THREE.TorusGeometry(0.115, 0.012, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending })
     );
     cokeHalo.rotation.x = Math.PI / 2;
+    cokeHalo.position.y = -0.02;
     cokeHalo.visible = false;
-    coke.add(canBody, canTop, canRedRing, fizzGlow, cokeTrail, cokeHalo);
+    coke.add(canBody, canTop, canBot, canRedRing, fizzGlow, cokeTrail, cokeHalo);
     this.shilionDietCokeGroup = coke;
     this.shilionCokeDropFx = { cokeTrail, cokeHalo, fizzGlow };
 
@@ -2899,15 +2936,16 @@ class HumanoidFighter3D {
           if (dropFrac > 0) {
             const dropH = Math.pow(dropFrac, 1.25) * 1.65;
             this.shilionDietCokeGroup.position.set(0, -0.075 - 0.19 * dropH, 0.075 + 0.98 * dropH);
-            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42 + dropFrac * 4.4, 0.15, dropFrac * 2.8);
+            // Keep can upright so "Diet Coke" text reads crystal clear all the way down!
+            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42, dropFrac * Math.PI * 1.6, 0.06 * Math.sin(dropFrac * 8.0));
             if (this.shilionDietCokeGroup.scale && typeof this.shilionDietCokeGroup.scale.setScalar === 'function') {
-              this.shilionDietCokeGroup.scale.setScalar(1.55);
+              this.shilionDietCokeGroup.scale.setScalar(1.62);
             }
           } else {
             this.shilionDietCokeGroup.position.set(0, -0.075, 0.075);
-            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42, 0.15, 0);
+            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42, 0.05, 0);
             if (this.shilionDietCokeGroup.scale && typeof this.shilionDietCokeGroup.scale.setScalar === 'function') {
-              this.shilionDietCokeGroup.scale.setScalar(1.22);
+              this.shilionDietCokeGroup.scale.setScalar(1.30);
             }
           }
           if (this.shilionCokeDropFx) {
