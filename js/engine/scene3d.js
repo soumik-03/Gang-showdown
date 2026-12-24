@@ -1082,13 +1082,13 @@ class GameScene3D {
           this.targetLookAt.set(wheelFocusX, wheelFocusY - 0.05, 0.2);
           lerpSpeed = 0.28;
         } else if (superType === 'activa_crash') {
-          // Frame Shi Lion holding his Diet Coke can & hopping onto the pearl-white Activa scooty!
-          const bikeFocusX = faceX + facing * 0.18;
-          const bikeFocusY = (ownerPos.y || 0) + 1.38;
-          const camDist = 5.45 - progress * 0.35;
-          this.targetCameraPos.set(bikeFocusX - facing * 0.95, bikeFocusY + 0.45, (faceZ || 0.2) + camDist);
-          this.targetLookAt.set(bikeFocusX, bikeFocusY - 0.10, 0.08);
-          lerpSpeed = 0.30;
+          // Frame Shi Lion getting angry -> sitting on jet-black Activa 6G -> holding Diet Coke can!
+          const bikeFocusX = faceX + facing * 0.16;
+          const bikeFocusY = (ownerPos.y || 0) + 1.32;
+          const camDist = 5.65 - progress * 0.30;
+          this.targetCameraPos.set(bikeFocusX - facing * 1.15, bikeFocusY + 0.42, (faceZ || 0.2) + camDist);
+          this.targetLookAt.set(bikeFocusX, bikeFocusY - 0.12, 0.08);
+          lerpSpeed = 0.26;
         } else {
           const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
           const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
@@ -1115,6 +1115,12 @@ class GameScene3D {
           this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.85, 5.45);
           this.targetLookAt.set(opponentPos.x, opponentPos.y + 1.35, 0.12);
           lerpSpeed = 0.48;
+        } else if (superType === 'activa_crash' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 2.65)) < 0.88) {
+          // Flash cut over to the other side right as the opponent transforms into the panicked Black Dog!
+          const sideOff = ownerPos.x <= opponentPos.x ? -0.85 : 0.85;
+          this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.48, 4.75);
+          this.targetLookAt.set(opponentPos.x, opponentPos.y + 0.72, 0.12);
+          lerpSpeed = 0.52;
         } else {
           // Mid-arena shot: show both attacker pose/face and the attack hitting & launching the opponent
           let focusX = (ownerPos.x + opponentPos.x) / 2;

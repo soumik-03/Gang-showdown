@@ -2383,12 +2383,13 @@ class SuperAttackManager {
     const opponent = run.opponent;
     if (owner) {
       owner.shilionScootyActive = true;
-      owner.shilionDietCokeActive = true;
+      owner.shilionDietCokeActive = false; // Appears in hand right after sitting on the Activa 6G!
       if (typeof owner.sayBubble === 'function') {
-        owner.sayBubble("AB MERI ACTIVA AUR DIET COKE DEKH!! 🛵🥤💢", 1.55);
+        owner.sayBubble("DON'T TEST MY TEMPER!! CALLING MY ACTIVA!! 😠💢", 1.1);
       }
     }
     if (opponent) opponent.blackDogForm = false;
+    run.satAnnounced = false;
     run.crashed = false;
     run.flightElapsed = 0;
     run.crashElapsed = 0;
@@ -2416,13 +2417,13 @@ class SuperAttackManager {
     const opponent = run.opponent;
     if (!owner || !opponent) return;
 
-    // Ensure enough road spacing so the Activa accelerates dramatically before crashing into the dog!
+    owner.shilionDietCokeActive = true;
     const facing = (opponent.pos.x >= owner.pos.x) ? 1 : -1;
     owner.facing = facing;
-    if (Math.abs(opponent.pos.x - owner.pos.x) < 5.6) {
-      owner.pos.x = Math.max(-7.6, Math.min(7.6, opponent.pos.x - facing * 5.6));
-      if (Math.abs(opponent.pos.x - owner.pos.x) < 4.5) {
-        opponent.pos.x = Math.max(-7.6, Math.min(7.6, owner.pos.x + facing * 4.8));
+    if (Math.abs(opponent.pos.x - owner.pos.x) < 6.2) {
+      owner.pos.x = Math.max(-7.6, Math.min(7.6, opponent.pos.x - facing * 6.2));
+      if (Math.abs(opponent.pos.x - owner.pos.x) < 5.0) {
+        opponent.pos.x = Math.max(-7.6, Math.min(7.6, owner.pos.x + facing * 5.2));
       }
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
       if (typeof opponent.updateModelTransform === 'function') opponent.updateModelTransform();
@@ -2432,19 +2433,19 @@ class SuperAttackManager {
     run.rideFacing = facing;
     run.flightElapsed = 0;
 
-    // THE EXACT MOMENT SHI LION STARTS MOVING ON SCOOTY + COKE: OPPONENT BECOMES A BLACK DOG!
+    // FLASH TO OTHER SIDE: Opponent transforms visibly into a panicked Black Dog!
     opponent.blackDogForm = true;
     opponent.vel.x = 0;
     opponent.isCrouching = false;
     if (typeof opponent.sayBubble === 'function') {
-      opponent.sayBubble("BARK?! WOOF!! KUTTA KAISE BAN GAYA?! 🐕😱", 1.75);
+      opponent.sayBubble("WOOF?! ARRE MAIN KAALA KUTTA KAISE BAN GAYA?! 🐕😱", 2.1);
     }
     if (typeof owner.sayBubble === 'function') {
-      owner.sayBubble("CHAL HAT!! DIET COKE EXPRESS!! 🛵💨🥤", 1.65);
+      owner.sayBubble("DIET COKE IN HAND — ACTIVA FULL THROTTLE!! 🛵🥤💨", 2.0);
     }
     if (this.game.scene3D) {
       const oppPos = new THREE.Vector3(opponent.pos.x, opponent.pos.y + 0.9, 0.2);
-      this.game.scene3D.spawn3DHitSparks(oppPos, 0x111216, 26);
+      this.game.scene3D.spawn3DHitSparks(oppPos, 0x111216, 28);
       this.game.scene3D.spawn3DHitSparks(oppPos, 0xef4444, 18);
       this.game.scene3D.spawnImpactFlash(oppPos, 0x18181b, 'POOF! BLACK DOG!! 🐕💨');
     }
@@ -2529,7 +2530,16 @@ class SuperAttackManager {
     }
 
     if (!run.released) {
-      if (Math.random() < delta * 20) {
+      if (run.elapsed >= 0.85 && !run.satAnnounced) {
+        run.satAnnounced = true;
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.95);
+      }
+      if (run.elapsed >= 1.70 && !owner.shilionDietCokeActive) {
+        owner.shilionDietCokeActive = true;
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("HOLDS DIET COKE CAN!! FIZZ READY!! 🥤✨", 1.05);
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.45, owner.pos.y + 1.55, 0.28), 0xffffff, 16);
+      }
+      if (Math.random() < delta * 18) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 1.85, 0.25), 0xef4444, 2);
       }
       return;
@@ -2538,33 +2548,36 @@ class SuperAttackManager {
     run.flightElapsed = (run.flightElapsed || 0) + delta;
 
     if (!run.crashed) {
+      // Wait 0.85s during Black Dog flash-cut reveal so player clearly sees opponent become the Black Dog, then drive steadily into crash!
+      if (run.flightElapsed < 0.85) return;
+
+      const driveT = run.flightElapsed - 0.85;
       const targetX = opponent && opponent.pos ? opponent.pos.x : owner.pos.x + (run.rideFacing || 1) * 5.5;
       const facing = run.rideFacing || owner.facing || 1;
       owner.facing = facing;
-      // Smooth rapid acceleration toward the Black Dog until impact point (~1.18m gap)
       const desiredStop = targetX - facing * 1.15;
       const dir = desiredStop >= owner.pos.x ? 1 : -1;
-      const speed = 9.5 + Math.min(8.5, run.flightElapsed * 12.0);
+      const speed = 6.2 + Math.min(4.8, driveT * 5.5);
       owner.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + dir * speed * delta));
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
 
-      if (Math.random() < delta * 26) {
+      if (Math.random() < delta * 24) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x - facing * 0.85, owner.pos.y + 0.3, 0.18), 0xe2e8f0, 2);
       }
 
-      if (Math.abs(owner.pos.x - targetX) <= 1.28 || run.flightElapsed >= 0.82) {
+      if (Math.abs(owner.pos.x - targetX) <= 1.28 || driveT >= 1.10) {
         this.triggerActivaDogCrashImpact(run);
       }
     } else {
       run.crashElapsed = (run.crashElapsed || 0) + delta;
       // Slight post-crash scooter skid slowdown
       const skidDir = run.rideFacing || owner.facing || 1;
-      const skidVel = Math.max(0, 4.2 * (1.0 - run.crashElapsed / 0.45));
+      const skidVel = Math.max(0, 3.6 * (1.0 - run.crashElapsed / 0.55));
       owner.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + skidDir * skidVel * delta));
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
 
-      // Keep Black Dog transformed through the crash launch (~0.68s) then poof back to normal
-      if (!run.dogReverted && run.crashElapsed >= 0.68 && opponent) {
+      // Keep Black Dog transformed through the crash bounce (~0.85s) so impact reads clearly, then poof back to normal
+      if (!run.dogReverted && run.crashElapsed >= 0.85 && opponent) {
         run.dogReverted = true;
         opponent.blackDogForm = false;
         if (this.game.scene3D) {

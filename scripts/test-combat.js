@@ -787,17 +787,24 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(shilionJson.images.length, 6, 'expected 6 embedded 2K PBR images in shilion.glb');
   assert.ok(Array.isArray(shilionJson.buffers) && shilionJson.buffers[0].byteLength > 0, 'shilion.glb must declare glTF binary buffer');
 
+  const activaJson = parseGlbJson('assets/models/activa_6g.glb');
+  const activaTris = activaJson.meshes.reduce((acc, m) => acc + (activaJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(activaTris >= 5000 && activaTris <= 15000, `expected ~7.3k triangles in activa_6g.glb, got ${activaTris}`);
+  assert.ok(activaJson.meshes.some(m => m.name === 'Wheel_Front') && activaJson.meshes.some(m => m.name === 'Wheel_Rear'), 'activa_6g.glb must export independent pivoting front/rear wheels');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson)))));
+      const targetJson = p.includes('activa') ? activaJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson))))));
       const rootNode = new AnimeGroup();
-      const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
-      boneNames.forEach(bn => {
-        const b = new AnimeGroup();
-        b.isBone = true;
-        b.name = bn;
-        rootNode.add(b);
-      });
+      if (targetJson.skins && targetJson.skins[0]) {
+        const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
+        boneNames.forEach(bn => {
+          const b = new AnimeGroup();
+          b.isBone = true;
+          b.name = bn;
+          rootNode.add(b);
+        });
+      }
       targetJson.meshes.forEach(m => {
         const sm = new MockSkinnedMesh(new Geometry(), new AnimeMaterial({ map: {}, normalMap: {}, roughnessMap: {} }));
         sm.name = m.name;
@@ -1304,29 +1311,34 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(ubhamVic.ubhamPhotoTaken, true, 'Ubham must trigger smartphone photo snap over fallen opponent');
 }
 
-// Verify Shi Lion Activa Diet Coke Rage ultimate: mounts Activa + Coke -> opponent becomes Black Dog at exact move start -> Activa crashes into dog
+// Verify Shi Lion 3-beat slow Activa 6G Diet Coke Rage ultimate: sit on Activa -> hold Diet Coke -> flash to Black Dog -> drive & crash into dog
 {
   const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
   const manager = new Manager(game);
   const shilion = new Fighter(scene, {
     id: 'shilion',
     name: 'Shi Lion',
-    superMove: { type: 'activa_crash', name: 'ACTIVA DIET COKE CRASH!!', auraColor: '#ef4444', damage: 86, blockDamage: 25, range: 16.0, reaction: 'activa_dog_crash', cinematic: { charge: 0.4, flight: 1.5, recovery: 0.4 } }
+    superMove: { type: 'activa_crash', name: 'ACTIVA DIET COKE CRASH!!', auraColor: '#ef4444', damage: 86, blockDamage: 25, range: 16.0, reaction: 'activa_dog_crash', cinematic: { charge: 2.0, flight: 2.55, recovery: 0.6 } }
   }, -3.5, true);
   const opp = fighter(3.5, false);
   shilion.superMeter = 100;
   const hpBefore = opp.health;
   assert.equal(manager.start(shilion, opp), true, 'Shi Lion activa_crash ultimate must start');
   assert.equal(shilion.shilionScootyActive, true, 'Activa scooty must spawn during rage charge');
-  assert.equal(shilion.shilionDietCokeActive, true, 'Diet Coke can must appear in hand during charge');
+  assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can waits until Shi Lion sits onto the Activa 6G');
   assert.equal(opp.blackDogForm, false, 'Opponent stays human before scooty starts moving');
 
-  // Advance to release (moment Shi Lion begins riding Activa forward)
-  manager.update(0.42);
-  assert.equal(opp.blackDogForm, true, 'Opponent must transform into Black Dog the exact moment Activa starts moving');
+  // Step through Beat 2 (sitting at >= 0.85s) and Beat 3 (holding Diet Coke at >= 1.70s)
+  for (let i = 0; i < 35; i++) manager.update(0.05);
+  assert.equal(shilion.shilionDietCokeActive, true, 'Shi Lion must hold Diet Coke can once seated on Activa 6G');
+  assert.equal(opp.blackDogForm, false, 'Opponent stays human until release');
 
-  // Step Activa scooty ride until crash impact into the Black Dog
-  for (let i = 0; i < 20; i++) manager.update(0.05);
+  // Advance to release (flash cut -> Black Dog morph!)
+  for (let i = 0; i < 6; i++) manager.update(0.05);
+  assert.equal(opp.blackDogForm, true, 'Opponent must transform into Black Dog on flash-cut release');
+
+  // Step through 0.85s reveal pause + 1.15s Activa ride until crash impact into the Black Dog
+  for (let i = 0; i < 42; i++) manager.update(0.05);
   assert.equal(manager.active.crashed, true, 'Activa scooty must crash into the Black Dog opponent');
   assert.equal(opp.health, hpBefore - 86, 'Activa crash into Black Dog must deal 86 damage');
   assert.equal(opp.state, 'knockdown', 'Black Dog opponent must launch into knockdown on Activa impact');

@@ -275,7 +275,7 @@ window.CHARACTERS = [
     nickname: "Short-Tempered Activa Menace",
     tagline: "165 cm short-tempered heavyweight who loses his cool, calls out his Activa scooty with a Diet Coke can, turns rivals into a black dog & crashes straight into them.",
     avatar: "assets/avatars/shilion.svg?v=1.0",
-    modelPath: "assets/models/shilion.glb?v=1.0",
+    modelPath: "assets/models/shilion.glb?v=1.1",
     themeColor: "#566346",
     combat: { speed: 5.15, jumpForce: 9.2 },
     body: { type: "shilion", primary: "#566346", secondary: "#43464b", hat: "#1f2024", glow: "#ef4444" },
@@ -283,7 +283,7 @@ window.CHARACTERS = [
       intro: "Oye! Don't test my temper — my Activa is parked right outside!",
       super: "THAT'S IT!! ACTIVA + DIET COKE RAGE!! 🛵🥤🐕",
       win: "Got flattened while barking like a stray black dog! Never mess with my Diet Coke!",
-      roast: "All that talk and you still got run over by a 110cc Activa!"
+      roast: "All that talk and you still got run over by a 125cc Activa!"
     },
     superMove: {
       id: "shilion_activa_crash",
@@ -297,7 +297,7 @@ window.CHARACTERS = [
       range: 16.0,
       reaction: "activa_dog_crash",
       impactLabel: "DOG CRASHED!! 🛵💥🐕",
-      cinematic: { charge: 1.55, flight: 1.75, recovery: 0.72, zoom: 1.14 }
+      cinematic: { charge: 2.65, flight: 2.55, recovery: 0.85, zoom: 1.15 }
     }
   }
 ];

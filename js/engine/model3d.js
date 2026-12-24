@@ -2355,131 +2355,105 @@ class HumanoidFighter3D {
   buildShiLionProps() {
     if (typeof THREE === 'undefined' || !this.modelGroup) return;
 
-    // 1. Honda Activa Style 3D Scooty mounted inside modelGroup (+Z forward = rider forward direction)
+    // 1. Sleek Black Honda Activa 6G 125cc Scooty mounted inside modelGroup (+Z forward = rider direction)
     const scooty = new THREE.Group();
     scooty.visible = false;
 
-    const pearlWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.24, metalness: 0.35 });
-    const matteBlack = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.72, metalness: 0.12 });
-    const chromeMetal = new THREE.MeshStandardMaterial({ color: 0xd4dce6, roughness: 0.20, metalness: 0.88 });
-    const seatLeather = new THREE.MeshStandardMaterial({ color: 0x202227, roughness: 0.85, metalness: 0.04 });
-    const tireRubber = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.92, metalness: 0.04 });
+    const fallbackBody = new THREE.Group();
+    const glossBlack = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.24, metalness: 0.42 });
+    const matteBlack = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.78, metalness: 0.08 });
+    const chromeMetal = new THREE.MeshStandardMaterial({ color: 0xd4dce6, roughness: 0.18, metalness: 0.88 });
+    const tireRubber = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.92, metalness: 0.04 });
     const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc });
-    const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-    const indicatorMat = new THREE.MeshBasicMaterial({ color: 0xff9f1a });
 
     const makeWheel = (zPos) => {
       const wg = new THREE.Group();
-      wg.position.set(0, 0.26, zPos);
-      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.068, 10, 22), tireRubber);
+      wg.position.set(0, 0.24, zPos);
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.06, 10, 20), tireRubber);
       tire.rotation.y = Math.PI / 2;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.085, 14), chromeMetal);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 12), matteBlack);
       rim.rotation.z = Math.PI / 2;
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10), matteBlack);
-      hub.rotation.z = Math.PI / 2;
-      wg.add(tire, rim, hub);
+      wg.add(tire, rim);
       return wg;
     };
 
-    const wheelF = makeWheel(0.72);
-    const wheelR = makeWheel(-0.68);
-    scooty.add(wheelF, wheelR);
+    const wheelF = makeWheel(0.69);
+    const wheelR = makeWheel(-0.62);
+    fallbackBody.add(wheelF, wheelR);
+    const fbApron = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.62, 0.26), glossBlack);
+    fbApron.position.set(0, 0.68, 0.56);
+    const fbV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.30, 0.28), chromeMetal);
+    fbV.position.set(0, 0.70, 0.58);
+    const fbHeadlight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.05), headLightMat);
+    fbHeadlight.position.set(0, 1.15, 0.60);
+    const fbSeat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.70), matteBlack);
+    fbSeat.position.set(0, 0.78, -0.32);
+    const fbRear = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.78), glossBlack);
+    fbRear.position.set(0, 0.58, -0.36);
+    fallbackBody.add(fbApron, fbV, fbHeadlight, fbSeat, fbRear);
+    scooty.add(fallbackBody);
 
-    // Wide Activa Floorboard & Under-Chassis
-    const floorBoard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.62), matteBlack);
-    floorBoard.position.set(0, 0.24, 0.20);
-    const underPan = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.85), matteBlack);
-    underPan.position.set(0, 0.18, 0.05);
-    scooty.add(floorBoard, underPan);
-
-    // Front Apron Shield + Front Mudguard
-    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.64, 0.26), pearlWhite);
-    apron.position.set(0, 0.68, 0.58);
-    apron.rotation.x = -0.22;
-    const mudguard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.16, 12, 1, false, 0, Math.PI), pearlWhite);
-    mudguard.rotation.z = Math.PI / 2;
-    mudguard.position.set(0, 0.36, 0.72);
-    // Chrome Activa front grille accent strip + bright indicator lenses
-    const apronV = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.28), chromeMetal);
-    apronV.position.set(0, 0.69, 0.60);
-    apronV.rotation.x = -0.22;
-    [-0.14, 0.14].forEach((ix) => {
-      const ind = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.28), indicatorMat);
-      ind.position.set(ix, 0.74, 0.60);
-      ind.rotation.x = -0.22;
-      scooty.add(ind);
-    });
-    scooty.add(apron, mudguard, apronV);
-
-    // Steering Column, Headlight Cowling, Handlebar Grips & Mirrors
-    const steerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.34, 10), matteBlack);
-    steerCol.position.set(0, 1.04, 0.52);
-    steerCol.rotation.x = -0.18;
-    const headCowl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.22), pearlWhite);
-    headCowl.position.set(0, 1.22, 0.54);
-    const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.05), headLightMat);
-    headlight.position.set(0, 1.22, 0.65);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.04), matteBlack);
-    visor.position.set(0, 1.32, 0.56);
-    visor.rotation.x = -0.35;
-    const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.66, 8), chromeMetal);
-    handleBar.rotation.z = Math.PI / 2;
-    handleBar.position.set(0, 1.23, 0.48);
-    [-0.29, 0.29].forEach((gx) => {
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.13, 8), matteBlack);
-      grip.rotation.z = Math.PI / 2;
-      grip.position.set(gx, 1.23, 0.48);
-      const mirrorStem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 6), chromeMetal);
-      mirrorStem.position.set(gx * 0.82, 1.34, 0.50);
-      mirrorStem.rotation.z = gx < 0 ? 0.35 : -0.35;
-      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.025), matteBlack);
-      mirror.position.set(gx * 0.96, 1.42, 0.50);
-      scooty.add(grip, mirrorStem, mirror);
-    });
-    scooty.add(steerCol, headCowl, headlight, visor, handleBar);
-
-    // Wide Rear Activa Cowl Body, Long Black Seat, Chrome Grab Rail, Tail Light & Silencer
-    const rearCowl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.84), pearlWhite);
-    rearCowl.position.set(0, 0.62, -0.38);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.13, 0.72), seatLeather);
-    seat.position.set(0, 0.86, -0.34);
-    const grabRail = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 6, 14, Math.PI), chromeMetal);
-    grabRail.rotation.x = Math.PI / 2;
-    grabRail.rotation.z = Math.PI;
-    grabRail.position.set(0, 0.86, -0.74);
-    const tailLight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), tailLightMat);
-    tailLight.position.set(0, 0.72, -0.82);
-    const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.58, 10), matteBlack);
-    muffler.rotation.x = Math.PI / 2;
-    muffler.position.set(0.27, 0.32, -0.58);
-    const mufflerShield = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.08, 0.44), chromeMetal);
-    mufflerShield.position.set(0.33, 0.33, -0.58);
-    scooty.add(rearCowl, seat, grabRail, tailLight, muffler, mufflerShield);
-
-    // Exhaust Smoke Puffs
+    // Exhaust Smoke Puffs & Headlight Beam Cone
     const exhaustPuffs = [];
     for (let i = 0; i < 4; i++) {
       const puff = new THREE.Mesh(
         new THREE.SphereGeometry(0.065 + i * 0.018, 7, 6),
-        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 })
+        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.52 })
       );
-      puff.position.set(0.27, 0.34 + i * 0.06, -0.96 - i * 0.18);
+      puff.position.set(0.24, 0.32 + i * 0.06, -0.92 - i * 0.18);
       scooty.add(puff);
       exhaustPuffs.push(puff);
     }
 
-    // Headlight speed beam cone
     const beamCone = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.45, 1.35, 10),
+      new THREE.CylinderGeometry(0.08, 0.44, 1.35, 10),
       new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     beamCone.rotation.x = Math.PI / 2;
-    beamCone.position.set(0, 1.15, 1.35);
+    beamCone.position.set(0, 1.12, 1.32);
     scooty.add(beamCone);
 
     this.modelGroup.add(scooty);
     this.shilionScootyGroup = scooty;
-    this.shilionScootyParts = { wheelF, wheelR, exhaustPuffs, headlight };
+    this.shilionScootyParts = { wheelF, wheelR, exhaustPuffs, headlight: fbHeadlight };
+
+    // Load the sculpted jet-black Activa 6G 125cc GLB asset cleanly if loader is available
+    if (typeof THREE.GLTFLoader === 'function') {
+      const vLoader = new THREE.GLTFLoader();
+      vLoader.load('assets/models/activa_6g.glb?v=1.0', (gltf) => {
+        if (!gltf || !gltf.scene || !this.shilionScootyGroup) return;
+        let glbWheelF = null;
+        let glbWheelR = null;
+        const canPhys = typeof THREE.MeshPhysicalMaterial === 'function';
+        const StdCtor = typeof THREE.MeshStandardMaterial === 'function' ? THREE.MeshStandardMaterial : THREE.MeshBasicMaterial;
+        const PhysCtor = canPhys ? THREE.MeshPhysicalMaterial : StdCtor;
+
+        gltf.scene.traverse((child) => {
+          if (!child.isMesh) return;
+          child.frustumCulled = false;
+          child.castShadow = true;
+          child.receiveShadow = true;
+          const mName = (child.name || '').toLowerCase();
+          if (mName === 'wheel_front') glbWheelF = child;
+          else if (mName === 'wheel_rear') glbWheelR = child;
+          if (mName.includes('body_black')) {
+            child.material = new PhysCtor({ color: 0x111318, roughness: 0.20, metalness: 0.42, clearcoat: 0.88, clearcoatRoughness: 0.12, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+          } else if (mName.includes('chrome')) {
+            child.material = new StdCtor({ color: 0xdce2ec, roughness: 0.16, metalness: 0.92, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+          } else if (mName.includes('lights')) {
+            const oldMap = child.material && child.material.map ? child.material.map : null;
+            if (oldMap && typeof THREE.sRGBEncoding !== 'undefined') oldMap.encoding = THREE.sRGBEncoding;
+            child.material = new THREE.MeshBasicMaterial({ color: 0xffffff, ...(oldMap ? { map: oldMap } : {}), side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+          } else {
+            child.material = new StdCtor({ color: 0x1b1d23, roughness: 0.78, metalness: 0.10, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+          }
+        });
+        if (fallbackBody.parent) fallbackBody.parent.remove(fallbackBody);
+        this.shilionScootyGroup.add(gltf.scene);
+        if (glbWheelF) this.shilionScootyParts.wheelF = glbWheelF;
+        if (glbWheelR) this.shilionScootyParts.wheelR = glbWheelR;
+      });
+    }
 
     // 2. Crisp 3D Diet Coke Can held in Shi Lion's hand
     const coke = new THREE.Group();
@@ -3034,7 +3008,7 @@ class HumanoidFighter3D {
     // Base facing orientation: faces opponent on forward/idle/attacks, turns away on walk_back, faces front on Padmasana, and full side-ride on Activa
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
     const isBrahminMeditating = (state === 'super_charge' && superType === 'imposter_brahmin' && !isDead);
-    const isScootyRiding = (this.charId === 'shilion' && !isDead && (state === 'super_attack' || (state === 'super_charge' && actionTime >= 0.72)) && superType === 'activa_crash');
+    const isScootyRiding = (this.charId === 'shilion' && !isDead && (state === 'super_attack' || (state === 'super_charge' && actionTime >= 0.85)) && superType === 'activa_crash');
     const targetFacingY = isBrahminMeditating ? 0 : (isScootyRiding ? facing * Math.PI * 0.45 : (state === 'walk_back' ? -baseFacingY : baseFacingY));
     if (typeof this.visualFacingY !== 'number') this.visualFacingY = baseFacingY;
     this.visualFacingY += (targetFacingY - this.visualFacingY) * Math.min(1, delta * 14);
@@ -4009,27 +3983,32 @@ class HumanoidFighter3D {
         lHip.x = -0.28; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.34;
         lerpSpeed = 0.62;
       } else if (superType === 'activa_crash') {
-        // Stage 1: Rage fume holding Diet Coke can -> Stage 2: Hops onto Activa Scooty ready to floor it!
-        const mounted = actionTime >= 0.72;
-        if (!mounted) {
-          const rageShake = Math.sin(this.animTime * 28.0) * 0.06;
-          pelvisY = 1.38;
-          torsoRot.x = 0.12; torsoRot.z = rageShake;
-          headRot.x = -0.08;
-          rShoulder.x = -1.95; rShoulder.z = 0.18; rElbow.x = -0.45;
-          lShoulder.x = -0.82; lShoulder.z = -0.28; lElbow.x = -1.55;
+        // Slower 3-beat setup: 1) Rage fume beside parked Activa -> 2) Sits on Activa seat holding both bars -> 3) Raises Diet Coke can in right hand!
+        const isSitting = actionTime >= 0.85;
+        const holdingCoke = actionTime >= 1.70;
+        if (!isSitting) {
+          const rageShake = Math.sin(this.animTime * 24.0) * 0.055;
+          pelvisY = 1.40;
+          torsoRot.x = 0.14; torsoRot.z = rageShake;
+          headRot.x = -0.06;
+          rShoulder.x = -1.65; rShoulder.z = 0.20; rElbow.x = -0.85;
+          lShoulder.x = -0.85; lShoulder.z = -0.25; lElbow.x = -1.55;
           leftHandMode = 'fist'; rightHandMode = 'fist';
         } else {
-          pelvisY = 1.02 + Math.sin(this.animTime * 18.0) * 0.015;
-          torsoRot.x = 0.16; torsoRot.y = 0;
+          pelvisY = 0.96 + Math.sin(this.animTime * 14.0) * 0.012;
+          torsoRot.x = 0.18; torsoRot.y = 0;
           headRot.x = -0.08; headRot.y = 0;
-          lShoulder.x = -0.98; lShoulder.z = -0.14; lElbow.x = -0.32;
-          rShoulder.x = -1.35; rShoulder.z = 0.26; rElbow.x = -0.62;
-          lHip.x = -0.92; lHip.z = -0.18; lKnee.x = 1.25;
-          rHip.x = -0.92; rHip.z = 0.18; rKnee.x = 1.25;
+          lShoulder.x = -1.04; lShoulder.z = -0.14; lElbow.x = -0.30;
+          if (holdingCoke) {
+            rShoulder.x = -1.42; rShoulder.z = 0.24; rElbow.x = -0.52;
+          } else {
+            rShoulder.x = -1.04; rShoulder.z = 0.14; rElbow.x = -0.30;
+          }
+          lHip.x = -0.94; lHip.z = -0.18; lKnee.x = 1.24;
+          rHip.x = -0.94; rHip.z = 0.18; rKnee.x = 1.24;
           leftHandMode = 'fist'; rightHandMode = 'fist';
         }
-        lerpSpeed = 0.58;
+        lerpSpeed = 0.34;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -4158,18 +4137,18 @@ class HumanoidFighter3D {
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.82;
       } else if (superType === 'activa_crash') {
-        // Seated on Activa scooty, left hand steering handlebar, right hand thrusting Diet Coke can forward!
-        const revVib = Math.sin(this.animTime * 34.0) * 0.018;
-        pelvisY = 1.02 + revVib;
-        mRot.z = facing * 0.04;
-        torsoRot.x = 0.24; torsoRot.y = 0;
-        headRot.x = -0.14; headRot.y = 0;
-        lShoulder.x = -1.02; lShoulder.z = -0.12; lElbow.x = -0.28;
-        rShoulder.x = -1.38; rShoulder.z = 0.22; rElbow.x = -0.42;
-        lHip.x = -0.95; lHip.z = -0.18; lKnee.x = 1.26;
-        rHip.x = -0.95; rHip.z = 0.18; rKnee.x = 1.26;
+        // Seated on jet-black Activa 6G, left hand steering handlebar, right hand thrusting Diet Coke can forward!
+        const revVib = Math.sin(this.animTime * 30.0) * 0.014;
+        pelvisY = 0.96 + revVib;
+        mRot.z = facing * 0.035;
+        torsoRot.x = 0.22; torsoRot.y = 0;
+        headRot.x = -0.12; headRot.y = 0;
+        lShoulder.x = -1.04; lShoulder.z = -0.12; lElbow.x = -0.28;
+        rShoulder.x = -1.40; rShoulder.z = 0.22; rElbow.x = -0.44;
+        lHip.x = -0.96; lHip.z = -0.18; lKnee.x = 1.24;
+        rHip.x = -0.96; rHip.z = 0.18; rKnee.x = 1.24;
         leftHandMode = 'fist'; rightHandMode = 'fist';
-        lerpSpeed = 0.84;
+        lerpSpeed = 0.52;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -4296,10 +4275,13 @@ class HumanoidFighter3D {
     this.motionGroup.rotation.z += (mRot.z - this.motionGroup.rotation.z) * lerpSpeed;
 
     // Apply Lerping to Every Joint
-    if (this.charId === 'candymal' || this.charId === 'shilion') {
+    if (this.charId === 'candymal') {
       // Wide barrel chest/belly clearance so stocky arms don't clip into torso
       lShoulder.z -= 0.14;
       rShoulder.z += 0.14;
+    } else if (this.charId === 'shilion') {
+      lShoulder.z -= 0.05;
+      rShoulder.z += 0.05;
     }
     const pelvisTargetY = pelvisY + (this.pelvisRestOffset || 0);
     if (this.pelvis) this.pelvis.position.y += (pelvisTargetY - this.pelvis.position.y) * lerpSpeed;
