@@ -780,9 +780,16 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamJson.images.length, 6, 'expected 6 embedded 2K PBR images (Body D/N/R + Outfit D/N/R)');
   assert.ok(Array.isArray(ubhamJson.buffers) && ubhamJson.buffers[0].byteLength > 0, 'ubham.glb must declare glTF binary buffer');
 
+  const shilionJson = parseGlbJson('assets/models/shilion.glb');
+  const shilionTris = shilionJson.meshes.reduce((acc, m) => acc + (shilionJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(shilionTris >= 15000 && shilionTris <= 21000, `expected ~16.8k triangles in shilion.glb, got ${shilionTris}`);
+  assert.equal(shilionJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in shilion.glb');
+  assert.equal(shilionJson.images.length, 6, 'expected 6 embedded 2K PBR images in shilion.glb');
+  assert.ok(Array.isArray(shilionJson.buffers) && shilionJson.buffers[0].byteLength > 0, 'shilion.glb must declare glTF binary buffer');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : gokuJson))));
+      const targetJson = p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson)))));
       const rootNode = new AnimeGroup();
       const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
       boneNames.forEach(bn => {
@@ -950,6 +957,25 @@ function step(actor, opponent, count, delta = 0.05) {
   ubhamRigged.updateAnimation('idle', 1, 0.05, 0.2, 'skin_roulette', 'idle', false, { vx: 0, vy: 0, ubhamSkinId: null, ubhamRifle: false });
   assert.equal(ubhamRigged.ubhamRifleGroup.visible, false, '3D rifle must hide after Skin Roulette ends');
   assert.equal(ubhamMeshes.Ubham_Hair.material.emissiveIntensity, 0.0, 'Original Ubham black hair emissive must restore cleanly');
+
+  // Verify assets/models/shilion.glb loads cleanly into 7 PBR meshes, Activa scooty, Diet Coke & Black Dog transform
+  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.0' });
+  assert.equal(shilionRigged.hasSkinnedGlb, true, 'shilion must bind skinned shilion.glb skeleton');
+  const shilionMeshes = {};
+  shilionRigged.meshParts.forEach(m => { shilionMeshes[m.name] = m; });
+  assert.ok(shilionMeshes.Shilion_Skin && shilionMeshes.Shilion_Jacket_Cloth && shilionMeshes.Shilion_Pants_Cloth && shilionMeshes.Shilion_Shoes, 'shilion.glb must expose all 7 outfit/skin PBR meshes');
+  assert.equal(shilionMeshes.Shilion_Jacket_Cloth.material.roughness, 0.85, 'Shi Lion varsity jacket cloth must use roughness 0.85');
+  assert.equal(shilionMeshes.Shilion_Shoes.material.roughness, 0.55, 'Shi Lion sneakers must use roughness 0.55');
+  assert.equal(shilionRigged.shilionJacketFlaps.length, 2, 'Shi Lion must bind both Jacket_Flap_L/R cloth bones');
+  assert.ok(shilionRigged.shilionScootyGroup && shilionRigged.shilionDietCokeGroup && shilionRigged.shilionRageGroup, 'Shi Lion must build Activa Scooty, Diet Coke can & rage vein props');
+  shilionRigged.updateAnimation('super_attack', 1, 0.05, 0.3, 'activa_crash', 'idle', false, { vx: 10.0, vy: 0, shilionScooty: true, shilionDietCoke: true });
+  assert.equal(shilionRigged.shilionScootyGroup.visible, true, 'Activa scooty must be visible during Activa Crash ride');
+  assert.equal(shilionRigged.shilionDietCokeGroup.visible, true, 'Diet Coke can must be visible in Shi Lion hand during ride');
+  ubhamRigged.updateAnimation('idle', -1, 0.05, 0.1, null, 'hit_high', false, { vx: 0, vy: 0, blackDogForm: true });
+  assert.equal(ubhamRigged.blackDogGroup.visible, true, 'Opponent must transform visually into 3D Black Dog when blackDogForm=true');
+  assert.equal(ubhamRigged.modelGroup.visible, false, 'Opponent humanoid mesh must hide while morphed into Black Dog');
+  ubhamRigged.updateAnimation('idle', -1, 0.05, 0.1, null, 'hit_high', false, { vx: 0, vy: 0, blackDogForm: false });
+  assert.equal(ubhamRigged.modelGroup.visible, true, 'Opponent humanoid mesh must restore cleanly when blackDogForm ends');
   assert.equal(fuzanRigged.fuzanHangerR.userData.barColor, 0x16db48, 'Right coat hanger must be green');
   assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
@@ -1278,4 +1304,38 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(ubhamVic.ubhamPhotoTaken, true, 'Ubham must trigger smartphone photo snap over fallen opponent');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify Shi Lion Activa Diet Coke Rage ultimate: mounts Activa + Coke -> opponent becomes Black Dog at exact move start -> Activa crashes into dog
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const shilion = new Fighter(scene, {
+    id: 'shilion',
+    name: 'Shi Lion',
+    superMove: { type: 'activa_crash', name: 'ACTIVA DIET COKE CRASH!!', auraColor: '#ef4444', damage: 86, blockDamage: 25, range: 16.0, reaction: 'activa_dog_crash', cinematic: { charge: 0.4, flight: 1.5, recovery: 0.4 } }
+  }, -3.5, true);
+  const opp = fighter(3.5, false);
+  shilion.superMeter = 100;
+  const hpBefore = opp.health;
+  assert.equal(manager.start(shilion, opp), true, 'Shi Lion activa_crash ultimate must start');
+  assert.equal(shilion.shilionScootyActive, true, 'Activa scooty must spawn during rage charge');
+  assert.equal(shilion.shilionDietCokeActive, true, 'Diet Coke can must appear in hand during charge');
+  assert.equal(opp.blackDogForm, false, 'Opponent stays human before scooty starts moving');
+
+  // Advance to release (moment Shi Lion begins riding Activa forward)
+  manager.update(0.42);
+  assert.equal(opp.blackDogForm, true, 'Opponent must transform into Black Dog the exact moment Activa starts moving');
+
+  // Step Activa scooty ride until crash impact into the Black Dog
+  for (let i = 0; i < 20; i++) manager.update(0.05);
+  assert.equal(manager.active.crashed, true, 'Activa scooty must crash into the Black Dog opponent');
+  assert.equal(opp.health, hpBefore - 86, 'Activa crash into Black Dog must deal 86 damage');
+  assert.equal(opp.state, 'knockdown', 'Black Dog opponent must launch into knockdown on Activa impact');
+
+  // Advance past dog revert & cleanup
+  manager.finish(false);
+  assert.equal(opp.blackDogForm, false, 'Opponent must revert back from Black Dog cleanly after Ult finishes');
+  assert.equal(shilion.shilionScootyActive, false, 'Activa scooty must clear after Ult finishes');
+  assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can must clear after Ult finishes');
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Shi Lion GLB + Activa Diet Coke Black Dog Crash, Sansad Showdown dramatic face close-up and ultimate lockout.');

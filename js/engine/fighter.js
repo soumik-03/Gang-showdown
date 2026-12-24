@@ -71,6 +71,9 @@ class Fighter3D {
     this.ubhamVictoryWalking = false;
     this.ubhamPhotoTaken = false;
     this.ubhamPhotoFlashTimer = 0;
+    this.shilionScootyActive = false;
+    this.shilionDietCokeActive = false;
+    this.blackDogForm = false;
     this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
     this.deferKOForSuper = false;
@@ -389,7 +392,7 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash') return;
     const isMegaBlaster = s.type === 'mega_blaster';
     const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
@@ -493,6 +496,7 @@ class Fighter3D {
       roulette_dolmir: { vx: 5.6, vy: 9.0, timer: 1.24, bubble: 'DOLMIR SMASHED!! 🪨💜' },
       roulette_champions: { vx: 6.0, vy: 9.2, timer: 1.25, bubble: 'CHAMPIONS 2025 DIFF!! 🏆✨' },
       roulette_blast: { vx: 5.6, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
+      activa_dog_crash: { vx: 9.8, vy: 9.4, timer: 1.25, bubble: 'WOOF CRASHED!! 🐕💥🛵' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     const profile = launchProfiles[reaction];
@@ -939,7 +943,10 @@ class Fighter3D {
         ubhamRifle: this.ubhamRifleActive && !this.isDead,
         ubhamVictoryWalking: !!(this.state === 'victory_dance' && this.ubhamVictoryWalking),
         ubhamPhotoFlash: this.ubhamPhotoFlashTimer > 0,
-        ubhamPhonePose: !!(this.state === 'victory_dance' && this.config && this.config.id === 'ubham' && !this.isDead)
+        ubhamPhonePose: !!(this.state === 'victory_dance' && this.config && this.config.id === 'ubham' && !this.isDead),
+        shilionScooty: !!this.shilionScootyActive && !this.isDead,
+        shilionDietCoke: !!this.shilionDietCokeActive && !this.isDead,
+        blackDogForm: !!this.blackDogForm && !this.isDead
       }
     );
     this.updateModelTransform();

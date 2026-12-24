@@ -410,6 +410,60 @@ class SoundEngine {
     return this.playVoiceClip('assets/audio/ubham_gun_pick.ogg?v=1.0', 1.9);
   }
 
+  playActivaRage() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Angry Activa scooty throttle rev + fizzing Diet Coke can pop
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(68, now);
+    osc.frequency.exponentialRampToValueAtTime(165, now + 0.55);
+    osc.frequency.exponentialRampToValueAtTime(118, now + 0.95);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 1.45);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(now); osc.stop(now + 1.52);
+
+    // Metallic Diet Coke can tab pop + fizz hiss
+    const bufSize = Math.floor(this.ctx.sampleRate * 0.35);
+    const nBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+    const data = nBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.45));
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = nBuf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'highpass'; filt.frequency.value = 2600;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.22, now + 0.35);
+    nGain.gain.exponentialRampToValueAtTime(0.005, now + 0.72);
+    noise.connect(filt); filt.connect(nGain); nGain.connect(this.ctx.destination);
+    noise.start(now + 0.35);
+  }
+
+  playActivaCrash() {
+    if (this.isMuted) return;
+    this.playSuperHit();
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Playful cartoon dog yelp + heavy metal scooter thud
+    const yelp = this.ctx.createOscillator();
+    const yGain = this.ctx.createGain();
+    yelp.type = 'triangle';
+    yelp.frequency.setValueAtTime(520, now + 0.04);
+    yelp.frequency.exponentialRampToValueAtTime(860, now + 0.14);
+    yelp.frequency.exponentialRampToValueAtTime(340, now + 0.32);
+    yGain.gain.setValueAtTime(0.22, now + 0.04);
+    yGain.gain.exponentialRampToValueAtTime(0.005, now + 0.35);
+    yelp.connect(yGain); yGain.connect(this.ctx.destination);
+    yelp.start(now + 0.04); yelp.stop(now + 0.36);
+  }
+
   playBoing() {
     if (this.isMuted) return;
     this.init();

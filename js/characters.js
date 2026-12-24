@@ -268,6 +268,37 @@ window.CHARACTERS = [
       impactLabel: "SKIN DIFF!! 🔫💜",
       cinematic: { charge: 2.35, flight: 1.15, recovery: 0.72, zoom: 1.15 }
     }
+  },
+  {
+    id: "shilion",
+    name: "Shi Lion",
+    nickname: "Short-Tempered Activa Menace",
+    tagline: "165 cm short-tempered heavyweight who loses his cool, calls out his Activa scooty with a Diet Coke can, turns rivals into a black dog & crashes straight into them.",
+    avatar: "assets/avatars/shilion.svg?v=1.0",
+    modelPath: "assets/models/shilion.glb?v=1.0",
+    themeColor: "#566346",
+    combat: { speed: 5.15, jumpForce: 9.2 },
+    body: { type: "shilion", primary: "#566346", secondary: "#43464b", hat: "#1f2024", glow: "#ef4444" },
+    quotes: {
+      intro: "Oye! Don't test my temper — my Activa is parked right outside!",
+      super: "THAT'S IT!! ACTIVA + DIET COKE RAGE!! 🛵🥤🐕",
+      win: "Got flattened while barking like a stray black dog! Never mess with my Diet Coke!",
+      roast: "All that talk and you still got run over by a 110cc Activa!"
+    },
+    superMove: {
+      id: "shilion_activa_crash",
+      name: "ACTIVA DIET COKE CRASH!!",
+      shout: "AB MERI ACTIVA AUR DIET COKE DEKH!! 🛵🥤💥",
+      type: "activa_crash",
+      category: "vehicle_crash",
+      auraColor: "#ef4444",
+      damage: 86,
+      blockDamage: 25,
+      range: 16.0,
+      reaction: "activa_dog_crash",
+      impactLabel: "DOG CRASHED!! 🛵💥🐕",
+      cinematic: { charge: 1.55, flight: 1.75, recovery: 0.72, zoom: 1.14 }
+    }
   }
 ];
 

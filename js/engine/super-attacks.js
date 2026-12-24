@@ -85,6 +85,22 @@ class SuperAttackManager {
         this.dispose(run.finisherVfx);
       }
     });
+    this.register('activa_crash', {
+      start: run => this.createActivaCrashCharge(run),
+      update: (run, delta, progress) => this.updateActivaCrash(run, delta, progress),
+      release: run => this.beginActivaRideAndDogMorph(run),
+      cleanup: run => {
+        if (run.owner) {
+          run.owner.shilionScootyActive = false;
+          run.owner.shilionDietCokeActive = false;
+        }
+        if (run.opponent) {
+          run.opponent.blackDogForm = false;
+        }
+        this.dispose(run.effect);
+        this.dispose(run.crashVfx);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -2362,6 +2378,217 @@ class SuperAttackManager {
     }
   }
 
+  createActivaCrashCharge(run) {
+    const owner = run.owner;
+    const opponent = run.opponent;
+    if (owner) {
+      owner.shilionScootyActive = true;
+      owner.shilionDietCokeActive = true;
+      if (typeof owner.sayBubble === 'function') {
+        owner.sayBubble("AB MERI ACTIVA AUR DIET COKE DEKH!! 🛵🥤💢", 1.55);
+      }
+    }
+    if (opponent) opponent.blackDogForm = false;
+    run.crashed = false;
+    run.flightElapsed = 0;
+    run.crashElapsed = 0;
+    run.dogReverted = false;
+
+    const group = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.065, 8, 28), ringMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.08;
+    group.add(ring);
+
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending });
+    const angerRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.045, 8, 24), flameMat);
+    angerRing.position.y = 1.45;
+    group.add(angerRing);
+
+    group.userData = { ring, angerRing };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  beginActivaRideAndDogMorph(run) {
+    const owner = run.owner;
+    const opponent = run.opponent;
+    if (!owner || !opponent) return;
+
+    // Ensure enough road spacing so the Activa accelerates dramatically before crashing into the dog!
+    const facing = (opponent.pos.x >= owner.pos.x) ? 1 : -1;
+    owner.facing = facing;
+    if (Math.abs(opponent.pos.x - owner.pos.x) < 5.6) {
+      owner.pos.x = Math.max(-7.6, Math.min(7.6, opponent.pos.x - facing * 5.6));
+      if (Math.abs(opponent.pos.x - owner.pos.x) < 4.5) {
+        opponent.pos.x = Math.max(-7.6, Math.min(7.6, owner.pos.x + facing * 4.8));
+      }
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+      if (typeof opponent.updateModelTransform === 'function') opponent.updateModelTransform();
+    }
+
+    run.rideStartX = owner.pos.x;
+    run.rideFacing = facing;
+    run.flightElapsed = 0;
+
+    // THE EXACT MOMENT SHI LION STARTS MOVING ON SCOOTY + COKE: OPPONENT BECOMES A BLACK DOG!
+    opponent.blackDogForm = true;
+    opponent.vel.x = 0;
+    opponent.isCrouching = false;
+    if (typeof opponent.sayBubble === 'function') {
+      opponent.sayBubble("BARK?! WOOF!! KUTTA KAISE BAN GAYA?! 🐕😱", 1.75);
+    }
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("CHAL HAT!! DIET COKE EXPRESS!! 🛵💨🥤", 1.65);
+    }
+    if (this.game.scene3D) {
+      const oppPos = new THREE.Vector3(opponent.pos.x, opponent.pos.y + 0.9, 0.2);
+      this.game.scene3D.spawn3DHitSparks(oppPos, 0x111216, 26);
+      this.game.scene3D.spawn3DHitSparks(oppPos, 0xef4444, 18);
+      this.game.scene3D.spawnImpactFlash(oppPos, 0x18181b, 'POOF! BLACK DOG!! 🐕💨');
+    }
+  }
+
+  triggerActivaDogCrashImpact(run) {
+    if (run.crashed) return;
+    run.crashed = true;
+    run.crashElapsed = 0;
+    const owner = run.owner;
+    const opponent = run.opponent;
+    const move = run.definition || {};
+    const facing = run.rideFacing || (owner ? owner.facing : 1);
+
+    const oppX = opponent && opponent.pos ? opponent.pos.x : owner.pos.x + facing * 1.2;
+    const oppY = opponent && opponent.pos ? opponent.pos.y : 0;
+
+    // Create dramatic Diet Coke Fizz + Activa Crash Shockwave VFX
+    const crashGroup = new THREE.Group();
+    crashGroup.position.set(oppX, oppY + 0.85, 0.24);
+    const waveMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending });
+    const shockRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.11, 8, 28), waveMat);
+    const fizzBlast = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), innerMat);
+    crashGroup.add(shockRing);
+    crashGroup.add(fizzBlast);
+
+    const droplets = [];
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const drop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 8, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf8fafc : 0xdc2626, transparent: true, opacity: 0.92 })
+      );
+      drop.position.set(Math.cos(ang) * 0.45, Math.sin(ang) * 0.45, 0);
+      drop.userData = { vx: Math.cos(ang) * 4.8, vy: Math.sin(ang) * 3.8 + 2.5 };
+      crashGroup.add(drop);
+      droplets.push(drop);
+    }
+    crashGroup.userData = { shockRing, fizzBlast, droplets };
+    this.game.scene3D.scene.add(crashGroup);
+    run.crashVfx = crashGroup;
+
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 25) : (move.damage || 86), owner, false, true);
+    if (!blocked && opponent.applySuperReaction) {
+      opponent.applySuperReaction(owner, move.reaction || 'activa_dog_crash');
+    }
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 0.95, 0.28);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xef4444, blocked ? 18 : 42);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xffffff, 26);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x94a3b8 : 0xef4444, blocked ? 'SCOOTY BLOCKED!' : (move.impactLabel || 'DOG CRASHED!! 🛵💥🐕'));
+      this.game.scene3D.triggerShake(blocked ? 0.38 : 0.95);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      if (blocked) window.soundEngine.playBlock();
+      else if (typeof window.soundEngine.playActivaCrash === 'function') window.soundEngine.playActivaCrash();
+      else window.soundEngine.playSuperHit();
+    }
+    if (owner && typeof owner.sayBubble === 'function') {
+      owner.sayBubble("CRASH!! HATT SAAMNE SE!! 🛵💥", 1.75);
+    }
+  }
+
+  updateActivaCrash(run, delta, progress) {
+    const owner = run.owner;
+    const opponent = run.opponent;
+    if (!owner) return;
+
+    if (run.effect) {
+      run.effect.position.set(owner.pos.x, owner.pos.y, 0.12);
+      if (run.effect.userData && run.effect.userData.ring) {
+        run.effect.userData.ring.rotation.z += delta * (4.0 + progress * 5.0);
+        const sc = 0.85 + Math.sin(run.elapsed * 16.0) * 0.12 + progress * 0.25;
+        run.effect.userData.ring.scale.setScalar(sc);
+      }
+      if (run.effect.userData && run.effect.userData.angerRing) {
+        run.effect.userData.angerRing.rotation.z -= delta * 6.5;
+        run.effect.userData.angerRing.visible = !run.released;
+      }
+    }
+
+    if (!run.released) {
+      if (Math.random() < delta * 20) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 1.85, 0.25), 0xef4444, 2);
+      }
+      return;
+    }
+
+    run.flightElapsed = (run.flightElapsed || 0) + delta;
+
+    if (!run.crashed) {
+      const targetX = opponent && opponent.pos ? opponent.pos.x : owner.pos.x + (run.rideFacing || 1) * 5.5;
+      const facing = run.rideFacing || owner.facing || 1;
+      owner.facing = facing;
+      // Smooth rapid acceleration toward the Black Dog until impact point (~1.18m gap)
+      const desiredStop = targetX - facing * 1.15;
+      const dir = desiredStop >= owner.pos.x ? 1 : -1;
+      const speed = 9.5 + Math.min(8.5, run.flightElapsed * 12.0);
+      owner.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + dir * speed * delta));
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+
+      if (Math.random() < delta * 26) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x - facing * 0.85, owner.pos.y + 0.3, 0.18), 0xe2e8f0, 2);
+      }
+
+      if (Math.abs(owner.pos.x - targetX) <= 1.28 || run.flightElapsed >= 0.82) {
+        this.triggerActivaDogCrashImpact(run);
+      }
+    } else {
+      run.crashElapsed = (run.crashElapsed || 0) + delta;
+      // Slight post-crash scooter skid slowdown
+      const skidDir = run.rideFacing || owner.facing || 1;
+      const skidVel = Math.max(0, 4.2 * (1.0 - run.crashElapsed / 0.45));
+      owner.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + skidDir * skidVel * delta));
+      if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
+
+      // Keep Black Dog transformed through the crash launch (~0.68s) then poof back to normal
+      if (!run.dogReverted && run.crashElapsed >= 0.68 && opponent) {
+        run.dogReverted = true;
+        opponent.blackDogForm = false;
+        if (this.game.scene3D) {
+          this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(opponent.pos.x, opponent.pos.y + 1.0, 0.2), 0xffffff, 18);
+        }
+      }
+
+      if (run.crashVfx && run.crashVfx.userData) {
+        const { shockRing, fizzBlast, droplets } = run.crashVfx.userData;
+        const sc = 1.0 + run.crashElapsed * 3.8;
+        if (shockRing && shockRing.scale && shockRing.scale.setScalar) shockRing.scale.setScalar(sc);
+        if (shockRing && shockRing.material) shockRing.material.opacity = Math.max(0, 0.92 - run.crashElapsed * 1.15);
+        if (fizzBlast && fizzBlast.material) fizzBlast.material.opacity = Math.max(0, 0.95 - run.crashElapsed * 1.6);
+        if (droplets) {
+          droplets.forEach((d) => {
+            d.position.x += d.userData.vx * delta;
+            d.position.y += d.userData.vy * delta;
+            d.userData.vy -= 9.5 * delta;
+          });
+        }
+      }
+    }
+  }
+
   createAmaterasuTarget(run) {
     const group = new THREE.Group();
     const ring = new THREE.Mesh(
@@ -2553,6 +2780,7 @@ class SuperAttackManager {
       else if (definition.type === 'amaterasu') window.soundEngine.playAmaterasu();
       else if (definition.type === 'umang_goli' && typeof window.soundEngine.playUmangVati === 'function') window.soundEngine.playUmangVati();
       else if (definition.type === 'imposter_brahmin' && typeof window.soundEngine.playFuzanDomain === 'function') window.soundEngine.playFuzanDomain();
+      else if (definition.type === 'activa_crash' && typeof window.soundEngine.playActivaRage === 'function') window.soundEngine.playActivaRage();
       else window.soundEngine.playSuperCharge();
     }
     this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);

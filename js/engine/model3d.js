@@ -64,8 +64,8 @@ class HumanoidFighter3D {
     this.buildCombatVFX();
     if (this.charId === 'itachi') this.buildSusanooRig();
 
-    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL, Fuzan Mistisuji & Screenshot Ubham) when available
-    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham') && this.config.modelPath) {
+    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL, Fuzan Mistisuji, Screenshot Ubham & Shi Lion) when available
+    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion') && this.config.modelPath) {
       this.loadCustomGlb(this.config.modelPath);
     }
     if (this.charId === 'fuzan') {
@@ -540,6 +540,10 @@ class HumanoidFighter3D {
       this.buildUbhamRifle();
       this.buildUbhamDressAura();
       this.buildUbhamSmartphone();
+    }
+
+    if (this.charId === 'shilion') {
+      this.buildShiLionProps();
     }
 
     this.buildDizzyStars();
@@ -1091,6 +1095,7 @@ class HumanoidFighter3D {
           'Hair_Right_04', 'Hair_Back_05', 'Hair_Bangs_06'
         ].map(n => bonesByName[n]).filter(Boolean);
         this.candyHoodieFlaps = [bonesByName.Hoodie_Flap_L, bonesByName.Hoodie_Flap_R].filter(Boolean);
+        this.shilionJacketFlaps = [bonesByName.Jacket_Flap_L, bonesByName.Jacket_Flap_R].filter(Boolean);
         this.fuzanKurtaFlaps = [bonesByName.Kurta_Flap_L, bonesByName.Kurta_Flap_R].filter(Boolean);
         this.ubhamHaoriFlaps = [bonesByName.Haori_Flap_L, bonesByName.Haori_Flap_R].filter(Boolean);
 
@@ -1142,8 +1147,17 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
+        }
+        if (this.shilionDietCokeGroup && (this.joints.rightHand || this.joints.rightElbow)) {
+          this.shilionDietCokeGroup.position.set(0, -0.075, 0.075);
+          this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42, 0.15, 0);
+          (this.joints.rightHand || this.joints.rightElbow).add(this.shilionDietCokeGroup);
+        }
+        if (this.shilionRageGroup && this.head && typeof this.head.add === 'function') {
+          this.shilionRageGroup.position.set(0.18, 0.34, 0.18);
+          this.head.add(this.shilionRageGroup);
         }
         if (this.umangPropGroup && this.head && typeof this.head.add === 'function') {
           this.umangPropGroup.position.set(0, 0.05, 0.04);
@@ -2338,6 +2352,277 @@ class HumanoidFighter3D {
     this.ubhamPhoneFlashMesh = flashBurst;
   }
 
+  buildShiLionProps() {
+    if (typeof THREE === 'undefined' || !this.modelGroup) return;
+
+    // 1. Honda Activa Style 3D Scooty mounted inside modelGroup (+Z forward = rider forward direction)
+    const scooty = new THREE.Group();
+    scooty.visible = false;
+
+    const pearlWhite = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.24, metalness: 0.35 });
+    const matteBlack = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.72, metalness: 0.12 });
+    const chromeMetal = new THREE.MeshStandardMaterial({ color: 0xd4dce6, roughness: 0.20, metalness: 0.88 });
+    const seatLeather = new THREE.MeshStandardMaterial({ color: 0x202227, roughness: 0.85, metalness: 0.04 });
+    const tireRubber = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.92, metalness: 0.04 });
+    const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfff8cc });
+    const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    const indicatorMat = new THREE.MeshBasicMaterial({ color: 0xff9f1a });
+
+    const makeWheel = (zPos) => {
+      const wg = new THREE.Group();
+      wg.position.set(0, 0.26, zPos);
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.068, 10, 22), tireRubber);
+      tire.rotation.y = Math.PI / 2;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.085, 14), chromeMetal);
+      rim.rotation.z = Math.PI / 2;
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10), matteBlack);
+      hub.rotation.z = Math.PI / 2;
+      wg.add(tire, rim, hub);
+      return wg;
+    };
+
+    const wheelF = makeWheel(0.72);
+    const wheelR = makeWheel(-0.68);
+    scooty.add(wheelF, wheelR);
+
+    // Wide Activa Floorboard & Under-Chassis
+    const floorBoard = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.62), matteBlack);
+    floorBoard.position.set(0, 0.24, 0.20);
+    const underPan = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.09, 0.85), matteBlack);
+    underPan.position.set(0, 0.18, 0.05);
+    scooty.add(floorBoard, underPan);
+
+    // Front Apron Shield + Front Mudguard
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.64, 0.26), pearlWhite);
+    apron.position.set(0, 0.68, 0.58);
+    apron.rotation.x = -0.22;
+    const mudguard = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.16, 12, 1, false, 0, Math.PI), pearlWhite);
+    mudguard.rotation.z = Math.PI / 2;
+    mudguard.position.set(0, 0.36, 0.72);
+    // Chrome Activa front grille accent strip + bright indicator lenses
+    const apronV = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.28), chromeMetal);
+    apronV.position.set(0, 0.69, 0.60);
+    apronV.rotation.x = -0.22;
+    [-0.14, 0.14].forEach((ix) => {
+      const ind = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.28), indicatorMat);
+      ind.position.set(ix, 0.74, 0.60);
+      ind.rotation.x = -0.22;
+      scooty.add(ind);
+    });
+    scooty.add(apron, mudguard, apronV);
+
+    // Steering Column, Headlight Cowling, Handlebar Grips & Mirrors
+    const steerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.34, 10), matteBlack);
+    steerCol.position.set(0, 1.04, 0.52);
+    steerCol.rotation.x = -0.18;
+    const headCowl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.22), pearlWhite);
+    headCowl.position.set(0, 1.22, 0.54);
+    const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.05), headLightMat);
+    headlight.position.set(0, 1.22, 0.65);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.04), matteBlack);
+    visor.position.set(0, 1.32, 0.56);
+    visor.rotation.x = -0.35;
+    const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.66, 8), chromeMetal);
+    handleBar.rotation.z = Math.PI / 2;
+    handleBar.position.set(0, 1.23, 0.48);
+    [-0.29, 0.29].forEach((gx) => {
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.13, 8), matteBlack);
+      grip.rotation.z = Math.PI / 2;
+      grip.position.set(gx, 1.23, 0.48);
+      const mirrorStem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 6), chromeMetal);
+      mirrorStem.position.set(gx * 0.82, 1.34, 0.50);
+      mirrorStem.rotation.z = gx < 0 ? 0.35 : -0.35;
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.025), matteBlack);
+      mirror.position.set(gx * 0.96, 1.42, 0.50);
+      scooty.add(grip, mirrorStem, mirror);
+    });
+    scooty.add(steerCol, headCowl, headlight, visor, handleBar);
+
+    // Wide Rear Activa Cowl Body, Long Black Seat, Chrome Grab Rail, Tail Light & Silencer
+    const rearCowl = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.84), pearlWhite);
+    rearCowl.position.set(0, 0.62, -0.38);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.13, 0.72), seatLeather);
+    seat.position.set(0, 0.86, -0.34);
+    const grabRail = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 6, 14, Math.PI), chromeMetal);
+    grabRail.rotation.x = Math.PI / 2;
+    grabRail.rotation.z = Math.PI;
+    grabRail.position.set(0, 0.86, -0.74);
+    const tailLight = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), tailLightMat);
+    tailLight.position.set(0, 0.72, -0.82);
+    const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.58, 10), matteBlack);
+    muffler.rotation.x = Math.PI / 2;
+    muffler.position.set(0.27, 0.32, -0.58);
+    const mufflerShield = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.08, 0.44), chromeMetal);
+    mufflerShield.position.set(0.33, 0.33, -0.58);
+    scooty.add(rearCowl, seat, grabRail, tailLight, muffler, mufflerShield);
+
+    // Exhaust Smoke Puffs
+    const exhaustPuffs = [];
+    for (let i = 0; i < 4; i++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065 + i * 0.018, 7, 6),
+        new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55 })
+      );
+      puff.position.set(0.27, 0.34 + i * 0.06, -0.96 - i * 0.18);
+      scooty.add(puff);
+      exhaustPuffs.push(puff);
+    }
+
+    // Headlight speed beam cone
+    const beamCone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.45, 1.35, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    beamCone.rotation.x = Math.PI / 2;
+    beamCone.position.set(0, 1.15, 1.35);
+    scooty.add(beamCone);
+
+    this.modelGroup.add(scooty);
+    this.shilionScootyGroup = scooty;
+    this.shilionScootyParts = { wheelF, wheelR, exhaustPuffs, headlight };
+
+    // 2. Crisp 3D Diet Coke Can held in Shi Lion's hand
+    const coke = new THREE.Group();
+    coke.visible = false;
+    let cokeTex = null;
+    if (typeof document !== 'undefined' && document.createElement && typeof THREE.CanvasTexture === 'function') {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const bgGrad = ctx.createLinearGradient(0, 0, 256, 0);
+      bgGrad.addColorStop(0, '#cbd5e1');
+      bgGrad.addColorStop(0.5, '#f8fafc');
+      bgGrad.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, 32, 256, 22);
+      ctx.fillRect(0, 196, 256, 18);
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Diet', 128, 118);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 46px serif';
+      ctx.fillText('Coke', 128, 168);
+      cokeTex = new THREE.CanvasTexture(c);
+      if (typeof THREE.sRGBEncoding !== 'undefined') cokeTex.encoding = THREE.sRGBEncoding;
+    }
+    const canMat = new THREE.MeshStandardMaterial({
+      ...(cokeTex ? { map: cokeTex } : { color: 0xe2e8f0 }),
+      roughness: 0.22,
+      metalness: 0.78
+    });
+    const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.22, 16), canMat);
+    const canTop = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.025, 16), chromeMetal);
+    canTop.position.y = 0.12;
+    const canRedRing = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.008, 6, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    canRedRing.rotation.x = Math.PI / 2;
+    canRedRing.position.y = 0.10;
+    const fizzGlow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+    );
+    fizzGlow.position.y = 0.17;
+    coke.add(canBody, canTop, canRedRing, fizzGlow);
+    this.shilionDietCokeGroup = coke;
+
+    // 3. Angry Crimson Anime Rage Vein ("💢") over temple
+    const rage = new THREE.Group();
+    rage.visible = false;
+    const rageMat = new THREE.MeshBasicMaterial({ color: 0xff2626 });
+    [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach((a) => {
+      const arm = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 6, 12, Math.PI * 0.72), rageMat);
+      arm.position.set(Math.cos(a) * 0.055, Math.sin(a) * 0.055, 0);
+      arm.rotation.z = a + Math.PI * 0.65;
+      rage.add(arm);
+    });
+    this.shilionRageGroup = rage;
+  }
+
+  buildBlackDogForm() {
+    if (typeof THREE === 'undefined' || !this.motionGroup || this.blackDogGroup) return;
+    const dog = new THREE.Group();
+    dog.visible = false;
+
+    const coatMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.74, metalness: 0.08 });
+    const earMat = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.78, metalness: 0.06 });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.25, metalness: 0.15 });
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.42, metalness: 0.12 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.85 });
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+
+    // Grounded Black Dog Torso
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.88, 12), coatMat);
+    body.rotation.x = Math.PI / 2;
+    body.position.set(0, 0.56, 0);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), coatMat);
+    chest.position.set(0, 0.58, 0.34);
+    const rump = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), coatMat);
+    rump.position.set(0, 0.56, -0.36);
+    dog.add(body, chest, rump);
+
+    // Neck + Red Dog Collar + Gold Tag
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.26, 10), coatMat);
+    neck.position.set(0, 0.72, 0.42);
+    neck.rotation.x = 0.35;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.032, 8, 16), collarMat);
+    collar.rotation.x = Math.PI / 2 + 0.32;
+    collar.position.set(0, 0.70, 0.43);
+    const tag = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.015, 10), goldMat);
+    tag.rotation.x = Math.PI / 2;
+    tag.position.set(0, 0.62, 0.57);
+    dog.add(neck, collar, tag);
+
+    // Head, Pointed Ears, Snout & Startled Cartoon Eyes
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0, 0.86, 0.52);
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), coatMat);
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.125, 0.24, 10), coatMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, -0.04, 0.18);
+    const wetNose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), noseMat);
+    wetNose.position.set(0, -0.01, 0.30);
+    headGrp.add(cranium, snout, wetNose);
+
+    [-1, 1].forEach((s) => {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.19, 6), earMat);
+      ear.position.set(s * 0.13, 0.19, -0.02);
+      ear.rotation.z = -s * 0.34;
+      const ew = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), eyeWhiteMat);
+      ew.position.set(s * 0.082, 0.055, 0.16);
+      const ep = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), pupilMat);
+      ep.position.set(s * 0.085, 0.055, 0.205);
+      headGrp.add(ew, ep, ear);
+    });
+    dog.add(headGrp);
+
+    // 4 Articulated Legs Standing on Ground Y = 0
+    const legs = [];
+    [[-0.14, 0.32], [0.14, 0.32], [-0.14, -0.32], [0.14, -0.32]].forEach(([lx, lz]) => {
+      const lg = new THREE.Group();
+      lg.position.set(lx, 0.44, lz);
+      const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.042, 0.42, 8), coatMat);
+      limb.position.y = -0.21;
+      const paw = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), coatMat);
+      paw.position.set(0, -0.41, 0.03);
+      lg.add(limb, paw);
+      dog.add(lg);
+      legs.push(lg);
+    });
+
+    // Tail
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.048, 0.38, 8), coatMat);
+    tail.position.set(0, 0.68, -0.58);
+    tail.rotation.x = -0.82;
+    dog.add(tail);
+
+    this.motionGroup.add(dog);
+    this.blackDogGroup = dog;
+    this.blackDogParts = { headGrp, legs, tail };
+  }
+
   getUbhamWeaponTex(path) {
     if (!this._ubhamWeaponTexCache) this._ubhamWeaponTexCache = {};
     if (this._ubhamWeaponTexCache[path]) return this._ubhamWeaponTexCache[path];
@@ -2565,6 +2850,62 @@ class HumanoidFighter3D {
         }
       }
     }
+    if (this.charId === 'shilion') {
+      const showScooty = !!(motion && motion.shilionScooty && !isDead);
+      const showCoke = !!(motion && motion.shilionDietCoke && !isDead);
+      const showRage = !!(state === 'super_charge' && superType === 'activa_crash' && !isDead);
+      if (this.shilionScootyGroup) {
+        this.shilionScootyGroup.visible = showScooty;
+        if (showScooty && this.shilionScootyParts) {
+          const speedSpin = state === 'super_attack' ? 28.0 : 5.5;
+          if (this.shilionScootyParts.wheelF) this.shilionScootyParts.wheelF.rotation.x += delta * speedSpin;
+          if (this.shilionScootyParts.wheelR) this.shilionScootyParts.wheelR.rotation.x += delta * speedSpin;
+          if (this.shilionScootyParts.exhaustPuffs) {
+            this.shilionScootyParts.exhaustPuffs.forEach((puff, idx) => {
+              const p = ((this.animTime * 3.8 + idx * 0.25) % 1.0);
+              puff.position.z = -0.96 - p * 0.72;
+              puff.position.y = 0.34 + p * 0.28;
+              if (puff.scale && puff.scale.setScalar) puff.scale.setScalar(0.75 + p * 0.85);
+            });
+          }
+        }
+      }
+      if (this.shilionDietCokeGroup) {
+        this.shilionDietCokeGroup.visible = showCoke;
+      }
+      if (this.shilionRageGroup) {
+        this.shilionRageGroup.visible = showRage;
+        if (showRage && this.shilionRageGroup.scale && this.shilionRageGroup.scale.setScalar) {
+          this.shilionRageGroup.scale.setScalar(1.0 + Math.sin(this.animTime * 22.0) * 0.22);
+        }
+      }
+    }
+    const isBlackDog = !!(motion && motion.blackDogForm && !isDead);
+    if (isBlackDog && !this.blackDogGroup) {
+      this.buildBlackDogForm();
+    }
+    if (this.modelGroup) this.modelGroup.visible = !isBlackDog;
+    if (this.blackDogGroup) {
+      this.blackDogGroup.visible = isBlackDog;
+      if (isBlackDog && this.blackDogParts) {
+        const scurry = this.animTime * 24.0;
+        const hitBounce = (state === 'knockdown' || state === 'hit') ? 0.22 : 0.0;
+        this.blackDogGroup.rotation.y = this.visualFacingY || (facing * Math.PI * 0.28);
+        this.blackDogGroup.position.y = Math.abs(Math.sin(scurry * 0.5)) * 0.06 + hitBounce;
+        if (this.blackDogParts.headGrp) {
+          this.blackDogParts.headGrp.rotation.z = Math.sin(this.animTime * 28.0) * 0.14;
+          this.blackDogParts.headGrp.rotation.x = Math.sin(this.animTime * 18.0) * 0.10 - (hitBounce > 0 ? 0.25 : 0);
+        }
+        if (this.blackDogParts.tail) {
+          this.blackDogParts.tail.rotation.z = Math.sin(this.animTime * 34.0) * 0.45;
+        }
+        if (this.blackDogParts.legs) {
+          this.blackDogParts.legs.forEach((lg, idx) => {
+            lg.rotation.x = Math.sin(scurry + idx * Math.PI * 0.5) * 0.55;
+          });
+        }
+      }
+    }
     const isDrunkFrenzy = !!(motion && motion.drunk && !isDead);
     if (this.dizzyStars) {
       const showStars = (state === 'knockdown' && !!isDead) || isDrunkFrenzy || !!(motion && motion.dizzy && !isDead);
@@ -2690,10 +3031,11 @@ class HumanoidFighter3D {
       if (this.fuzanHangerR) this.fuzanHangerR.visible = showBrahminProps;
     }
 
-    // Base facing orientation: faces opponent on forward/idle/attacks, turns away on walk_back, and faces straight front on Imposter Brahmin Padmasana
+    // Base facing orientation: faces opponent on forward/idle/attacks, turns away on walk_back, faces front on Padmasana, and full side-ride on Activa
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
     const isBrahminMeditating = (state === 'super_charge' && superType === 'imposter_brahmin' && !isDead);
-    const targetFacingY = isBrahminMeditating ? 0 : (state === 'walk_back' ? -baseFacingY : baseFacingY);
+    const isScootyRiding = (this.charId === 'shilion' && !isDead && (state === 'super_attack' || (state === 'super_charge' && actionTime >= 0.72)) && superType === 'activa_crash');
+    const targetFacingY = isBrahminMeditating ? 0 : (isScootyRiding ? facing * Math.PI * 0.45 : (state === 'walk_back' ? -baseFacingY : baseFacingY));
     if (typeof this.visualFacingY !== 'number') this.visualFacingY = baseFacingY;
     this.visualFacingY += (targetFacingY - this.visualFacingY) * Math.min(1, delta * 14);
     this.modelGroup.rotation.y = this.visualFacingY;
@@ -2863,6 +3205,19 @@ class HumanoidFighter3D {
         leftHandMode = 'open'; rightHandMode = 'open';
         if (this.auraLight) this.auraLight.intensity = 2.5;
         lerpSpeed = 0.5;
+      } else if (this.charId === 'shilion') {
+        // Shi Lion: Short-tempered broad heavyweight glaring & shaking angry fist!
+        const temper = Math.sin(t * 20.0);
+        pelvisY = 1.38;
+        mPos.y = Math.abs(temper) * 0.025;
+        torsoRot.x = 0.14; torsoRot.y = isFwdLeadL ? 0.26 : -0.26;
+        headRot.x = 0.08; headRot.y = isFwdLeadL ? -0.20 : 0.20;
+        rShoulder.x = -1.25 + temper * 0.18; rShoulder.z = 0.18; rElbow.x = -1.45;
+        lShoulder.x = -0.68; lShoulder.z = -0.24; lElbow.x = -1.55;
+        lHip.x = -0.28; lKnee.x = 0.46; rHip.x = 0.26; rKnee.x = 0.42;
+        leftHandMode = 'fist'; rightHandMode = 'fist';
+        if (this.auraLight) this.auraLight.intensity = 2.6;
+        lerpSpeed = 0.48;
       }
     }
     // -----------------------------------------------------------------
@@ -3653,6 +4008,28 @@ class HumanoidFighter3D {
         }
         lHip.x = -0.28; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.34;
         lerpSpeed = 0.62;
+      } else if (superType === 'activa_crash') {
+        // Stage 1: Rage fume holding Diet Coke can -> Stage 2: Hops onto Activa Scooty ready to floor it!
+        const mounted = actionTime >= 0.72;
+        if (!mounted) {
+          const rageShake = Math.sin(this.animTime * 28.0) * 0.06;
+          pelvisY = 1.38;
+          torsoRot.x = 0.12; torsoRot.z = rageShake;
+          headRot.x = -0.08;
+          rShoulder.x = -1.95; rShoulder.z = 0.18; rElbow.x = -0.45;
+          lShoulder.x = -0.82; lShoulder.z = -0.28; lElbow.x = -1.55;
+          leftHandMode = 'fist'; rightHandMode = 'fist';
+        } else {
+          pelvisY = 1.02 + Math.sin(this.animTime * 18.0) * 0.015;
+          torsoRot.x = 0.16; torsoRot.y = 0;
+          headRot.x = -0.08; headRot.y = 0;
+          lShoulder.x = -0.98; lShoulder.z = -0.14; lElbow.x = -0.32;
+          rShoulder.x = -1.35; rShoulder.z = 0.26; rElbow.x = -0.62;
+          lHip.x = -0.92; lHip.z = -0.18; lKnee.x = 1.25;
+          rHip.x = -0.92; rHip.z = 0.18; rKnee.x = 1.25;
+          leftHandMode = 'fist'; rightHandMode = 'fist';
+        }
+        lerpSpeed = 0.58;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -3780,6 +4157,19 @@ class HumanoidFighter3D {
         lHip.x = -0.42; rHip.x = 0.28; lKnee.x = 0.54; rKnee.x = 0.24;
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.82;
+      } else if (superType === 'activa_crash') {
+        // Seated on Activa scooty, left hand steering handlebar, right hand thrusting Diet Coke can forward!
+        const revVib = Math.sin(this.animTime * 34.0) * 0.018;
+        pelvisY = 1.02 + revVib;
+        mRot.z = facing * 0.04;
+        torsoRot.x = 0.24; torsoRot.y = 0;
+        headRot.x = -0.14; headRot.y = 0;
+        lShoulder.x = -1.02; lShoulder.z = -0.12; lElbow.x = -0.28;
+        rShoulder.x = -1.38; rShoulder.z = 0.22; rElbow.x = -0.42;
+        lHip.x = -0.95; lHip.z = -0.18; lKnee.x = 1.26;
+        rHip.x = -0.95; rHip.z = 0.18; rKnee.x = 1.26;
+        leftHandMode = 'fist'; rightHandMode = 'fist';
+        lerpSpeed = 0.84;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -3813,7 +4203,7 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.06;
         lShoulder.x = -0.62; rShoulder.x = -0.52; lElbow.x = -1.45; rElbow.x = -1.25;
         lerpSpeed = 0.3;
-      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette') {
+      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette' || superType === 'activa_crash') {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.04;
         rShoulder.x = -0.82; rShoulder.z = 0.14; rElbow.x = -1.25;
         lShoulder.x = -0.68; lShoulder.z = -0.22; lElbow.x = -1.42;
@@ -3906,7 +4296,7 @@ class HumanoidFighter3D {
     this.motionGroup.rotation.z += (mRot.z - this.motionGroup.rotation.z) * lerpSpeed;
 
     // Apply Lerping to Every Joint
-    if (this.charId === 'candymal') {
+    if (this.charId === 'candymal' || this.charId === 'shilion') {
       // Wide barrel chest/belly clearance so stocky arms don't clip into torso
       lShoulder.z -= 0.14;
       rShoulder.z += 0.14;
@@ -4024,6 +4414,13 @@ class HumanoidFighter3D {
         const openSwing = (isMoving ? 0.18 : 0.04) + Math.sin(this.animTime * 4.8 + idx) * 0.045;
         flap.rotation.x += (openSwing + sashSwingX * 0.35 - flap.rotation.x) * 0.2;
         flap.rotation.z += ((idx === 0 ? -0.06 : 0.06) + velDragZ * 0.25 - flap.rotation.z) * 0.2;
+      });
+    }
+    if (this.shilionJacketFlaps && this.shilionJacketFlaps.length) {
+      this.shilionJacketFlaps.forEach((flap, idx) => {
+        const openSwing = (isMoving ? 0.20 : 0.04) + Math.sin(this.animTime * 5.0 + idx) * 0.048;
+        flap.rotation.x += (openSwing + sashSwingX * 0.38 - flap.rotation.x) * 0.22;
+        flap.rotation.z += ((idx === 0 ? -0.07 : 0.07) + velDragZ * 0.25 - flap.rotation.z) * 0.22;
       });
     }
     if (this.fuzanKurtaFlaps && this.fuzanKurtaFlaps.length) {

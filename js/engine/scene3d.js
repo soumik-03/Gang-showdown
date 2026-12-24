@@ -1081,6 +1081,14 @@ class GameScene3D {
           this.targetCameraPos.set(wheelFocusX, wheelFocusY + 0.15, (faceZ || 0.2) + camDist);
           this.targetLookAt.set(wheelFocusX, wheelFocusY - 0.05, 0.2);
           lerpSpeed = 0.28;
+        } else if (superType === 'activa_crash') {
+          // Frame Shi Lion holding his Diet Coke can & hopping onto the pearl-white Activa scooty!
+          const bikeFocusX = faceX + facing * 0.18;
+          const bikeFocusY = (ownerPos.y || 0) + 1.38;
+          const camDist = 5.45 - progress * 0.35;
+          this.targetCameraPos.set(bikeFocusX - facing * 0.95, bikeFocusY + 0.45, (faceZ || 0.2) + camDist);
+          this.targetLookAt.set(bikeFocusX, bikeFocusY - 0.10, 0.08);
+          lerpSpeed = 0.30;
         } else {
           const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
           const lookY = weaponPos ? Math.max(faceY - 0.32, faceY * 0.72 + weaponPos.y * 0.28) : (faceY - 0.14);
@@ -1113,7 +1121,7 @@ class GameScene3D {
           if (cinematic.projectile && cinematic.projectile.mesh) {
             focusX = ownerPos.x * 0.35 + cinematic.projectile.mesh.position.x * 0.65;
           }
-          const isRoulette = superType === 'skin_roulette';
+          const isRoulette = superType === 'skin_roulette' || superType === 'activa_crash';
           const releaseZ = isRoulette
             ? Math.max(12.2, 9.2 + Math.abs(ownerPos.x - opponentPos.x) * 0.62)
             : Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
