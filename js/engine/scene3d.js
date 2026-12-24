@@ -40,7 +40,7 @@ class GameScene3D {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = typeof THREE.PCFSoftShadowMap !== 'undefined' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
     this.container.appendChild(this.renderer.domElement);
 
     this.cameraShake = 0;
@@ -142,9 +142,9 @@ class GameScene3D {
     this.ambientLight = new THREE.AmbientLight(0xffe8cc, 0.22);
     this.scene.add(this.ambientLight);
 
-    // 2. Warm Overhead Key Light (2048x2048 soft shadow map, bias -0.0005 to avoid muscle shadow acne)
-    this.mainLight = new THREE.DirectionalLight(0xfff1dc, 1.15);
-    this.mainLight.position.set(4, 16, 9);
+    // 2. Warm Front-Top Key Light (2048x2048 soft shadow map, bias -0.0005)
+    this.mainLight = new THREE.DirectionalLight(0xfff5e6, 2.0);
+    this.mainLight.position.set(3.5, 11, 11);
     this.mainLight.castShadow = true;
     this.mainLight.shadow.mapSize.width = 2048;
     this.mainLight.shadow.mapSize.height = 2048;
@@ -157,14 +157,14 @@ class GameScene3D {
     this.mainLight.shadow.bias = -0.0005;
     this.scene.add(this.mainLight);
 
-    // 3. Cool Rim Backlight behind fighters to separate dark spiky hair & shoulders from backdrop
-    this.rimLight = new THREE.DirectionalLight(0x7ab8ff, 0.95);
+    // 3. Soft Rim Backlight behind fighters to separate dark hair & shoulders from backdrop
+    this.rimLight = new THREE.DirectionalLight(0xe6f0ff, 0.45);
     this.rimLight.position.set(-6, 9, -9);
     this.scene.add(this.rimLight);
 
-    // 4. HemisphereLight for natural sky-to-sandstone ground bounce fill
+    // 4. Neutral HemisphereLight (no green/neon color cast on faces)
     if (typeof THREE.HemisphereLight === 'function') {
-      this.hemiLight = new THREE.HemisphereLight(0xa4c6ff, 0x8d5a3a, 0.58);
+      this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
       this.hemiLight.position.set(0, 14, 0);
       this.scene.add(this.hemiLight);
     }
@@ -290,20 +290,20 @@ class GameScene3D {
       this.scene.background = new THREE.Color(0x0b0518);
       this.scene.fog = new THREE.FogExp2(0x0b0518, 0.015);
       this.applyArenaLighting({
-        ambient: 0.16, ambientColor: 0xdcc4ff,
-        main: 0.78, mainColor: 0xf7f2ff,
-        rim: 0.90, rimColor: 0x00e5ff,
-        hemi: 0.38, hemiSky: 0x8d52f5, hemiGround: 0x160a28
+        ambient: 0.12, ambientColor: 0xffffff,
+        main: 1.65, mainColor: 0xfff5e6,
+        rim: 0.65, rimColor: 0xd0e8ff,
+        hemi: 0.90, hemiSky: 0xffffff, hemiGround: 0x444444
       });
       this.buildDiscoChamber();
     } else if (resolved === 'field') {
       this.scene.background = new THREE.Color(0x4ea8ee);
       this.scene.fog = new THREE.FogExp2(0x7cc4f8, 0.0075);
       this.applyArenaLighting({
-        ambient: 0.18, ambientColor: 0xffffff,
-        main: 0.96, mainColor: 0xfff5dc,
-        rim: 0.65, rimColor: 0xaadfff,
-        hemi: 0.42, hemiSky: 0x7bc8ff, hemiGround: 0x1b5e2c
+        ambient: 0.08, ambientColor: 0xffffff,
+        main: 2.0, mainColor: 0xfff5e6,
+        rim: 0.35, rimColor: 0xe6f0ff,
+        hemi: 1.2, hemiSky: 0xffffff, hemiGround: 0x444444
       });
       this.buildPlayingField();
     } else {

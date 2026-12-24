@@ -782,7 +782,7 @@ function step(actor, opponent, count, delta = 0.05) {
 
   const shilionJson = parseGlbJson('assets/models/shilion.glb');
   const shilionTris = shilionJson.meshes.reduce((acc, m) => acc + (shilionJson.accessors[m.primitives[0].indices].count / 3), 0);
-  assert.ok(shilionTris >= 15000 && shilionTris <= 21000, `expected ~16.8k triangles in shilion.glb, got ${shilionTris}`);
+  assert.ok(shilionTris >= 15000 && shilionTris <= 26000, `expected ~20k-24k triangles in shilion.glb, got ${shilionTris}`);
   assert.equal(shilionJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in shilion.glb');
   assert.equal(shilionJson.images.length, 6, 'expected 6 embedded 2K PBR images in shilion.glb');
   assert.ok(Array.isArray(shilionJson.buffers) && shilionJson.buffers[0].byteLength > 0, 'shilion.glb must declare glTF binary buffer');
@@ -966,15 +966,13 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamMeshes.Ubham_Hair.material.emissiveIntensity, 0.0, 'Original Ubham black hair emissive must restore cleanly');
 
   // Verify assets/models/shilion.glb loads cleanly into 7 PBR meshes, Activa scooty, Diet Coke & Black Dog transform
-  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.6' });
+  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.7' });
   assert.equal(shilionRigged.hasSkinnedGlb, true, 'shilion must bind skinned shilion.glb skeleton');
   const shilionMeshes = {};
   shilionRigged.meshParts.forEach(m => { shilionMeshes[m.name] = m; });
-  assert.ok(shilionMeshes.Shilion_Skin && shilionMeshes.Shilion_Jacket_Cloth && shilionMeshes.Shilion_Pants_Cloth && shilionMeshes.Shilion_Shoes && shilionMeshes.Shilion_Face_Beard && shilionMeshes.Shilion_Glasses_Frame && shilionMeshes.Shilion_Glasses_Lens, 'shilion.glb must expose all 10 outfit/skin/glasses/beard PBR meshes');
-  assert.equal(shilionMeshes.Shilion_Skin.material.roughness, 0.62, 'Shi Lion skin must use calibrated golden-tan PBR roughness 0.62');
-  assert.equal(shilionMeshes.Shilion_Face_Beard.material.roughness, 0.82, 'Shi Lion beard/mustache must use matte PBR roughness 0.82');
-  assert.equal(shilionMeshes.Shilion_Glasses_Frame.material.roughness, 0.18, 'Shi Lion geometric glasses frame must use glossy acetate PBR roughness 0.18');
-  assert.ok(shilionMeshes.Shilion_Glasses_Lens.material.transparent, 'Shi Lion glasses lenses must use clear glass PBR');
+  assert.ok(shilionMeshes.Shilion_Skin && shilionMeshes.Shilion_Hair && shilionMeshes.Shilion_Jacket_Cloth && shilionMeshes.Shilion_Pants_Cloth && shilionMeshes.Shilion_Shoes && shilionMeshes.Shilion_Metal, 'shilion.glb must expose skin, hair, and outfit PBR meshes');
+  assert.equal(shilionMeshes.Shilion_Skin.material.roughness, 0.78, 'Shi Lion skin must use matte calibrated PBR roughness 0.78');
+  assert.equal(shilionMeshes.Shilion_Hair.material.alphaTest, 0.5, 'Shi Lion hair must set alphaTest 0.5');
   assert.equal(shilionMeshes.Shilion_Jacket_Cloth.material.roughness, 0.85, 'Shi Lion varsity jacket cloth must use roughness 0.85');
   assert.equal(shilionMeshes.Shilion_Shoes.material.roughness, 0.55, 'Shi Lion sneakers must use roughness 0.55');
   assert.equal(shilionRigged.shilionJacketFlaps.length, 2, 'Shi Lion must bind both Jacket_Flap_L/R cloth bones');
@@ -1038,9 +1036,26 @@ function step(actor, opponent, count, delta = 0.05) {
   vm.createContext(pbrSceneCtx);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/scene3d.js'), 'utf8'), pbrSceneCtx);
   const pbrScene = new pbrSceneCtx.window.GameScene3D({ appendChild() {} });
+  const shilionFailErrs = [];
+  const origErr = animeCtx.console.error;
+  animeCtx.console.error = (...args) => shilionFailErrs.push(args.join(' '));
+  animeCtx.THREE.GLTFLoader = class {
+    load(p, cb, _prog, onErr) {
+      if (p.includes('missing_bad_path')) {
+        if (onErr) onErr(new Error('404 Not Found'));
+        return;
+      }
+      cb({ scene: new AnimeGroup() });
+    }
+  };
+  const missingGlbFighter = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/missing_bad_path.glb' });
+  animeCtx.console.error = origErr;
+  assert.equal(missingGlbFighter.meshParts.length, 0, 'GLB characters must have zero Sphere/Cylinder Lego fallback meshes when GLB fails');
+  assert.ok(shilionFailErrs.some(m => m.includes('GLB failed to load:')), 'GLTFLoader failure must log console.error GLB failed to load');
+
   assert.equal(pbrScene.renderer.outputEncoding, pbrSceneCtx.THREE.sRGBEncoding, 'renderer.outputEncoding must be sRGBEncoding');
   assert.equal(pbrScene.renderer.toneMapping, pbrSceneCtx.THREE.ACESFilmicToneMapping, 'renderer must use ACESFilmicToneMapping');
-  assert.equal(pbrScene.renderer.toneMappingExposure, 1.05, 'renderer toneMappingExposure must be 1.05');
+  assert.equal(pbrScene.renderer.toneMappingExposure, 1.0, 'renderer toneMappingExposure must be 1.0');
   assert.equal(pbrScene.renderer.shadowMap.type, pbrSceneCtx.THREE.PCFSoftShadowMap, 'renderer must use PCFSoftShadowMap');
   assert.equal(pbrScene.mainLight.shadow.mapSize.width, 2048, 'key shadow map must be 2048x2048');
   assert.equal(pbrScene.mainLight.shadow.bias, -0.0005, 'key shadow bias must be -0.0005');
@@ -1057,7 +1072,8 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(pbrScene.currentArena, 'field', 'setArena(field) must switch to Playing Field');
   assert.equal(pbrScene.discoProps, null, 'Disco Chamber props must clear when switching to Playing Field');
   assert.ok(pbrScene.fieldProps && pbrScene.fieldProps.clouds.length === 5, 'Playing Field must create drifting sky clouds');
-  assert.ok(pbrScene.ambientLight.intensity <= 0.25 && pbrScene.mainLight.intensity >= 0.9, 'Playing Field must apply balanced non-blown-out outdoor stadium lighting');
+  assert.equal(pbrScene.hemiLight.intensity, 1.2, 'Playing Field must use neutral HemisphereLight intensity 1.2');
+  assert.equal(pbrScene.mainLight.intensity, 2.0, 'Playing Field must use warm front-top DirectionalLight intensity 2.0');
   const prevCloudX = pbrScene.fieldProps.clouds[0].group.position.x;
   pbrScene.updateCamera(new Vector3(-2, 0, 0), new Vector3(2, 0, 0), false, 0.2);
   assert.ok(pbrScene.fieldProps.clouds[0].group.position.x > prevCloudX, 'Playing Field clouds must drift horizontally');

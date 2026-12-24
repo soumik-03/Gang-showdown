@@ -56,16 +56,26 @@ class HumanoidFighter3D {
     this.pelvisRestOffset = this.charId === 'goku' ? 0.35 : 0;
     this.hasCustomGlb = false;
 
-    // Build sculpted 3D Humanoid Body & 5-finger articulated hands
-    this.buildHumanoidBody();
+    const usesCustomGlb = Boolean(
+      this.config && this.config.modelPath &&
+      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId)
+    );
+
+    if (usesCustomGlb) {
+      // No Sphere/Cylinder Lego primitive fallback for GLB characters: initialize pivot hierarchy & load .glb directly
+      this.initSkeletonPlaceholders();
+    } else {
+      // Build procedural humanoid body for non-GLB legacy characters
+      this.buildHumanoidBody();
+    }
 
     // Aura lighting & Combat VFX
     this.buildAuraLight();
     this.buildCombatVFX();
     if (this.charId === 'itachi') this.buildSusanooRig();
 
-    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL, Fuzan Mistisuji, Screenshot Ubham & Shi Lion) when available
-    if ((this.charId === 'goku' || this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion') && this.config.modelPath) {
+    // Load high-detail rigged .glb models (Goku, Itachi, Candy MAL, Fuzan Mistisuji, Screenshot Ubham & Shi Lion)
+    if (usesCustomGlb) {
       this.loadCustomGlb(this.config.modelPath);
     }
     if (this.charId === 'fuzan') {
@@ -211,14 +221,15 @@ class HumanoidFighter3D {
     } else if (label.includes('skin')) {
       const isCandy = this.charId === 'candymal';
       const isFuzan = this.charId === 'fuzan';
-      const isUbham = this.charId === 'ubham' || this.charId === 'shilion';
+      const isUbham = this.charId === 'ubham';
+      const isShilion = this.charId === 'shilion';
       const isBrahmin = label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: isBrahmin ? 0.74 : (isFuzan ? 0.72 : (isUbham ? 0.62 : 0.45)),
+        roughness: isShilion ? 0.78 : (isBrahmin ? 0.74 : (isFuzan ? 0.72 : (isUbham ? 0.62 : 0.45))),
         metalness: 0.0,
-        clearcoat: (isBrahmin || isFuzan) ? 0.0 : ((isCandy || isUbham) ? 0.02 : 0.15),
-        clearcoatRoughness: (isBrahmin || isFuzan) ? 0.8 : (isCandy ? 0.7 : 0.4),
+        clearcoat: (isShilion || isBrahmin || isFuzan) ? 0.0 : ((isCandy || isUbham) ? 0.02 : 0.15),
+        clearcoatRoughness: (isShilion || isBrahmin || isFuzan) ? 0.85 : (isCandy ? 0.7 : 0.4),
         skinning: isSkinned,
         ...sharedMaps
       });
@@ -1042,8 +1053,46 @@ class HumanoidFighter3D {
     return null;
   }
 
+  initSkeletonPlaceholders() {
+    this.pelvis = new THREE.Group();
+    this.pelvis.position.y = 1.45;
+    this.modelGroup.add(this.pelvis);
+    this.joints.pelvis = this.pelvis;
+
+    this.torso = new THREE.Group();
+    this.torso.position.y = 0.25;
+    this.pelvis.add(this.torso);
+    this.joints.torso = this.torso;
+
+    this.neck = new THREE.Group();
+    this.neck.position.y = 0.78;
+    this.torso.add(this.neck);
+    this.joints.neck = this.neck;
+
+    this.head = new THREE.Group();
+    this.head.position.y = 0.14;
+    this.neck.add(this.head);
+    this.joints.head = this.head;
+
+    this.joints.leftShoulder = new THREE.Group();
+    this.joints.rightShoulder = new THREE.Group();
+    this.joints.leftElbow = new THREE.Group();
+    this.joints.rightElbow = new THREE.Group();
+    this.joints.leftHip = new THREE.Group();
+    this.joints.rightHip = new THREE.Group();
+    this.joints.leftKnee = new THREE.Group();
+    this.joints.rightKnee = new THREE.Group();
+
+    this.torso.add(this.joints.leftShoulder, this.joints.rightShoulder);
+    this.joints.leftShoulder.add(this.joints.leftElbow);
+    this.joints.rightShoulder.add(this.joints.rightElbow);
+    this.pelvis.add(this.joints.leftHip, this.joints.rightHip);
+    this.joints.leftHip.add(this.joints.leftKnee);
+    this.joints.rightHip.add(this.joints.rightKnee);
+  }
+
   // ===================================================================
-  // LOAD ARTICULATED CUSTOM GLB MODEL (SKINNED 7.5-HEAD GOKU OR RIG PARTS)
+  // LOAD ARTICULATED CUSTOM GLB MODEL (SKINNED OR STATIC RIG PARTS)
   // ===================================================================
   loadCustomGlb(modelPath) {
     if (!modelPath || typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
@@ -1054,7 +1103,11 @@ class HumanoidFighter3D {
 
       const bonesByName = {};
       gltf.scene.traverse((obj) => {
-        if (obj.isBone && obj.name) bonesByName[obj.name] = obj;
+        if (obj.isBone && obj.name) {
+          bonesByName[obj.name] = obj;
+          const stripped = obj.name.replace(/^mixamorig:?/i, '');
+          if (stripped && !bonesByName[stripped]) bonesByName[stripped] = obj;
+        }
       });
 
       // Skinned humanoid armature path (goku.glb, itachi.glb, candymal.glb, fuzan.glb, ubham.glb)
@@ -1328,9 +1381,7 @@ class HumanoidFighter3D {
         this.meshParts.push(cap);
       });
     }, undefined, (err) => {
-      if (typeof console !== 'undefined' && console.warn) {
-        console.warn('Custom GLB load skipped:', modelPath, err);
-      }
+      console.error('GLB failed to load:', modelPath, err);
     });
   }
 
