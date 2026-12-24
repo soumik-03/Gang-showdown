@@ -887,7 +887,7 @@ function step(actor, opponent, count, delta = 0.05) {
 
   const candyMeshes = {};
   candyRigged.meshParts.forEach(m => { candyMeshes[m.name] = m; });
-  assert.ok(candyMeshes.Candy_Skin.material instanceof PhysicalMaterial && candyMeshes.Candy_Skin.material.roughness === 0.45, 'Candy MAL skin must use PBR PhysicalMaterial');
+  assert.ok(candyMeshes.Candy_Skin.material instanceof PhysicalMaterial && candyMeshes.Candy_Skin.material.roughness === 0.78 && candyMeshes.Candy_Skin.material.clearcoat === 0.0, 'Candy MAL skin must use matte calibrated PBR PhysicalMaterial (roughness 0.78, clearcoat 0)');
   assert.ok(candyMeshes.Candy_Face_Eyes.material instanceof PhysicalMaterial && candyMeshes.Candy_Face_Eyes.material.clearcoat === 1.0, 'Candy MAL eyes must use glossy clearcoat 1.0 PBR');
   assert.equal(candyMeshes.Candy_Hair.material.alphaTest, 0.5, 'Candy MAL hair must set alphaTest 0.5');
   assert.equal(candyMeshes.Candy_Hoodie_Cloth.material.roughness, 0.85, 'Candy MAL hoodie cloth must use roughness 0.85');
@@ -912,7 +912,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(fuzanRigged.hasSkinnedGlb, true, 'fuzan must bind skinned fuzan.glb skeleton');
   const fuzanMeshes = {};
   fuzanRigged.meshParts.forEach(m => { fuzanMeshes[m.name] = m; });
-  assert.ok(fuzanMeshes.Fuzan_Skin.material instanceof PhysicalMaterial && fuzanMeshes.Fuzan_Skin.material.roughness === 0.72, 'Fuzan skin must use matte-warm PBR PhysicalMaterial');
+  assert.ok(fuzanMeshes.Fuzan_Skin.material instanceof PhysicalMaterial && fuzanMeshes.Fuzan_Skin.material.roughness === 0.78 && fuzanMeshes.Fuzan_Skin.material.clearcoat === 0.0, 'Fuzan skin must use matte-warm PBR PhysicalMaterial (roughness 0.78, clearcoat 0)');
   assert.ok(fuzanMeshes.Fuzan_Face_Eyes.material instanceof PhysicalMaterial && fuzanMeshes.Fuzan_Face_Eyes.material.clearcoat === 1.0, 'Fuzan eyes must use glossy clearcoat 1.0 PBR');
   assert.equal(fuzanMeshes.Fuzan_Hair.material.alphaTest, 0.5, 'Fuzan curly hair must set alphaTest 0.5');
   assert.equal(fuzanMeshes.Fuzan_Panjabi_Cloth.material.roughness, 0.85, 'Fuzan indigo Panjabi cloth must use roughness 0.85');
@@ -935,7 +935,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamRigged.hasSkinnedGlb, true, 'ubham must bind skinned ubham.glb skeleton');
   const ubhamMeshes = {};
   ubhamRigged.meshParts.forEach(m => { ubhamMeshes[m.name] = m; });
-  assert.ok(ubhamMeshes.Ubham_Skin.material instanceof PhysicalMaterial && ubhamMeshes.Ubham_Skin.material.roughness === 0.62, 'Ubham skin must use calibrated peach PBR PhysicalMaterial');
+  assert.ok(ubhamMeshes.Ubham_Skin.material instanceof PhysicalMaterial && ubhamMeshes.Ubham_Skin.material.roughness === 0.78 && ubhamMeshes.Ubham_Skin.material.clearcoat === 0.0, 'Ubham skin must use matte calibrated PBR PhysicalMaterial (roughness 0.78, clearcoat 0)');
   assert.ok(ubhamMeshes.Ubham_Face_Eyes.material instanceof PhysicalMaterial && ubhamMeshes.Ubham_Face_Eyes.material.clearcoat === 1.0, 'Ubham eyes must use glossy clearcoat 1.0 PBR');
   assert.equal(ubhamMeshes.Ubham_Hair.material.alphaTest, 0.5, 'Ubham spiky hair must set alphaTest 0.5');
   assert.equal(ubhamMeshes.Ubham_Haori_Cloth.material.roughness, 0.85, 'Ubham purple-hex Haori + tee cloth must use roughness 0.85');
@@ -1048,10 +1048,13 @@ function step(actor, opponent, count, delta = 0.05) {
       cb({ scene: new AnimeGroup() });
     }
   };
-  const missingGlbFighter = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/missing_bad_path.glb' });
+  for (const cid of ['fuzan', 'ubham', 'candymal', 'shilion']) {
+    shilionFailErrs.length = 0;
+    const failedChar = new AnimeModel(animeScene, { id: cid, color: '#566346', modelPath: 'assets/models/missing_bad_path.glb' });
+    assert.equal(failedChar.meshParts.length, 0, `${cid} must have zero Sphere/Cylinder Lego fallback meshes when GLB fails`);
+    assert.ok(shilionFailErrs.some(m => m.includes('GLB failed to load:')), `${cid} GLTFLoader failure must log console.error GLB failed to load`);
+  }
   animeCtx.console.error = origErr;
-  assert.equal(missingGlbFighter.meshParts.length, 0, 'GLB characters must have zero Sphere/Cylinder Lego fallback meshes when GLB fails');
-  assert.ok(shilionFailErrs.some(m => m.includes('GLB failed to load:')), 'GLTFLoader failure must log console.error GLB failed to load');
 
   assert.equal(pbrScene.renderer.outputEncoding, pbrSceneCtx.THREE.sRGBEncoding, 'renderer.outputEncoding must be sRGBEncoding');
   assert.equal(pbrScene.renderer.toneMapping, pbrSceneCtx.THREE.ACESFilmicToneMapping, 'renderer must use ACESFilmicToneMapping');

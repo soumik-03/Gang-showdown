@@ -219,17 +219,13 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('skin')) {
-      const isCandy = this.charId === 'candymal';
-      const isFuzan = this.charId === 'fuzan';
-      const isUbham = this.charId === 'ubham';
-      const isShilion = this.charId === 'shilion';
-      const isBrahmin = label.includes('brahmin');
+      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId) || label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
-        roughness: isShilion ? 0.78 : (isBrahmin ? 0.74 : (isFuzan ? 0.72 : (isUbham ? 0.62 : 0.45))),
+        roughness: isMatteHuman ? 0.78 : 0.45,
         metalness: 0.0,
-        clearcoat: (isShilion || isBrahmin || isFuzan) ? 0.0 : ((isCandy || isUbham) ? 0.02 : 0.15),
-        clearcoatRoughness: (isShilion || isBrahmin || isFuzan) ? 0.85 : (isCandy ? 0.7 : 0.4),
+        clearcoat: isMatteHuman ? 0.0 : 0.15,
+        clearcoatRoughness: isMatteHuman ? 0.85 : 0.4,
         skinning: isSkinned,
         ...sharedMaps
       });
@@ -479,12 +475,10 @@ class HumanoidFighter3D {
     else if (this.charId === 'itachi') auraColor = 0x682941;
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
-    else if (this.charId === 'candymal') auraColor = 0xff6bc9;
-    else if (this.charId === 'fuzan') auraColor = 0x3b82f6;
-    else if (this.charId === 'ubham') auraColor = 0xa855f7;
-    else if (this.charId === 'shilion') auraColor = 0xfff0dd;
+    else if (['candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId)) auraColor = 0xfff0dd;
 
-    this.auraLight = new THREE.PointLight(auraColor, this.charId === 'shilion' ? 0.45 : 1.2, 5.5);
+    const auraIntensity = ['candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId) ? 0.45 : 1.2;
+    this.auraLight = new THREE.PointLight(auraColor, auraIntensity, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
     this.motionGroup.add(this.auraLight);
   }
@@ -1345,6 +1339,19 @@ class HumanoidFighter3D {
           attachQueue.push({ mesh: child, parentJoint: jointMap[child.name], partName: child.name });
         }
       });
+
+      if (attachQueue.length === 0) {
+        gltf.scene.traverse((child) => {
+          if (!child.isMesh) return;
+          child.frustumCulled = false;
+          child.castShadow = true;
+          child.receiveShadow = true;
+          child.material = this.createPbrMaterialFromSource(child.name, child.material, false);
+          this.meshParts.push(child);
+        });
+        this.modelGroup.add(gltf.scene);
+        return;
+      }
 
       attachQueue.forEach(({ mesh, parentJoint, partName }) => {
         mesh.castShadow = true;
