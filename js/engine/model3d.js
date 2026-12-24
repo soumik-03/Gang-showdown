@@ -2417,16 +2417,17 @@ class HumanoidFighter3D {
     this.shilionScootyGroup = scooty;
     this.shilionScootyParts = { wheelF, wheelR, exhaustPuffs, headlight: fbHeadlight };
 
-    // Load the sculpted jet-black Activa 6G 125cc GLB asset cleanly if loader is available
+    // Load the high-detail sharp crease-split jet-black Activa 6G 125cc GLB asset cleanly
     if (typeof THREE.GLTFLoader === 'function') {
       const vLoader = new THREE.GLTFLoader();
-      vLoader.load('assets/models/activa_6g.glb?v=1.0', (gltf) => {
+      vLoader.load('assets/models/activa_6g.glb?v=1.1', (gltf) => {
         if (!gltf || !gltf.scene || !this.shilionScootyGroup) return;
         let glbWheelF = null;
         let glbWheelR = null;
         const canPhys = typeof THREE.MeshPhysicalMaterial === 'function';
         const StdCtor = typeof THREE.MeshStandardMaterial === 'function' ? THREE.MeshStandardMaterial : THREE.MeshBasicMaterial;
         const PhysCtor = canPhys ? THREE.MeshPhysicalMaterial : StdCtor;
+        const dbl = typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2;
 
         gltf.scene.traverse((child) => {
           if (!child.isMesh) return;
@@ -2436,18 +2437,51 @@ class HumanoidFighter3D {
           const mName = (child.name || '').toLowerCase();
           if (mName === 'wheel_front') glbWheelF = child;
           else if (mName === 'wheel_rear') glbWheelR = child;
+
+          const src = child.material || {};
+          const maps = {};
+          if (src.map) maps.map = src.map;
+          if (src.normalMap) maps.normalMap = src.normalMap;
+          if (src.roughnessMap) maps.roughnessMap = src.roughnessMap;
+
           if (mName.includes('body_black')) {
-            child.material = new PhysCtor({ color: 0x111318, roughness: 0.20, metalness: 0.42, clearcoat: 0.88, clearcoatRoughness: 0.12, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+            child.material = new PhysCtor({
+              color: 0xffffff,
+              roughness: 0.16,
+              metalness: 0.45,
+              clearcoat: 0.96,
+              clearcoatRoughness: 0.08,
+              side: dbl,
+              ...maps
+            });
           } else if (mName.includes('chrome')) {
-            child.material = new StdCtor({ color: 0xdce2ec, roughness: 0.16, metalness: 0.92, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+            child.material = new StdCtor({
+              color: 0xf1f5f9,
+              roughness: 0.14,
+              metalness: 0.94,
+              side: dbl,
+              ...maps
+            });
           } else if (mName.includes('lights')) {
-            const oldMap = child.material && child.material.map ? child.material.map : null;
-            if (oldMap && typeof THREE.sRGBEncoding !== 'undefined') oldMap.encoding = THREE.sRGBEncoding;
-            child.material = new THREE.MeshBasicMaterial({ color: 0xffffff, ...(oldMap ? { map: oldMap } : {}), side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+            child.material = new THREE.MeshBasicMaterial({
+              color: 0xffffff,
+              ...(maps.map ? { map: maps.map } : {}),
+              side: dbl
+            });
           } else {
-            child.material = new StdCtor({ color: 0x1b1d23, roughness: 0.78, metalness: 0.10, side: typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2 });
+            child.material = new StdCtor({
+              color: 0xffffff,
+              roughness: 0.78,
+              metalness: 0.10,
+              side: dbl,
+              ...maps
+            });
           }
+          this.configureTextureColorSpaces(child.material);
         });
+        if (gltf.scene.scale && typeof gltf.scene.scale.setScalar === 'function') {
+          gltf.scene.scale.setScalar(1.14);
+        }
         if (fallbackBody.parent) fallbackBody.parent.remove(fallbackBody);
         this.shilionScootyGroup.add(gltf.scene);
         if (glbWheelF) this.shilionScootyParts.wheelF = glbWheelF;
@@ -3995,17 +4029,17 @@ class HumanoidFighter3D {
           lShoulder.x = -0.85; lShoulder.z = -0.25; lElbow.x = -1.55;
           leftHandMode = 'fist'; rightHandMode = 'fist';
         } else {
-          pelvisY = 0.96 + Math.sin(this.animTime * 14.0) * 0.012;
-          torsoRot.x = 0.18; torsoRot.y = 0;
+          pelvisY = 1.06 + Math.sin(this.animTime * 14.0) * 0.012;
+          torsoRot.x = 0.20; torsoRot.y = 0;
           headRot.x = -0.08; headRot.y = 0;
-          lShoulder.x = -1.04; lShoulder.z = -0.14; lElbow.x = -0.30;
+          lShoulder.x = -1.10; lShoulder.z = -0.14; lElbow.x = -0.24;
           if (holdingCoke) {
-            rShoulder.x = -1.42; rShoulder.z = 0.24; rElbow.x = -0.52;
+            rShoulder.x = -1.44; rShoulder.z = 0.24; rElbow.x = -0.50;
           } else {
-            rShoulder.x = -1.04; rShoulder.z = 0.14; rElbow.x = -0.30;
+            rShoulder.x = -1.10; rShoulder.z = 0.14; rElbow.x = -0.24;
           }
-          lHip.x = -0.94; lHip.z = -0.18; lKnee.x = 1.24;
-          rHip.x = -0.94; rHip.z = 0.18; rKnee.x = 1.24;
+          lHip.x = -0.96; lHip.z = -0.18; lKnee.x = 1.22;
+          rHip.x = -0.96; rHip.z = 0.18; rKnee.x = 1.22;
           leftHandMode = 'fist'; rightHandMode = 'fist';
         }
         lerpSpeed = 0.34;
@@ -4139,14 +4173,14 @@ class HumanoidFighter3D {
       } else if (superType === 'activa_crash') {
         // Seated on jet-black Activa 6G, left hand steering handlebar, right hand thrusting Diet Coke can forward!
         const revVib = Math.sin(this.animTime * 30.0) * 0.014;
-        pelvisY = 0.96 + revVib;
+        pelvisY = 1.06 + revVib;
         mRot.z = facing * 0.035;
         torsoRot.x = 0.22; torsoRot.y = 0;
         headRot.x = -0.12; headRot.y = 0;
-        lShoulder.x = -1.04; lShoulder.z = -0.12; lElbow.x = -0.28;
-        rShoulder.x = -1.40; rShoulder.z = 0.22; rElbow.x = -0.44;
-        lHip.x = -0.96; lHip.z = -0.18; lKnee.x = 1.24;
-        rHip.x = -0.96; rHip.z = 0.18; rKnee.x = 1.24;
+        lShoulder.x = -1.10; lShoulder.z = -0.12; lElbow.x = -0.24;
+        rShoulder.x = -1.42; rShoulder.z = 0.22; rElbow.x = -0.44;
+        lHip.x = -0.98; lHip.z = -0.18; lKnee.x = 1.22;
+        rHip.x = -0.98; rHip.z = 0.18; rKnee.x = 1.22;
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.52;
       } else {
