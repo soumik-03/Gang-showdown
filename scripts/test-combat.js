@@ -975,6 +975,10 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(shilionMeshes.Shilion_Shoes.material.roughness, 0.55, 'Shi Lion sneakers must use roughness 0.55');
   assert.equal(shilionRigged.shilionJacketFlaps.length, 2, 'Shi Lion must bind both Jacket_Flap_L/R cloth bones');
   assert.ok(shilionRigged.shilionScootyGroup && shilionRigged.shilionDietCokeGroup && shilionRigged.shilionRageGroup, 'Shi Lion must build Activa Scooty, Diet Coke can & rage vein props');
+  shilionRigged.updateAnimation('super_charge', 1, 0.05, 1.75, 'activa_crash', 'idle', false, { vx: 0, vy: 0, shilionScooty: true, shilionDietCoke: true });
+  assert.ok(shilionRigged.shilionDietCokeGroup.position.z > 0.6, 'Diet Coke can must start dropping high from above into raised palm during Beat 3');
+  shilionRigged.updateAnimation('super_charge', 1, 0.05, 2.30, 'activa_crash', 'idle', false, { vx: 0, vy: 0, shilionScooty: true, shilionDietCoke: true });
+  assert.ok(Math.abs(shilionRigged.shilionDietCokeGroup.position.z - 0.075) < 0.01, 'Diet Coke can must settle cleanly into Shi Lion hand after catch');
   shilionRigged.updateAnimation('super_attack', 1, 0.05, 0.3, 'activa_crash', 'idle', false, { vx: 10.0, vy: 0, shilionScooty: true, shilionDietCoke: true });
   assert.equal(shilionRigged.shilionScootyGroup.visible, true, 'Activa scooty must be visible during Activa Crash ride');
   assert.equal(shilionRigged.shilionDietCokeGroup.visible, true, 'Diet Coke can must be visible in Shi Lion hand during ride');

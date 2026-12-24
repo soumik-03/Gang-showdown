@@ -2880,6 +2880,18 @@ class HumanoidFighter3D {
       }
       if (this.shilionDietCokeGroup) {
         this.shilionDietCokeGroup.visible = showCoke;
+        if (showCoke) {
+          const isDropWindow = (state === 'super_charge' && superType === 'activa_crash' && actionTime >= 1.65 && actionTime < 2.20);
+          const dropFrac = isDropWindow ? Math.max(0, 1 - (actionTime - 1.65) / 0.55) : 0;
+          if (dropFrac > 0) {
+            const dropH = Math.pow(dropFrac, 1.35) * 2.35;
+            this.shilionDietCokeGroup.position.set(0, -0.075 - 0.19 * dropH, 0.075 + 0.98 * dropH);
+            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42 + dropFrac * 5.2, 0.15, dropFrac * 3.4);
+          } else {
+            this.shilionDietCokeGroup.position.set(0, -0.075, 0.075);
+            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42, 0.15, 0);
+          }
+        }
       }
       if (this.shilionRageGroup) {
         this.shilionRageGroup.visible = showRage;
@@ -4017,9 +4029,13 @@ class HumanoidFighter3D {
         lHip.x = -0.28; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.34;
         lerpSpeed = 0.62;
       } else if (superType === 'activa_crash') {
-        // Slower 3-beat setup: 1) Rage fume beside parked Activa -> 2) Sits on Activa seat holding both bars -> 3) Raises Diet Coke can in right hand!
+        // Slower setup: 1) Rage fume -> 2) Sits on Activa 6G -> 3) Catches falling Diet Coke from top!
         const isSitting = actionTime >= 0.85;
-        const holdingCoke = actionTime >= 1.70;
+        const holdingCoke = actionTime >= 1.65;
+        const isCatching = actionTime >= 1.65 && actionTime < 2.20;
+        const catchDip = (actionTime >= 2.20 && actionTime < 2.42)
+          ? Math.sin(((actionTime - 2.20) / 0.22) * Math.PI) * 0.22
+          : 0;
         if (!isSitting) {
           const rageShake = Math.sin(this.animTime * 24.0) * 0.055;
           pelvisY = 1.40;
@@ -4031,16 +4047,16 @@ class HumanoidFighter3D {
         } else {
           pelvisY = 1.06 + Math.sin(this.animTime * 14.0) * 0.012;
           torsoRot.x = 0.20; torsoRot.y = 0;
-          headRot.x = -0.08; headRot.y = 0;
+          headRot.x = isCatching ? -0.26 : -0.08; headRot.y = 0;
           lShoulder.x = -1.10; lShoulder.z = -0.14; lElbow.x = -0.24;
           if (holdingCoke) {
-            rShoulder.x = -1.44; rShoulder.z = 0.24; rElbow.x = -0.50;
+            rShoulder.x = -1.44 + catchDip; rShoulder.z = 0.24; rElbow.x = -0.50 + catchDip * 0.5;
           } else {
             rShoulder.x = -1.10; rShoulder.z = 0.14; rElbow.x = -0.24;
           }
           lHip.x = -0.96; lHip.z = -0.18; lKnee.x = 1.22;
           rHip.x = -0.96; rHip.z = 0.18; rKnee.x = 1.22;
-          leftHandMode = 'fist'; rightHandMode = 'fist';
+          leftHandMode = 'fist'; rightHandMode = isCatching ? 'open' : 'fist';
         }
         lerpSpeed = 0.34;
       } else {

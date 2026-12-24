@@ -2390,6 +2390,7 @@ class SuperAttackManager {
     }
     if (opponent) opponent.blackDogForm = false;
     run.satAnnounced = false;
+    run.caughtCoke = false;
     run.crashed = false;
     run.flightElapsed = 0;
     run.crashElapsed = 0;
@@ -2532,12 +2533,17 @@ class SuperAttackManager {
     if (!run.released) {
       if (run.elapsed >= 0.85 && !run.satAnnounced) {
         run.satAnnounced = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.95);
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.85);
       }
-      if (run.elapsed >= 1.70 && !owner.shilionDietCokeActive) {
+      if (run.elapsed >= 1.65 && !owner.shilionDietCokeActive) {
         owner.shilionDietCokeActive = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("HOLDS DIET COKE CAN!! FIZZ READY!! 🥤✨", 1.05);
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.45, owner.pos.y + 1.55, 0.28), 0xffffff, 16);
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("DIET COKE FALLING!! 🥤⬇️", 0.65);
+      }
+      if (run.elapsed >= 2.20 && !run.caughtCoke) {
+        run.caughtCoke = true;
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("CAUGHT IT!! DIET COKE READY!! 🥤✨", 0.85);
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.48, owner.pos.y + 1.62, 0.28), 0xffffff, 20);
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.48, owner.pos.y + 1.62, 0.28), 0xef4444, 10);
       }
       if (Math.random() < delta * 18) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 1.85, 0.25), 0xef4444, 2);
