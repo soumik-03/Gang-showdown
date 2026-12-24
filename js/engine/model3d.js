@@ -2417,10 +2417,10 @@ class HumanoidFighter3D {
     this.shilionScootyGroup = scooty;
     this.shilionScootyParts = { wheelF, wheelR, exhaustPuffs, headlight: fbHeadlight };
 
-    // Load the high-detail sharp crease-split jet-black Activa 6G 125cc GLB asset cleanly
+    // Load the automotive-grade 15.4k-tri jet-black Activa 6G 125cc GLB asset cleanly
     if (typeof THREE.GLTFLoader === 'function') {
       const vLoader = new THREE.GLTFLoader();
-      vLoader.load('assets/models/activa_6g.glb?v=1.1', (gltf) => {
+      vLoader.load('assets/models/activa_6g.glb?v=1.2', (gltf) => {
         if (!gltf || !gltf.scene || !this.shilionScootyGroup) return;
         let glbWheelF = null;
         let glbWheelR = null;
@@ -2447,25 +2447,37 @@ class HumanoidFighter3D {
           if (mName.includes('body_black')) {
             child.material = new PhysCtor({
               color: 0xffffff,
-              roughness: 0.16,
-              metalness: 0.45,
-              clearcoat: 0.96,
-              clearcoatRoughness: 0.08,
+              roughness: 0.14,
+              metalness: 0.48,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.06,
               side: dbl,
               ...maps
             });
           } else if (mName.includes('chrome')) {
             child.material = new StdCtor({
               color: 0xf1f5f9,
-              roughness: 0.14,
+              roughness: 0.12,
               metalness: 0.94,
               side: dbl,
               ...maps
             });
+          } else if (mName.includes('red_accent')) {
+            child.material = new PhysCtor({
+              color: 0xdc2626,
+              roughness: 0.22,
+              metalness: 0.72,
+              clearcoat: 0.85,
+              side: dbl
+            });
           } else if (mName.includes('lights')) {
-            child.material = new THREE.MeshBasicMaterial({
+            child.material = new PhysCtor({
               color: 0xffffff,
-              ...(maps.map ? { map: maps.map } : {}),
+              roughness: 0.06,
+              metalness: 0.10,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.04,
+              ...(maps.map ? { map: maps.map, emissiveMap: maps.map, emissive: 0xffffff, emissiveIntensity: 0.58 } : {}),
               side: dbl
             });
           } else {

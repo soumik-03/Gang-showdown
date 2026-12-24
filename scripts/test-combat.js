@@ -789,7 +789,7 @@ function step(actor, opponent, count, delta = 0.05) {
 
   const activaJson = parseGlbJson('assets/models/activa_6g.glb');
   const activaTris = activaJson.meshes.reduce((acc, m) => acc + (activaJson.accessors[m.primitives[0].indices].count / 3), 0);
-  assert.ok(activaTris >= 5000 && activaTris <= 15000, `expected ~7.3k triangles in activa_6g.glb, got ${activaTris}`);
+  assert.ok(activaTris >= 12000 && activaTris <= 24000, `expected ~15.4k triangles in activa_6g.glb, got ${activaTris}`);
   assert.ok(activaJson.meshes.some(m => m.name === 'Wheel_Front') && activaJson.meshes.some(m => m.name === 'Wheel_Rear'), 'activa_6g.glb must export independent pivoting front/rear wheels');
 
   animeCtx.THREE.GLTFLoader = class {
