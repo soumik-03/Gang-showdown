@@ -2528,12 +2528,25 @@ class HumanoidFighter3D {
     canRedRing.rotation.x = Math.PI / 2;
     canRedRing.position.y = 0.10;
     const fizzGlow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+      new THREE.SphereGeometry(0.065, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
     );
     fizzGlow.position.y = 0.17;
-    coke.add(canBody, canTop, canRedRing, fizzGlow);
+    const cokeTrail = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.018, 0.062, 0.72, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef2f2, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    cokeTrail.position.y = 0.44;
+    cokeTrail.visible = false;
+    const cokeHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.095, 0.014, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+    );
+    cokeHalo.rotation.x = Math.PI / 2;
+    cokeHalo.visible = false;
+    coke.add(canBody, canTop, canRedRing, fizzGlow, cokeTrail, cokeHalo);
     this.shilionDietCokeGroup = coke;
+    this.shilionCokeDropFx = { cokeTrail, cokeHalo, fizzGlow };
 
     // 3. Angry Crimson Anime Rage Vein ("💢") over temple
     const rage = new THREE.Group();
@@ -2881,15 +2894,25 @@ class HumanoidFighter3D {
       if (this.shilionDietCokeGroup) {
         this.shilionDietCokeGroup.visible = showCoke;
         if (showCoke) {
-          const isDropWindow = (state === 'super_charge' && superType === 'activa_crash' && actionTime >= 1.65 && actionTime < 2.20);
-          const dropFrac = isDropWindow ? Math.max(0, 1 - (actionTime - 1.65) / 0.55) : 0;
+          const isDropWindow = (state === 'super_charge' && superType === 'activa_crash' && actionTime >= 1.65 && actionTime < 2.45);
+          const dropFrac = isDropWindow ? Math.max(0, 1 - (actionTime - 1.65) / 0.80) : 0;
           if (dropFrac > 0) {
-            const dropH = Math.pow(dropFrac, 1.35) * 2.35;
+            const dropH = Math.pow(dropFrac, 1.25) * 1.65;
             this.shilionDietCokeGroup.position.set(0, -0.075 - 0.19 * dropH, 0.075 + 0.98 * dropH);
-            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42 + dropFrac * 5.2, 0.15, dropFrac * 3.4);
+            this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42 + dropFrac * 4.4, 0.15, dropFrac * 2.8);
+            if (this.shilionDietCokeGroup.scale && typeof this.shilionDietCokeGroup.scale.setScalar === 'function') {
+              this.shilionDietCokeGroup.scale.setScalar(1.55);
+            }
           } else {
             this.shilionDietCokeGroup.position.set(0, -0.075, 0.075);
             this.shilionDietCokeGroup.rotation.set(Math.PI * 0.42, 0.15, 0);
+            if (this.shilionDietCokeGroup.scale && typeof this.shilionDietCokeGroup.scale.setScalar === 'function') {
+              this.shilionDietCokeGroup.scale.setScalar(1.22);
+            }
+          }
+          if (this.shilionCokeDropFx) {
+            if (this.shilionCokeDropFx.cokeTrail) this.shilionCokeDropFx.cokeTrail.visible = dropFrac > 0;
+            if (this.shilionCokeDropFx.cokeHalo) this.shilionCokeDropFx.cokeHalo.visible = dropFrac > 0;
           }
         }
       }
@@ -4029,12 +4052,12 @@ class HumanoidFighter3D {
         lHip.x = -0.28; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.34;
         lerpSpeed = 0.62;
       } else if (superType === 'activa_crash') {
-        // Slower setup: 1) Rage fume -> 2) Sits on Activa 6G -> 3) Catches falling Diet Coke from top!
+        // Slower setup: 1) Rage fume -> 2) Sits on Activa 6G -> 3) Slow-mo cinematic Diet Coke drop into palm!
         const isSitting = actionTime >= 0.85;
         const holdingCoke = actionTime >= 1.65;
-        const isCatching = actionTime >= 1.65 && actionTime < 2.20;
-        const catchDip = (actionTime >= 2.20 && actionTime < 2.42)
-          ? Math.sin(((actionTime - 2.20) / 0.22) * Math.PI) * 0.22
+        const isCatching = actionTime >= 1.65 && actionTime < 2.45;
+        const catchDip = (actionTime >= 2.45 && actionTime < 2.68)
+          ? Math.sin(((actionTime - 2.45) / 0.23) * Math.PI) * 0.24
           : 0;
         if (!isSitting) {
           const rageShake = Math.sin(this.animTime * 24.0) * 0.055;

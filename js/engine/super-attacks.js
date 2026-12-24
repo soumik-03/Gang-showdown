@@ -2533,17 +2533,24 @@ class SuperAttackManager {
     if (!run.released) {
       if (run.elapsed >= 0.85 && !run.satAnnounced) {
         run.satAnnounced = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.85);
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.72);
       }
       if (run.elapsed >= 1.65 && !owner.shilionDietCokeActive) {
         owner.shilionDietCokeActive = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("DIET COKE FALLING!! 🥤⬇️", 0.65);
+        if (owner) { owner.bubbleText = ''; owner.bubbleTimer = 0; }
       }
-      if (run.elapsed >= 2.20 && !run.caughtCoke) {
+      if (run.elapsed >= 1.65 && run.elapsed < 2.45 && Math.random() < delta * 24) {
+        const dropP = 1 - (run.elapsed - 1.65) / 0.80;
+        const fxY = owner.pos.y + 1.62 + Math.pow(Math.max(0, dropP), 1.25) * 1.65;
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.48, fxY, 0.28), Math.random() < 0.5 ? 0xffffff : 0xef4444, 2);
+      }
+      if (run.elapsed >= 2.45 && !run.caughtCoke) {
         run.caughtCoke = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("CAUGHT IT!! DIET COKE READY!! 🥤✨", 0.85);
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.48, owner.pos.y + 1.62, 0.28), 0xffffff, 20);
-        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.48, owner.pos.y + 1.62, 0.28), 0xef4444, 10);
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("CAUGHT IT!! DIET COKE POWER!! 🥤✨", 0.85);
+        const catchPos = new THREE.Vector3(owner.pos.x + owner.facing * 0.48, owner.pos.y + 1.62, 0.28);
+        this.game.scene3D.spawn3DHitSparks(catchPos, 0xffffff, 26);
+        this.game.scene3D.spawn3DHitSparks(catchPos, 0xef4444, 16);
+        this.game.scene3D.spawnImpactFlash(catchPos, 0xef4444, 'DIET COKE CATCH!! 🥤✨');
       }
       if (Math.random() < delta * 18) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 1.85, 0.25), 0xef4444, 2);

@@ -297,7 +297,7 @@ window.CHARACTERS = [
       range: 16.0,
       reaction: "activa_dog_crash",
       impactLabel: "DOG CRASHED!! 🛵💥🐕",
-      cinematic: { charge: 2.80, flight: 2.55, recovery: 0.85, zoom: 1.15 }
+      cinematic: { charge: 3.10, flight: 2.55, recovery: 0.85, zoom: 1.15 }
     }
   }
 ];
