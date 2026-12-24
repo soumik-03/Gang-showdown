@@ -471,8 +471,9 @@ class HumanoidFighter3D {
     else if (this.charId === 'candymal') auraColor = 0xff6bc9;
     else if (this.charId === 'fuzan') auraColor = 0x3b82f6;
     else if (this.charId === 'ubham') auraColor = 0xa855f7;
+    else if (this.charId === 'shilion') auraColor = 0xfff0dd;
 
-    this.auraLight = new THREE.PointLight(auraColor, 1.2, 5.5);
+    this.auraLight = new THREE.PointLight(auraColor, this.charId === 'shilion' ? 0.45 : 1.2, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
     this.motionGroup.add(this.auraLight);
   }
