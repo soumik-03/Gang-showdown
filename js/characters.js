@@ -306,7 +306,7 @@ window.CHARACTERS = [
     nickname: "Protein Paglu Gym Bro",
     tagline: "174 cm medium-athletic gym bro swinging between shy introvert and protein-paglu extrovert; on Ult or KO defeat he summons a Fetta Cloud pouring white Fatta Rain.",
     avatar: "assets/avatars/raph.svg?v=1.0",
-    modelPath: "assets/models/raph.glb?v=1.0",
+    modelPath: "assets/models/raph.glb?v=1.1",
     themeColor: "#e2e8f0",
     combat: { speed: 5.75, jumpForce: 9.8 },
     body: { type: "raph", primary: "#181a1f", secondary: "#2c3038", hat: "#1d1815", glow: "#f8fafc" },

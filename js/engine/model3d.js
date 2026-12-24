@@ -1203,8 +1203,11 @@ class HumanoidFighter3D {
           this.head.add(this.dizzyStars);
         }
         if (this.raphShakerGroup && (this.joints.rightHand || this.joints.rightElbow)) {
-          this.raphShakerGroup.position.set(0, -0.08, 0.08);
-          this.raphShakerGroup.rotation.set(Math.PI * 0.42, 0, 0);
+          this.raphShakerGroup.position.set(0.02, -0.14, 0.14);
+          this.raphShakerGroup.rotation.set(Math.PI * 0.35, 0, 0);
+          if (this.raphShakerGroup.scale && typeof this.raphShakerGroup.scale.setScalar === 'function') {
+            this.raphShakerGroup.scale.setScalar(1.32);
+          }
           (this.joints.rightHand || this.joints.rightElbow).add(this.raphShakerGroup);
         }
         if (this.shilionDietCokeGroup && (this.joints.rightHand || this.joints.rightElbow)) {
@@ -4344,7 +4347,7 @@ class HumanoidFighter3D {
           pelvisY = 1.40 + Math.abs(shake) * 0.03;
           torsoRot.x = -0.06; torsoRot.y = facing * 0.12;
           headRot.x = -0.14;
-          rShoulder.x = -1.42 + shake * 0.36; rShoulder.z = 0.20; rElbow.x = -1.15 + shake * 0.42;
+          rShoulder.x = -1.35 + shake * 0.38; rShoulder.z = 0.36; rElbow.x = -0.92 + shake * 0.42;
           lShoulder.x = -0.78; lShoulder.z = -0.48; lElbow.x = -1.55; // bicep flex pose!
           leftHandMode = 'fist'; rightHandMode = 'fist';
           lerpSpeed = 0.65;

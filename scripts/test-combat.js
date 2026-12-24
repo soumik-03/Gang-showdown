@@ -1003,7 +1003,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamRigged.modelGroup.visible, true, 'Opponent humanoid mesh must restore cleanly when blackDogForm ends');
 
   // Verify assets/models/raph.glb loads cleanly into 7 PBR meshes, matte skin, curly hair & protein shaker prop
-  const raphRigged = new AnimeModel(animeScene, { id: 'raph', color: '#e2e8f0', modelPath: 'assets/models/raph.glb?v=1.0' });
+  const raphRigged = new AnimeModel(animeScene, { id: 'raph', color: '#e2e8f0', modelPath: 'assets/models/raph.glb?v=1.1' });
   assert.equal(raphRigged.hasSkinnedGlb, true, 'raph must bind skinned raph.glb skeleton');
   const raphMeshes = {};
   raphRigged.meshParts.forEach(m => { raphMeshes[m.name] = m; });
@@ -1444,6 +1444,13 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(opp.health, hpBefore - 84, 'FETTA CLOUD STORM!! must deal 84 damage');
   assert.equal(opp.state, 'knockdown', 'fetta_soak must launch opponent into knockdown');
   manager.finish(false);
+
+  // Verify Fatta Master Raph Special Defeat Passive (on KO defeat, spawns Farewell Fetta Cloud + Fatta Rain!)
+  raph.health = 0;
+  raph.die();
+  assert.equal(raph.isDead, true, 'Raph must be marked dead on KO');
+  assert.equal(cloudSpawns, 2, 'Defeating Fatta Master Raph must spawn Farewell Fetta Cloud & Fatta Rain');
+  assert.ok(raph.bubbleText.includes('FETTA CLOUD RELEASE'), 'Defeated Raph must trigger farewell Fetta Cloud speech bubble');
 }
 
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Shi Lion GLB + Activa Diet Coke Black Dog Crash, Fatta Master Raph GLB + Fetta Cloud & Fatta Rain, Sansad Showdown dramatic face close-up and ultimate lockout.');

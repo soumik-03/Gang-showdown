@@ -658,10 +658,14 @@ class Fighter3D {
     this.dizzyTimer = 0;
     this.state = 'knockdown';
     this.stateTimer = 999;
-    this.sayBubble("GROUT BHARDIYA... 😵", 3.0);
+    const isRaphKO = !!(this.config && this.config.id === 'raph');
+    this.sayBubble(isRaphKO ? "MERA PROTEIN... KHATAM!! FETTA CLOUD RELEASE!! ☁️🥛💀" : "GROUT BHARDIYA... 😵", 3.0);
     if (window.soundEngine) window.soundEngine.playKOBell();
     if (this.scene3D) this.scene3D.triggerShake(0.85);
     if (window.gameInstance) window.gameInstance.onFighterKilled(this);
+    else if (isRaphKO && this.scene3D && typeof this.scene3D.spawnFettaCloudAndRain === 'function') {
+      this.scene3D.spawnFettaCloudAndRain(this.pos.x, 3.0, 1.3);
+    }
   }
 
   update(opponent, delta) {
