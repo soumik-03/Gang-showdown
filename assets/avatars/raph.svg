@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="55%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#090d14"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ce9e6e"/>
+      <stop offset="100%" stop-color="#ad7c4f"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="256" height="256" rx="28" fill="url(#bg)"/>
+  <circle cx="128" cy="112" r="88" fill="#f8fafc" opacity="0.14"/>
+
+  <!-- Frothy White Cloud Aura Behind Gym Guy -->
+  <g fill="#f1f5f9" opacity="0.22">
+    <circle cx="70" cy="68" r="24"/>
+    <circle cx="96" cy="54" r="28"/>
+    <circle cx="186" cy="68" r="22"/>
+    <circle cx="162" cy="54" r="26"/>
+  </g>
+
+  <!-- Medium-Athletic Shoulders & Black Crew-Neck Gym Tee -->
+  <path d="M18,256 L36,184 Q70,160 128,160 Q186,160 220,184 L238,256 Z" fill="#17191f"/>
+  <path d="M96,164 Q128,192 160,164" fill="none" stroke="#252830" stroke-width="8" stroke-linecap="round"/>
+  <!-- Minimalist Protein Shaker Badge on Tee -->
+  <rect x="114" y="206" width="28" height="18" rx="4" fill="none" stroke="#e2e8f0" stroke-width="2.4" opacity="0.75"/>
+  <line x1="120" y1="215" x2="136" y2="215" stroke="#e2e8f0" stroke-width="2.4" opacity="0.75"/>
+
+  <!-- Tapered Athletic Neck & Ears -->
+  <path d="M104,138 L104,174 Q128,188 152,174 L152,138 Z" fill="url(#skin)"/>
+  <ellipse cx="78" cy="112" rx="8" ry="13" fill="#ba895b"/>
+  <ellipse cx="178" cy="112" rx="8" ry="13" fill="#ba895b"/>
+
+  <!-- Sculpted Oval-Athletic Face -->
+  <path d="M80,84 Q80,46 128,46 Q176,46 176,84 L174,124 Q168,160 128,167 Q88,160 82,124 Z" fill="url(#skin)"/>
+
+  <!-- Dense Tight Curly Charcoal-Brown Mop (Matching Reference Photo) -->
+  <g fill="#1d1815">
+    <circle cx="88" cy="64" r="18"/>
+    <circle cx="108" cy="50" r="20"/>
+    <circle cx="130" cy="46" r="22"/>
+    <circle cx="152" cy="50" r="20"/>
+    <circle cx="170" cy="64" r="18"/>
+    <circle cx="78" cy="82" r="14"/>
+    <circle cx="178" cy="82" r="14"/>
+    <circle cx="98" cy="70" r="14"/>
+    <circle cx="122" cy="66" r="15"/>
+    <circle cx="144" cy="67" r="15"/>
+    <circle cx="162" cy="72" r="13"/>
+  </g>
+  <g fill="#2b231e" opacity="0.72">
+    <circle cx="104" cy="48" r="10"/>
+    <circle cx="128" cy="42" r="12"/>
+    <circle cx="150" cy="48" r="10"/>
+    <circle cx="116" cy="64" r="9"/>
+    <circle cx="140" cy="64" r="9"/>
+  </g>
+
+  <!-- Natural Arched Brows & Expressive Dark Eyes -->
+  <path d="M90,92 Q103,86 116,92" fill="none" stroke="#181411" stroke-width="4" stroke-linecap="round"/>
+  <path d="M140,92 Q153,86 166,92" fill="none" stroke="#181411" stroke-width="4" stroke-linecap="round"/>
+
+  <ellipse cx="103" cy="107" rx="10" ry="5.8" fill="#f8fafc"/>
+  <circle cx="104.5" cy="107" r="4.6" fill="#2c1d15"/>
+  <circle cx="104.5" cy="107" r="2.2" fill="#0d0a0c"/>
+  <circle cx="102.5" cy="105.2" r="1.4" fill="#ffffff"/>
+
+  <ellipse cx="153" cy="107" rx="10" ry="5.8" fill="#f8fafc"/>
+  <circle cx="151.5" cy="107" r="4.6" fill="#2c1d15"/>
+  <circle cx="151.5" cy="107" r="2.2" fill="#0d0a0c"/>
+  <circle cx="149.5" cy="105.2" r="1.4" fill="#ffffff"/>
+
+  <!-- Nose, Light Trimmed Mustache, Calm Mouth, Jaw Stubble & Lower-Left Chin Mole -->
+  <path d="M126,104 L122,123 Q128,128 134,123" fill="none" stroke="#855a3c" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M112,134 Q128,129 144,134" fill="none" stroke="#1e1815" stroke-width="3.2" stroke-linecap="round" opacity="0.78"/>
+  <path d="M116,142 Q128,145 140,142" fill="none" stroke="#7c473b" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M98,154 Q128,169 158,154 Q142,165 128,166 Q114,165 98,154 Z" fill="#1e1815" opacity="0.52"/>
+  <circle cx="115" cy="152" r="2.2" fill="#221914"/>
+</svg>

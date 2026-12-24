@@ -254,6 +254,19 @@ class GameApp3D {
       this.winner.sayBubble(this.winner.config.quotes.win || "BALLE BALLE! 🏆", 3.2);
     }
 
+    // Special Defeat Passive for Fatta Master Raph: on KO defeat, unleash a Farewell Fetta Cloud & White Fatta Rain!
+    if (loser && loser.config && loser.config.id === 'raph') {
+      if (this.scene3D && typeof this.scene3D.spawnFettaCloudAndRain === 'function' && loser.pos) {
+        this.scene3D.spawnFettaCloudAndRain(loser.pos.x, 3.0, 1.3);
+      }
+      if (typeof loser.sayBubble === 'function') {
+        loser.sayBubble("MERA PROTEIN... KHATAM!! FETTA CLOUD RELEASE!! ☁️🥛💀", 2.8);
+      }
+      if (window.soundEngine && typeof window.soundEngine.playFettaRain === 'function') {
+        window.soundEngine.playFettaRain();
+      }
+    }
+
     // Show big bold K.O. Announcement
     const koText = document.getElementById('koOverlayText');
     if (koText) {

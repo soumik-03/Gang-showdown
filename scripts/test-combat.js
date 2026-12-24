@@ -792,9 +792,15 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.ok(activaTris >= 12000 && activaTris <= 24000, `expected ~15.4k triangles in activa_6g.glb, got ${activaTris}`);
   assert.ok(activaJson.meshes.some(m => m.name === 'Wheel_Front') && activaJson.meshes.some(m => m.name === 'Wheel_Rear'), 'activa_6g.glb must export independent pivoting front/rear wheels');
 
+  const raphJson = parseGlbJson('assets/models/raph.glb');
+  const raphTris = raphJson.meshes.reduce((acc, m) => acc + (raphJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(raphTris >= 15000 && raphTris <= 20000, `expected ~16.8k triangles in raph.glb, got ${raphTris}`);
+  assert.equal(raphJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in raph.glb');
+  assert.equal(raphJson.images.length, 6, 'expected 6 embedded 2K PBR images in raph.glb');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('activa') ? activaJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson))))));
+      const targetJson = p.includes('activa') ? activaJson : (p.includes('raph') ? raphJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson)))))));
       const rootNode = new AnimeGroup();
       if (targetJson.skins && targetJson.skins[0]) {
         const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
@@ -995,6 +1001,20 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamRigged.modelGroup.visible, false, 'Opponent humanoid mesh must hide while morphed into Black Dog');
   ubhamRigged.updateAnimation('idle', -1, 0.05, 0.1, null, 'hit_high', false, { vx: 0, vy: 0, blackDogForm: false });
   assert.equal(ubhamRigged.modelGroup.visible, true, 'Opponent humanoid mesh must restore cleanly when blackDogForm ends');
+
+  // Verify assets/models/raph.glb loads cleanly into 7 PBR meshes, matte skin, curly hair & protein shaker prop
+  const raphRigged = new AnimeModel(animeScene, { id: 'raph', color: '#e2e8f0', modelPath: 'assets/models/raph.glb?v=1.0' });
+  assert.equal(raphRigged.hasSkinnedGlb, true, 'raph must bind skinned raph.glb skeleton');
+  const raphMeshes = {};
+  raphRigged.meshParts.forEach(m => { raphMeshes[m.name] = m; });
+  assert.ok(raphMeshes.Raph_Skin && raphMeshes.Raph_Face_Eyes && raphMeshes.Raph_Hair && raphMeshes.Raph_Tee_Cloth && raphMeshes.Raph_Pants_Cloth && raphMeshes.Raph_Shoes && raphMeshes.Raph_Face_Beard, 'raph.glb must expose all 7 gym-bro PBR meshes');
+  assert.equal(raphMeshes.Raph_Skin.material.roughness, 0.78, 'Fatta Master Raph skin must use matte PBR roughness 0.78');
+  assert.equal(raphMeshes.Raph_Hair.material.alphaTest, 0.5, 'Raph curly hair must set alphaTest 0.5');
+  assert.ok(raphRigged.raphShakerGroup, 'Raph must build in-hand protein shaker prop');
+  raphRigged.updateAnimation('super_charge', 1, 0.05, 0.85, 'fetta_cloud', 'idle', false, { vx: 0, vy: 0, raphShaker: true });
+  assert.equal(raphRigged.raphShakerGroup.visible, true, 'Protein shaker prop must show while shaking Fetta Cloud charge');
+  raphRigged.updateAnimation('idle', 1, 0.05, 0.1, 'fetta_cloud', 'idle', false, { vx: 0, vy: 0, raphShaker: false });
+  assert.equal(raphRigged.raphShakerGroup.visible, false, 'Protein shaker prop must hide outside Fetta Cloud charge');
   assert.equal(fuzanRigged.fuzanHangerR.userData.barColor, 0x16db48, 'Right coat hanger must be green');
   assert.ok(fuzanRigged.motionGroup.position.y > 0.4, 'Fuzan must levitate upward in Padmasana during Imposter Brahmin charge');
   assert.ok(fuzanRigged.joints.leftHip.rotation.x < -0.6 && fuzanRigged.joints.leftKnee.rotation.x > 0.8, 'Padmasana pose must fold hips & knees');
@@ -1048,7 +1068,7 @@ function step(actor, opponent, count, delta = 0.05) {
       cb({ scene: new AnimeGroup() });
     }
   };
-  for (const cid of ['fuzan', 'ubham', 'candymal', 'shilion']) {
+  for (const cid of ['fuzan', 'ubham', 'candymal', 'shilion', 'raph']) {
     shilionFailErrs.length = 0;
     const failedChar = new AnimeModel(animeScene, { id: cid, color: '#566346', modelPath: 'assets/models/missing_bad_path.glb' });
     assert.equal(failedChar.meshParts.length, 0, `${cid} must have zero Sphere/Cylinder Lego fallback meshes when GLB fails`);
@@ -1080,6 +1100,13 @@ function step(actor, opponent, count, delta = 0.05) {
   const prevCloudX = pbrScene.fieldProps.clouds[0].group.position.x;
   pbrScene.updateCamera(new Vector3(-2, 0, 0), new Vector3(2, 0, 0), false, 0.2);
   assert.ok(pbrScene.fieldProps.clouds[0].group.position.x > prevCloudX, 'Playing Field clouds must drift horizontally');
+
+  const fettaCloudEntry = pbrScene.spawnFettaCloudAndRain(1.5, 2.2, 1.2);
+  assert.ok(fettaCloudEntry && pbrScene.fettaClouds.length === 1 && fettaCloudEntry.drops.length === 36 && fettaCloudEntry.splashes.length === 8, 'spawnFettaCloudAndRain must create overhead Fetta Cloud + 36 white Fatta Rain drops + 8 ground splashes');
+  pbrScene.updateProjectiles([], 0.25);
+  assert.equal(pbrScene.fettaClouds.length, 1, 'Fetta Cloud & Fatta Rain must animate continuously while active');
+  pbrScene.updateProjectiles([], 2.2);
+  assert.equal(pbrScene.fettaClouds.length, 0, 'Fetta Cloud & Fatta Rain must clean up cleanly once duration expires');
 
   pbrScene.setArena('festive');
   assert.equal(pbrScene.currentArena, 'festive', 'setArena(festive) must restore Festive Rotunda');
@@ -1393,4 +1420,30 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can must clear after Ult finishes');
 }
 
-console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Shi Lion GLB + Activa Diet Coke Black Dog Crash, Sansad Showdown dramatic face close-up and ultimate lockout.');
+// Verify Fatta Master Raph "FETTA CLOUD STORM!!" ultimate (protein shaker charge -> Fetta Cloud + white Fatta Rain soak)
+{
+  let cloudSpawns = 0;
+  const fettaScene = { ...scene, spawnFettaCloudAndRain() { cloudSpawns++; return { group: {} }; } };
+  const game = { scene3D: fettaScene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const raph = new Fighter(fettaScene, {
+    id: 'raph',
+    name: 'Fatta Master Raph',
+    superMove: { type: 'fetta_cloud', name: 'FETTA CLOUD STORM!!', auraColor: '#f8fafc', damage: 84, blockDamage: 24, range: 15.5, reaction: 'fetta_soak', cinematic: { charge: 1.0, flight: 1.65, recovery: 0.6 } }
+  }, -2.8, true);
+  const opp = fighter(2.8, false);
+  raph.superMeter = 100;
+  const hpBefore = opp.health;
+  assert.equal(manager.start(raph, opp), true, 'Fatta Master Raph fetta_cloud ultimate must start');
+  assert.equal(raph.raphShakerActive, true, 'Protein shaker prop must activate during charge');
+  manager.update(0.6);
+  assert.equal(manager.active.extrovertHyped, true, 'Raph must flip from shy to protein-paglu extrovert mid-charge');
+  manager.update(0.5); // triggers release
+  assert.equal(cloudSpawns, 1, 'fetta_cloud release must spawn Fetta Cloud & Fatta Rain');
+  assert.equal(raph.raphShakerActive, false, 'Protein shaker prop must deactivate on release');
+  assert.equal(opp.health, hpBefore - 84, 'FETTA CLOUD STORM!! must deal 84 damage');
+  assert.equal(opp.state, 'knockdown', 'fetta_soak must launch opponent into knockdown');
+  manager.finish(false);
+}
+
+console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Shi Lion GLB + Activa Diet Coke Black Dog Crash, Fatta Master Raph GLB + Fetta Cloud & Fatta Rain, Sansad Showdown dramatic face close-up and ultimate lockout.');

@@ -58,7 +58,7 @@ class HumanoidFighter3D {
 
     const usesCustomGlb = Boolean(
       this.config && this.config.modelPath &&
-      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId)
+      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId)
     );
 
     if (usesCustomGlb) {
@@ -219,7 +219,7 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('skin')) {
-      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId) || label.includes('brahmin');
+      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId) || label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
         roughness: isMatteHuman ? 0.78 : 0.45,
@@ -475,9 +475,9 @@ class HumanoidFighter3D {
     else if (this.charId === 'itachi') auraColor = 0x682941;
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
-    else if (['candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId)) auraColor = 0xfff0dd;
+    else if (['candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId)) auraColor = 0xfff0dd;
 
-    const auraIntensity = ['candymal', 'fuzan', 'ubham', 'shilion'].includes(this.charId) ? 0.45 : 1.2;
+    const auraIntensity = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId) ? 0.45 : 1.2;
     this.auraLight = new THREE.PointLight(auraColor, auraIntensity, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
     this.motionGroup.add(this.auraLight);
@@ -550,6 +550,10 @@ class HumanoidFighter3D {
 
     if (this.charId === 'shilion') {
       this.buildShiLionProps();
+    }
+
+    if (this.charId === 'raph') {
+      this.buildRaphProps();
     }
 
     this.buildDizzyStars();
@@ -1195,8 +1199,13 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
+        }
+        if (this.raphShakerGroup && (this.joints.rightHand || this.joints.rightElbow)) {
+          this.raphShakerGroup.position.set(0, -0.08, 0.08);
+          this.raphShakerGroup.rotation.set(Math.PI * 0.42, 0, 0);
+          (this.joints.rightHand || this.joints.rightElbow).add(this.raphShakerGroup);
         }
         if (this.shilionDietCokeGroup && (this.joints.rightHand || this.joints.rightElbow)) {
           this.shilionDietCokeGroup.position.set(0, -0.075, 0.075);
@@ -2694,6 +2703,24 @@ class HumanoidFighter3D {
     this.shilionWhistleParts = { wave1, wave2, noteCore };
   }
 
+  buildRaphProps() {
+    if (typeof THREE === 'undefined' || !this.modelGroup) return;
+    const shaker = new THREE.Group();
+    shaker.visible = false;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.12 });
+    const lidMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.21, 14), bodyMat);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.054, 0.045, 14), lidMat);
+    lid.position.y = 0.12;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.032, 10), lidMat);
+    cap.position.set(0.024, 0.15, 0);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.051, 0.032, 14), stripeMat);
+    band.position.y = 0.04;
+    shaker.add(cup, lid, cap, band);
+    this.raphShakerGroup = shaker;
+  }
+
   buildBlackDogForm() {
     if (typeof THREE === 'undefined' || !this.motionGroup || this.blackDogGroup) return;
     const dog = new THREE.Group();
@@ -3101,6 +3128,15 @@ class HumanoidFighter3D {
         if (showRage && this.shilionRageGroup.scale && this.shilionRageGroup.scale.setScalar) {
           this.shilionRageGroup.scale.setScalar(1.0 + Math.sin(this.animTime * 22.0) * 0.22);
         }
+      }
+    }
+    if (this.charId === 'raph' && this.raphShakerGroup) {
+      const showShaker = !!(motion && motion.raphShaker && !isDead);
+      this.raphShakerGroup.visible = showShaker;
+      if (showShaker && state === 'super_charge') {
+        this.raphShakerGroup.rotation.z = Math.sin(this.animTime * 26.0) * 0.35;
+      } else {
+        this.raphShakerGroup.rotation.z = 0;
       }
     }
     const isBlackDog = !!(motion && motion.blackDogForm && !isDead);
@@ -4292,6 +4328,27 @@ class HumanoidFighter3D {
           leftHandMode = 'fist'; rightHandMode = isCatching ? 'open' : 'fist';
           lerpSpeed = 0.36;
         }
+      } else if (superType === 'fetta_cloud') {
+        // Gym bro Fatta Master Raph: brief shy glance -> extrovert protein-paglu shaker pump!
+        const isShy = actionTime < 0.48;
+        if (isShy) {
+          pelvisY = 1.42;
+          torsoRot.x = 0.14; torsoRot.y = -facing * 0.18;
+          headRot.x = 0.10; headRot.y = -facing * 0.22;
+          lShoulder.x = -0.82; lShoulder.z = -0.20; lElbow.x = -1.65;
+          rShoulder.x = -0.45; rShoulder.z = 0.18; rElbow.x = -0.95;
+          leftHandMode = 'open'; rightHandMode = 'fist';
+          lerpSpeed = 0.42;
+        } else {
+          const shake = Math.sin(this.animTime * 26.0);
+          pelvisY = 1.40 + Math.abs(shake) * 0.03;
+          torsoRot.x = -0.06; torsoRot.y = facing * 0.12;
+          headRot.x = -0.14;
+          rShoulder.x = -1.42 + shake * 0.36; rShoulder.z = 0.20; rElbow.x = -1.15 + shake * 0.42;
+          lShoulder.x = -0.78; lShoulder.z = -0.48; lElbow.x = -1.55; // bicep flex pose!
+          leftHandMode = 'fist'; rightHandMode = 'fist';
+          lerpSpeed = 0.65;
+        }
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -4432,6 +4489,15 @@ class HumanoidFighter3D {
         rHip.x = -0.98; rHip.z = 0.18; rKnee.x = 1.22;
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.52;
+      } else if (superType === 'fetta_cloud') {
+        // Raised double-arm gym-bro roar calling down the white Fetta Cloud & Fatta Rain!
+        pelvisY = 1.40;
+        torsoRot.x = -0.18; headRot.x = -0.28;
+        lShoulder.x = -2.28; lShoulder.z = -0.35; lElbow.x = -0.18;
+        rShoulder.x = -2.28; rShoulder.z = 0.35; rElbow.x = -0.18;
+        lHip.x = -0.28; lKnee.x = 0.42; rHip.x = 0.22; rKnee.x = 0.30;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.78;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -4465,7 +4531,7 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.06;
         lShoulder.x = -0.62; rShoulder.x = -0.52; lElbow.x = -1.45; rElbow.x = -1.25;
         lerpSpeed = 0.3;
-      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette' || superType === 'activa_crash') {
+      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette' || superType === 'activa_crash' || superType === 'fetta_cloud') {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.04;
         rShoulder.x = -0.82; rShoulder.z = 0.14; rElbow.x = -1.25;
         lShoulder.x = -0.68; lShoulder.z = -0.22; lElbow.x = -1.42;

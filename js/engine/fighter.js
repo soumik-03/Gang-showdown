@@ -73,6 +73,7 @@ class Fighter3D {
     this.ubhamPhotoFlashTimer = 0;
     this.shilionScootyActive = false;
     this.shilionDietCokeActive = false;
+    this.raphShakerActive = false;
     this.blackDogForm = false;
     this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
@@ -392,7 +393,7 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash' || s.type === 'fetta_cloud') return;
     const isMegaBlaster = s.type === 'mega_blaster';
     const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
@@ -497,6 +498,7 @@ class Fighter3D {
       roulette_champions: { vx: 6.0, vy: 9.2, timer: 1.25, bubble: 'CHAMPIONS 2025 DIFF!! 🏆✨' },
       roulette_blast: { vx: 5.6, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
       activa_dog_crash: { vx: 9.8, vy: 9.4, timer: 1.25, bubble: 'WOOF CRASHED!! 🐕💥🛵' },
+      fetta_soak: { vx: 8.8, vy: 8.2, timer: 1.22, bubble: 'DRENCHED IN FATTA RAIN!! ☁️🥛😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     const profile = launchProfiles[reaction];
@@ -946,6 +948,7 @@ class Fighter3D {
         ubhamPhonePose: !!(this.state === 'victory_dance' && this.config && this.config.id === 'ubham' && !this.isDead),
         shilionScooty: !!this.shilionScootyActive && !this.isDead,
         shilionDietCoke: !!this.shilionDietCokeActive && !this.isDead,
+        raphShaker: !!this.raphShakerActive && !this.isDead,
         blackDogForm: !!this.blackDogForm && !this.isDead
       }
     );

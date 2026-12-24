@@ -52,6 +52,7 @@ class GameScene3D {
     this.projectiles3D = [];
     this.statusEffects = [];
     this.impactEffects = [];
+    this.fettaClouds = [];
     this.diyas = [];
     this.discoProps = null;
     this.fieldProps = null;
@@ -1145,11 +1146,12 @@ class GameScene3D {
             focusX = ownerPos.x * 0.35 + cinematic.projectile.mesh.position.x * 0.65;
           }
           const isRoulette = superType === 'skin_roulette' || superType === 'activa_crash';
+          const isFettaCloud = superType === 'fetta_cloud';
           const releaseZ = isRoulette
             ? Math.max(12.2, 9.2 + Math.abs(ownerPos.x - opponentPos.x) * 0.62)
-            : Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48);
-          this.targetCameraPos.set(focusX * (isRoulette ? 0.88 : 0.65), targetY + 0.1, releaseZ);
-          this.targetLookAt.set(focusX, midY + 1.55, 0);
+            : (isFettaCloud ? Math.max(10.8, 8.6 + Math.abs(ownerPos.x - opponentPos.x) * 0.50) : Math.max(9.4, 7.4 + Math.abs(ownerPos.x - opponentPos.x) * 0.48));
+          this.targetCameraPos.set(focusX * (isRoulette ? 0.88 : 0.65), targetY + (isFettaCloud ? 0.55 : 0.1), releaseZ);
+          this.targetLookAt.set(focusX, midY + (isFettaCloud ? 2.15 : 1.55), 0);
 
           lerpSpeed = 0.14;
         }
@@ -1833,9 +1835,123 @@ class GameScene3D {
   clearStatusEffects() {
     this.statusEffects.forEach(effect => this.disposeEffect(effect.group));
     this.statusEffects.length = 0;
+    if (this.fettaClouds) {
+      this.fettaClouds.forEach(fc => this.disposeEffect(fc.group));
+      this.fettaClouds.length = 0;
+    }
+  }
+
+  /**
+   * Summons a dense fluffy white Fetta Cloud overhead that pours white Fatta Rain & splatters.
+   */
+  spawnFettaCloudAndRain(centerX = 0, duration = 2.6, scale = 1.0) {
+    if (!this.scene || typeof THREE === 'undefined') return null;
+    if (!this.fettaClouds) this.fettaClouds = [];
+    const group = new THREE.Group();
+    const cloudY = 4.65;
+    group.position.set(centerX, 0, 0.18);
+
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xfafaf9,
+      emissive: 0xe2e8f0,
+      emissiveIntensity: 0.35,
+      roughness: 0.82,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.96
+    });
+    const puffMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xf1f5f9,
+      emissiveIntensity: 0.42,
+      roughness: 0.78,
+      transparent: true,
+      opacity: 0.92
+    });
+
+    const cloudCluster = new THREE.Group();
+    cloudCluster.position.y = cloudY;
+    const puffSpecs = [
+      [0, 0.12, 0, 0.88], [-0.72, 0.02, 0.08, 0.68], [0.72, 0.04, -0.06, 0.70],
+      [-1.25, -0.10, 0.04, 0.52], [1.25, -0.08, 0.05, 0.54],
+      [-0.38, 0.32, 0.18, 0.58], [0.40, 0.34, -0.14, 0.60],
+      [0, -0.12, 0.25, 0.64], [-0.88, -0.14, -0.18, 0.48], [0.90, -0.12, 0.18, 0.50]
+    ];
+    puffSpecs.forEach(([px, py, pz, pr], idx) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(pr * scale, 12, 10), idx % 2 === 0 ? puffMat : cloudMat);
+      m.position.set(px * scale, py * scale, pz * scale);
+      m.userData = { baseY: py * scale, phase: idx * 0.75 };
+      cloudCluster.add(m);
+    });
+    group.add(cloudCluster);
+
+    const dropGeo = new THREE.CylinderGeometry(0.032 * scale, 0.052 * scale, 0.42 * scale, 6);
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xfefefe, transparent: true, opacity: 0.92 });
+    const drops = [];
+    for (let i = 0; i < 36; i++) {
+      const drop = new THREE.Mesh(dropGeo, dropMat);
+      drop.position.set((Math.random() - 0.5) * 2.5 * scale, 0.4 + Math.random() * 4.1, (Math.random() - 0.5) * 0.9);
+      drop.userData = {
+        speed: 6.5 + Math.random() * 3.8,
+        xOff: (Math.random() - 0.5) * 2.5 * scale,
+        zOff: (Math.random() - 0.5) * 0.9
+      };
+      group.add(drop);
+      drops.push(drop);
+    }
+
+    const splashes = [];
+    const splatMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.84, side: THREE.DoubleSide });
+    for (let i = 0; i < 8; i++) {
+      const sp = new THREE.Mesh(new THREE.TorusGeometry(0.24 * scale, 0.042 * scale, 6, 18), splatMat);
+      sp.rotation.x = Math.PI / 2;
+      sp.position.set((Math.random() - 0.5) * 2.2 * scale, 0.04, (Math.random() - 0.5) * 0.7);
+      sp.userData = { phase: i * 0.14 };
+      group.add(sp);
+      splashes.push(sp);
+    }
+
+    this.scene.add(group);
+    const entry = { group, cloudCluster, drops, splashes, life: duration, maxLife: duration, elapsed: 0 };
+    this.fettaClouds.push(entry);
+    return entry;
   }
 
   updateProjectiles(fighters, delta = 1 / 60) {
+    if (this.fettaClouds && this.fettaClouds.length) {
+      for (let i = this.fettaClouds.length - 1; i >= 0; i--) {
+        const fc = this.fettaClouds[i];
+        fc.life -= delta;
+        fc.elapsed += delta;
+        if (fc.life <= 0) {
+          this.disposeEffect(fc.group);
+          this.fettaClouds.splice(i, 1);
+          continue;
+        }
+        const fade = Math.min(1, fc.life / 0.45);
+        if (fc.cloudCluster && fc.cloudCluster.children) {
+          fc.cloudCluster.children.forEach((p) => {
+            p.position.y = p.userData.baseY + Math.sin(fc.elapsed * 4.5 + p.userData.phase) * 0.08;
+            if (p.material) p.material.opacity = 0.94 * fade;
+          });
+        }
+        if (fc.drops) {
+          fc.drops.forEach((d) => {
+            d.position.y -= d.userData.speed * delta;
+            if (d.position.y <= 0.12) {
+              d.position.y = 4.35;
+              d.position.x = d.userData.xOff + (Math.random() - 0.5) * 0.35;
+            }
+          });
+        }
+        if (fc.splashes) {
+          fc.splashes.forEach((sp) => {
+            const p = ((fc.elapsed * 2.4 + sp.userData.phase) % 1.0);
+            if (sp.scale && sp.scale.setScalar) sp.scale.setScalar(0.55 + p * 1.45);
+          });
+        }
+      }
+    }
 
     if (this.impactEffects) {
       for (let i = this.impactEffects.length - 1; i >= 0; i--) {

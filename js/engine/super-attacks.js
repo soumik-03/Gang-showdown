@@ -101,6 +101,15 @@ class SuperAttackManager {
         this.dispose(run.crashVfx);
       }
     });
+    this.register('fetta_cloud', {
+      start: run => this.createFettaCloudCharge(run),
+      update: (run, delta, progress) => this.updateFettaCloudCharge(run, delta, progress),
+      release: run => this.releaseFettaCloud(run),
+      cleanup: run => {
+        if (run.owner) run.owner.raphShakerActive = false;
+        this.dispose(run.effect);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -2633,6 +2642,94 @@ class SuperAttackManager {
     }
   }
 
+  createFettaCloudCharge(run) {
+    const owner = run.owner;
+    if (owner) {
+      owner.raphShakerActive = true;
+      if (typeof owner.sayBubble === 'function') {
+        owner.sayBubble("Uhh... wait... TIME FOR 2 SCOOPS!! 🥤😳💪", 1.1);
+      }
+    }
+    run.extrovertHyped = false;
+    const group = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.06, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.08;
+    group.add(ring);
+
+    const frothOrbit = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.04, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
+    );
+    frothOrbit.position.y = 1.55;
+    group.add(frothOrbit);
+    group.userData = { ring, frothOrbit };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateFettaCloudCharge(run, delta, progress) {
+    const owner = run.owner;
+    if (!owner) return;
+    if (run.effect) {
+      run.effect.position.set(owner.pos.x, owner.pos.y, 0.14);
+      if (run.effect.userData && run.effect.userData.ring) {
+        run.effect.userData.ring.rotation.z += delta * (4.0 + progress * 6.0);
+      }
+      if (run.effect.userData && run.effect.userData.frothOrbit) {
+        run.effect.userData.frothOrbit.rotation.y += delta * 5.0;
+        run.effect.userData.frothOrbit.rotation.x = Math.sin(run.elapsed * 7.0) * 0.45;
+        run.effect.userData.frothOrbit.visible = !run.released;
+      }
+    }
+    if (!run.released && run.elapsed >= 0.55 && !run.extrovertHyped) {
+      run.extrovertHyped = true;
+      if (typeof owner.sayBubble === 'function') {
+        owner.sayBubble("PROTEIN PAGLU MODE!! SHAKING FETTA CLOUD!! ☁️🥛🔥", 1.5);
+      }
+    }
+    if (!run.released && Math.random() < delta * 22) {
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + (Math.random() - 0.5) * 0.8, owner.pos.y + 1.5 + Math.random() * 0.7, 0.28), 0xffffff, 2);
+    }
+  }
+
+  releaseFettaCloud(run) {
+    const { definition: move, owner, opponent } = run;
+    if (!owner || !opponent) return;
+    owner.raphShakerActive = false;
+    const oppX = opponent.pos ? opponent.pos.x : owner.pos.x + (owner.facing || 1) * 3.5;
+    const oppY = opponent.pos ? opponent.pos.y : 0;
+
+    if (this.game.scene3D && typeof this.game.scene3D.spawnFettaCloudAndRain === 'function') {
+      this.game.scene3D.spawnFettaCloudAndRain(oppX, (move.cinematic && move.cinematic.flight) || 1.75, 1.18);
+    }
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("FETTA CLOUD & FATTA RAIN UNLEASHED!! ☁️🥛🌧️", 1.85);
+    }
+
+    const distance = Math.abs(oppX - owner.pos.x);
+    if (distance > (move.range || 15.5)) return;
+    const blocked = opponent.isBlocking && move.blockable !== false;
+    opponent.takeDamage(blocked ? (move.blockDamage || 24) : (move.damage || 84), owner, false, true);
+    if (!blocked && opponent.applySuperReaction) {
+      opponent.applySuperReaction(owner, move.reaction || 'fetta_soak');
+    }
+    if (this.game.scene3D) {
+      const hitPos = new THREE.Vector3(oppX, oppY + 1.35, 0.25);
+      this.game.scene3D.spawn3DHitSparks(hitPos, 0xffffff, blocked ? 18 : 42);
+      this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0x94a3b8 : 0xf8fafc, blocked ? 'RAIN BLOCKED!' : (move.impactLabel || 'FATTA RAIN SOAKED!! ☁️🥛💥'));
+      this.game.scene3D.triggerShake(blocked ? 0.35 : 0.85);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine) {
+      if (blocked) window.soundEngine.playBlock();
+      else if (typeof window.soundEngine.playFettaRain === 'function') window.soundEngine.playFettaRain();
+      else window.soundEngine.playSuperHit();
+    }
+  }
+
   createAmaterasuTarget(run) {
     const group = new THREE.Group();
     const ring = new THREE.Mesh(
@@ -2825,6 +2922,7 @@ class SuperAttackManager {
       else if (definition.type === 'umang_goli' && typeof window.soundEngine.playUmangVati === 'function') window.soundEngine.playUmangVati();
       else if (definition.type === 'imposter_brahmin' && typeof window.soundEngine.playFuzanDomain === 'function') window.soundEngine.playFuzanDomain();
       else if (definition.type === 'activa_crash' && typeof window.soundEngine.playActivaRage === 'function') window.soundEngine.playActivaRage();
+      else if (definition.type === 'fetta_cloud' && typeof window.soundEngine.playFettaShaker === 'function') window.soundEngine.playFettaShaker();
       else window.soundEngine.playSuperCharge();
     }
     this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);

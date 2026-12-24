@@ -514,6 +514,55 @@ class SoundEngine {
     yelp.start(now + 0.04); yelp.stop(now + 0.36);
   }
 
+  playFettaShaker() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Rhythmic gym protein shaker rattle + foamy buildup
+    for (let i = 0; i < 6; i++) {
+      const t = now + i * 0.24;
+      const bufLen = Math.floor(this.ctx.sampleRate * 0.10);
+      const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let j = 0; j < bufLen; j++) data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (bufLen * 0.55));
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1800 + (i % 2) * 500;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.01, t + 0.10);
+      src.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
+      src.start(t);
+    }
+  }
+
+  playFettaRain() {
+    if (this.isMuted) return;
+    this.playSuperHit();
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Heavy pouring white froth rainfall noise burst
+    const bufLen = Math.floor(this.ctx.sampleRate * 1.35);
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      const env = Math.sin(Math.min(1, i / (this.ctx.sampleRate * 0.12)) * Math.PI * 0.5) * Math.exp(-i / (bufLen * 0.85));
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'bandpass'; filt.frequency.value = 1400;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.01, now + 1.35);
+    src.connect(filt); filt.connect(g); g.connect(this.ctx.destination);
+    src.start(now);
+  }
+
   playBoing() {
     if (this.isMuted) return;
     this.init();
