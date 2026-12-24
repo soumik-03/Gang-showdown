@@ -966,7 +966,7 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(ubhamMeshes.Ubham_Hair.material.emissiveIntensity, 0.0, 'Original Ubham black hair emissive must restore cleanly');
 
   // Verify assets/models/shilion.glb loads cleanly into 7 PBR meshes, Activa scooty, Diet Coke & Black Dog transform
-  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.4' });
+  const shilionRigged = new AnimeModel(animeScene, { id: 'shilion', color: '#566346', modelPath: 'assets/models/shilion.glb?v=1.5' });
   assert.equal(shilionRigged.hasSkinnedGlb, true, 'shilion must bind skinned shilion.glb skeleton');
   const shilionMeshes = {};
   shilionRigged.meshParts.forEach(m => { shilionMeshes[m.name] = m; });

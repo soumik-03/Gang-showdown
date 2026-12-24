@@ -44,38 +44,40 @@
   <ellipse cx="94" cy="126" rx="13" ry="8" fill="#d9705f" opacity="0.24"/>
   <ellipse cx="162" cy="126" rx="13" ry="8" fill="#d9705f" opacity="0.24"/>
 
-  <!-- Voluminous Swept-Up Wavy Dark-Brown/Black Hair (Matching Reference Photo) -->
-  <path d="M70,104 Q64,66 78,42 Q94,20 128,18 Q162,20 178,42 Q192,66 186,104 Q181,80 170,70 Q154,56 128,58 Q102,56 86,70 Q75,80 70,104 Z" fill="#271e1a"/>
-  <path d="M80,46 Q98,24 122,26 Q142,16 164,30 Q180,38 176,58 Q154,48 128,52 Q100,48 80,58 Z" fill="#352822"/>
+  <!-- Center-Parted Wavy Dark-Brown/Black Hair Sweeping Outward Over Temples (Matching Turnaround) -->
+  <path d="M71,106 Q66,68 80,44 Q98,24 128,28 Q158,24 176,44 Q190,68 185,106 Q180,84 170,74 Q152,60 134,68 L128,54 L122,68 Q104,60 86,74 Q76,84 71,106 Z" fill="#1e1916"/>
+  <path d="M84,48 Q104,28 126,38 Q128,46 122,56 Q104,50 86,62 Z" fill="#2c241f"/>
+  <path d="M172,48 Q152,28 130,38 Q128,46 134,56 Q152,50 170,62 Z" fill="#2c241f"/>
 
-  <!-- Warm Natural Brows + Friendly Eyes -->
-  <path d="M87,90 Q102,84 116,90" fill="none" stroke="#1e1714" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M140,90 Q154,84 169,90" fill="none" stroke="#1e1714" stroke-width="4.4" stroke-linecap="round"/>
+  <!-- Calm Natural Brows + Warm Eyes -->
+  <path d="M87,90 Q102,85 116,90" fill="none" stroke="#1b1512" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M140,90 Q154,85 169,90" fill="none" stroke="#1b1512" stroke-width="4.2" stroke-linecap="round"/>
 
-  <ellipse cx="102" cy="107" rx="10.5" ry="6.2" fill="#f8fafc"/>
-  <circle cx="103.5" cy="107" r="4.8" fill="#3c261c"/>
-  <circle cx="103.5" cy="107" r="2.4" fill="#0f0c0e"/>
-  <circle cx="101.5" cy="105" r="1.4" fill="#ffffff"/>
+  <ellipse cx="102" cy="107" rx="10.2" ry="5.6" fill="#f8fafc"/>
+  <circle cx="103.2" cy="107" r="4.6" fill="#3a241a"/>
+  <circle cx="103.2" cy="107" r="2.3" fill="#0f0c0e"/>
+  <circle cx="101.2" cy="105.2" r="1.3" fill="#ffffff"/>
 
-  <ellipse cx="154" cy="107" rx="10.5" ry="6.2" fill="#f8fafc"/>
-  <circle cx="152.5" cy="107" r="4.8" fill="#3c261c"/>
-  <circle cx="152.5" cy="107" r="2.4" fill="#0f0c0e"/>
-  <circle cx="150.5" cy="105" r="1.4" fill="#ffffff"/>
+  <ellipse cx="154" cy="107" rx="10.2" ry="5.6" fill="#f8fafc"/>
+  <circle cx="152.8" cy="107" r="4.6" fill="#3a241a"/>
+  <circle cx="152.8" cy="107" r="2.3" fill="#0f0c0e"/>
+  <circle cx="150.8" cy="105.2" r="1.3" fill="#ffffff"/>
 
-  <!-- Thin Geometric-Round Eyeglasses w/ Subtle Blue-Violet Optical Sheen -->
-  <g stroke="#1b1514" stroke-width="3.2">
-    <path d="M83,103 Q83,95 102,95 Q121,95 121,103 Q121,120 102,120 Q83,120 83,103 Z" fill="rgba(165,180,252,0.16)"/>
-    <path d="M135,103 Q135,95 154,95 Q173,95 173,103 Q173,120 154,120 Q135,120 135,103 Z" fill="rgba(165,180,252,0.16)"/>
-    <path d="M121,103 Q128,100 135,103" fill="none" stroke-width="2.8"/>
-    <path d="M77,104 L83,103 M173,103 L179,104" fill="none" stroke="#3a3028" stroke-width="2.4"/>
+  <!-- Crown-Panto Flat-Topped Dark Tortoise Eyeglasses w/ Blue-Violet AR Lens Sheen -->
+  <g stroke="#221916" stroke-width="3.2" stroke-linejoin="round">
+    <path d="M84,96 L118,96 L121,103 Q121,121 102,121 Q83,121 83,103 Z" fill="rgba(147,168,248,0.16)"/>
+    <path d="M138,96 L172,96 L173,103 Q173,121 154,121 Q135,121 135,103 Z" fill="rgba(147,168,248,0.16)"/>
+    <path d="M121,102 Q128,99 135,102" fill="none" stroke-width="2.6"/>
+    <path d="M76,104 L83,102 M173,102 L180,104" fill="none" stroke="#362c26" stroke-width="2.3"/>
   </g>
 
-  <!-- Nose, Light Mustache, Cheerful Toothy Smile & Trimmed Chin Goatee -->
+  <!-- Nose, Clean Trimmed Mustache, Closed-Mouth Calm Smile, Soul Patch & Chin Goatee -->
   <path d="M126,104 L122,124 Q128,129 134,124" fill="none" stroke="#85553c" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M111,134 Q128,129 145,134" fill="none" stroke="#221916" stroke-width="3.4" stroke-linecap="round" opacity="0.85"/>
-  <path d="M109,139 Q128,153 147,139 Q128,144 109,139 Z" fill="#f3eee8" stroke="#7d4034" stroke-width="1.8"/>
-  <path d="M98,156 Q128,171 158,156 Q142,167 128,168 Q114,167 98,156 Z" fill="#221916" opacity="0.72"/>
-  <ellipse cx="128" cy="153" rx="6" ry="3" fill="#221916" opacity="0.68"/>
+  <path d="M111,134 Q128,128 145,134" fill="none" stroke="#1e1714" stroke-width="3.6" stroke-linecap="round" opacity="0.90"/>
+  <path d="M114,142 Q128,145 142,142" fill="none" stroke="#6d3a30" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M116,144 Q128,149 140,144" fill="none" stroke="#9e5e52" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="128" cy="151" rx="5.5" ry="2.8" fill="#1e1714" opacity="0.78"/>
+  <path d="M100,157 Q128,171 156,157 Q142,167 128,168 Q114,167 100,157 Z" fill="#1e1714" opacity="0.80"/>
 
   <!-- Red Anger Pop Icon (Short-Tempered Signature) -->
   <g stroke="#ef4444" stroke-width="3.2" stroke-linecap="round" fill="none" transform="translate(184,54)">
