@@ -2383,12 +2383,13 @@ class SuperAttackManager {
     const opponent = run.opponent;
     if (owner) {
       owner.shilionScootyActive = true;
-      owner.shilionDietCokeActive = false; // Appears in hand right after sitting on the Activa 6G!
+      owner.shilionDietCokeActive = false; // Appears in hand right after flip-mounting the Activa 6G!
       if (typeof owner.sayBubble === 'function') {
-        owner.sayBubble("DON'T TEST MY TEMPER!! CALLING MY ACTIVA!! 😠💢", 1.1);
+        owner.sayBubble("*FWEET!* 😙🎶 AJA MERI ACTIVA!! 🛵💨", 0.86);
       }
     }
     if (opponent) opponent.blackDogForm = false;
+    run.flipAnnounced = false;
     run.satAnnounced = false;
     run.caughtCoke = false;
     run.crashed = false;
@@ -2531,26 +2532,43 @@ class SuperAttackManager {
     }
 
     if (!run.released) {
-      if (run.elapsed >= 0.85 && !run.satAnnounced) {
-        run.satAnnounced = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.72);
+      // Beat 1 (0.12s..0.88s): Activa 6G rolls/glides in after the whistle with tire trail sparks
+      if (run.elapsed >= 0.12 && run.elapsed < 0.88 && Math.random() < delta * 20) {
+        const arriveP = Math.min(1, (run.elapsed - 0.12) / 0.76);
+        const scootyZ = -3.8 * (1 - (1 - Math.pow(1 - arriveP, 3)));
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * scootyZ, owner.pos.y + 0.18, 0.18), 0xe2e8f0, 2);
       }
-      if (run.elapsed >= 1.65 && !owner.shilionDietCokeActive) {
+      // Beat 2 (0.88s..1.54s): Acrobatic 360-deg frontflip mount onto the Activa 6G!
+      if (run.elapsed >= 0.88 && !run.flipAnnounced) {
+        run.flipAnnounced = true;
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("HUP!! *FLIP* 🤸‍♂️🔥", 0.62);
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 0.35, 0.45), 0xfef08a, 14);
+      }
+      if (run.elapsed >= 1.54 && !run.satAnnounced) {
+        run.satAnnounced = true;
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("SITS ON ACTIVA 6G!! 🛵🔥", 0.45);
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 0.25, 0.22), 0xffffff, 16);
+      }
+      // Beat 3 (1.72s..2.52s): Cinematic Diet Coke sky-drop & catch!
+      if (run.elapsed >= 1.72 && !owner.shilionDietCokeActive) {
         owner.shilionDietCokeActive = true;
         if (owner) { owner.bubbleText = ''; owner.bubbleTimer = 0; }
       }
-      if (run.elapsed >= 1.65 && run.elapsed < 2.45 && Math.random() < delta * 24) {
-        const dropP = 1 - (run.elapsed - 1.65) / 0.80;
+      if (run.elapsed >= 1.72 && run.elapsed < 2.52 && Math.random() < delta * 24) {
+        const dropP = 1 - (run.elapsed - 1.72) / 0.80;
         const fxY = owner.pos.y + 1.62 + Math.pow(Math.max(0, dropP), 1.25) * 1.65;
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + owner.facing * 0.48, fxY, 0.28), Math.random() < 0.5 ? 0xffffff : 0xef4444, 2);
       }
-      if (run.elapsed >= 2.45 && !run.caughtCoke) {
+      if (run.elapsed >= 2.52 && !run.caughtCoke) {
         run.caughtCoke = true;
-        if (typeof owner.sayBubble === 'function') owner.sayBubble("CAUGHT IT!! DIET COKE POWER!! 🥤✨", 0.85);
+        if (typeof owner.sayBubble === 'function') owner.sayBubble("CAUGHT IT!! DIET COKE POWER!! 🥤✨", 0.88);
         const catchPos = new THREE.Vector3(owner.pos.x + owner.facing * 0.48, owner.pos.y + 1.62, 0.28);
         this.game.scene3D.spawn3DHitSparks(catchPos, 0xffffff, 26);
         this.game.scene3D.spawn3DHitSparks(catchPos, 0xef4444, 16);
         this.game.scene3D.spawnImpactFlash(catchPos, 0xef4444, 'DIET COKE CATCH!! 🥤✨');
+        if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playDietCokePop === 'function') {
+          window.soundEngine.playDietCokePop();
+        }
       }
       if (Math.random() < delta * 18) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 1.85, 0.25), 0xef4444, 2);

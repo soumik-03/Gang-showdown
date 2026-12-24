@@ -1159,6 +1159,10 @@ class HumanoidFighter3D {
           this.shilionRageGroup.position.set(0.18, 0.34, 0.18);
           this.head.add(this.shilionRageGroup);
         }
+        if (this.shilionWhistleGroup && this.head && typeof this.head.add === 'function') {
+          this.shilionWhistleGroup.position.set(0.03, 0.02, 0.25);
+          this.head.add(this.shilionWhistleGroup);
+        }
         if (this.umangPropGroup && this.head && typeof this.head.add === 'function') {
           this.umangPropGroup.position.set(0, 0.05, 0.04);
           this.head.add(this.umangPropGroup);
@@ -2608,6 +2612,27 @@ class HumanoidFighter3D {
       rage.add(arm);
     });
     this.shilionRageGroup = rage;
+
+    // 4. Expanding Whistle Sound-Wave Rings (shown when Shi Lion whistles to summon his Activa 6G)
+    const whistle = new THREE.Group();
+    whistle.visible = false;
+    const wave1 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.12, 0.015, 6, 20),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending })
+    );
+    const wave2 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.20, 0.013, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    wave2.position.z = 0.10;
+    const noteCore = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.055, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95 })
+    );
+    noteCore.position.set(0.08, 0.12, 0.08);
+    whistle.add(wave1, wave2, noteCore);
+    this.shilionWhistleGroup = whistle;
+    this.shilionWhistleParts = { wave1, wave2, noteCore };
   }
 
   buildBlackDogForm() {
@@ -2924,27 +2949,73 @@ class HumanoidFighter3D {
       const showScooty = !!(motion && motion.shilionScooty && !isDead);
       const showCoke = !!(motion && motion.shilionDietCoke && !isDead);
       const showRage = !!(state === 'super_charge' && superType === 'activa_crash' && !isDead);
+      const showWhistle = !!(state === 'super_charge' && superType === 'activa_crash' && actionTime < 0.85 && !isDead);
       if (this.shilionScootyGroup) {
         this.shilionScootyGroup.visible = showScooty;
-        if (showScooty && this.shilionScootyParts) {
-          const speedSpin = state === 'super_attack' ? 28.0 : 5.5;
-          if (this.shilionScootyParts.wheelF) this.shilionScootyParts.wheelF.rotation.x += delta * speedSpin;
-          if (this.shilionScootyParts.wheelR) this.shilionScootyParts.wheelR.rotation.x += delta * speedSpin;
-          if (this.shilionScootyParts.exhaustPuffs) {
-            this.shilionScootyParts.exhaustPuffs.forEach((puff, idx) => {
-              const p = ((this.animTime * 3.8 + idx * 0.25) % 1.0);
-              puff.position.z = -0.96 - p * 0.72;
-              puff.position.y = 0.34 + p * 0.28;
-              if (puff.scale && puff.scale.setScalar) puff.scale.setScalar(0.75 + p * 0.85);
-            });
+        if (showScooty) {
+          const isArriving = (state === 'super_charge' && superType === 'activa_crash' && actionTime < 0.88);
+          const isLandingBounce = (state === 'super_charge' && superType === 'activa_crash' && actionTime >= 1.52 && actionTime < 1.72);
+          if (isArriving) {
+            const arriveP = Math.min(1, Math.max(0, (actionTime - 0.08) / 0.80));
+            const easeOut = 1 - Math.pow(1 - arriveP, 3);
+            this.shilionScootyGroup.position.set(0, 0, -3.8 * (1 - easeOut));
+            const brakeDip = arriveP > 0.72
+              ? Math.sin(((arriveP - 0.72) / 0.28) * Math.PI) * 0.085
+              : -0.04 * Math.sin(arriveP * Math.PI);
+            this.shilionScootyGroup.rotation.set(brakeDip, 0, -facing * 0.16 * Math.sin(arriveP * Math.PI));
+          } else if (isLandingBounce) {
+            const b = Math.sin(((actionTime - 1.52) / 0.20) * Math.PI);
+            this.shilionScootyGroup.position.set(0, -0.055 * b, 0);
+            this.shilionScootyGroup.rotation.set(0.03 * b, 0, 0);
+          } else {
+            this.shilionScootyGroup.position.set(0, 0, 0);
+            this.shilionScootyGroup.rotation.set(0, 0, 0);
+          }
+          if (this.shilionScootyParts) {
+            const speedSpin = state === 'super_attack' ? 28.0 : (isArriving ? 30.0 : 3.5);
+            if (this.shilionScootyParts.wheelF) this.shilionScootyParts.wheelF.rotation.x += delta * speedSpin;
+            if (this.shilionScootyParts.wheelR) this.shilionScootyParts.wheelR.rotation.x += delta * speedSpin;
+            if (this.shilionScootyParts.exhaustPuffs) {
+              this.shilionScootyParts.exhaustPuffs.forEach((puff, idx) => {
+                const p = ((this.animTime * 3.8 + idx * 0.25) % 1.0);
+                puff.position.z = -0.96 - p * 0.72;
+                puff.position.y = 0.34 + p * 0.28;
+                if (puff.scale && puff.scale.setScalar) puff.scale.setScalar(0.75 + p * 0.85);
+              });
+            }
+          }
+        } else {
+          this.shilionScootyGroup.position.set(0, 0, 0);
+          this.shilionScootyGroup.rotation.set(0, 0, 0);
+        }
+      }
+      if (this.shilionWhistleGroup) {
+        this.shilionWhistleGroup.visible = showWhistle;
+        if (showWhistle && this.shilionWhistleParts) {
+          const cyc = (actionTime * 3.6) % 1.0;
+          const cyc2 = ((actionTime + 0.14) * 3.6) % 1.0;
+          const { wave1, wave2, noteCore } = this.shilionWhistleParts;
+          if (wave1) {
+            wave1.position.z = cyc * 0.26;
+            if (wave1.scale && wave1.scale.setScalar) wave1.scale.setScalar(0.55 + cyc * 1.15);
+            if (wave1.material) wave1.material.opacity = Math.max(0, 0.95 * (1 - cyc));
+          }
+          if (wave2) {
+            wave2.position.z = 0.08 + cyc2 * 0.32;
+            if (wave2.scale && wave2.scale.setScalar) wave2.scale.setScalar(0.50 + cyc2 * 1.25);
+            if (wave2.material) wave2.material.opacity = Math.max(0, 0.85 * (1 - cyc2));
+          }
+          if (noteCore) {
+            noteCore.position.y = 0.10 + Math.sin(this.animTime * 16.0) * 0.05;
+            noteCore.rotation.z += delta * 5.0;
           }
         }
       }
       if (this.shilionDietCokeGroup) {
         this.shilionDietCokeGroup.visible = showCoke;
         if (showCoke) {
-          const isDropWindow = (state === 'super_charge' && superType === 'activa_crash' && actionTime >= 1.65 && actionTime < 2.45);
-          const dropFrac = isDropWindow ? Math.max(0, 1 - (actionTime - 1.65) / 0.80) : 0;
+          const isDropWindow = (state === 'super_charge' && superType === 'activa_crash' && actionTime >= 1.72 && actionTime < 2.52);
+          const dropFrac = isDropWindow ? Math.max(0, 1 - (actionTime - 1.72) / 0.80) : 0;
           if (dropFrac > 0) {
             const dropH = Math.pow(dropFrac, 1.25) * 1.65;
             this.shilionDietCokeGroup.position.set(0, -0.075 - 0.19 * dropH, 0.075 + 0.98 * dropH);
@@ -3127,7 +3198,7 @@ class HumanoidFighter3D {
     // Base facing orientation: faces opponent on forward/idle/attacks, turns away on walk_back, faces front on Padmasana, and full side-ride on Activa
     const baseFacingY = facing === 1 ? (Math.PI * 0.28) : (-Math.PI * 0.28);
     const isBrahminMeditating = (state === 'super_charge' && superType === 'imposter_brahmin' && !isDead);
-    const isScootyRiding = (this.charId === 'shilion' && !isDead && (state === 'super_attack' || (state === 'super_charge' && actionTime >= 0.85)) && superType === 'activa_crash');
+    const isScootyRiding = (this.charId === 'shilion' && !isDead && (state === 'super_attack' || (state === 'super_charge' && actionTime >= 0.05)) && superType === 'activa_crash');
     const targetFacingY = isBrahminMeditating ? 0 : (isScootyRiding ? facing * Math.PI * 0.45 : (state === 'walk_back' ? -baseFacingY : baseFacingY));
     if (typeof this.visualFacingY !== 'number') this.visualFacingY = baseFacingY;
     this.visualFacingY += (targetFacingY - this.visualFacingY) * Math.min(1, delta * 14);
@@ -3135,7 +3206,11 @@ class HumanoidFighter3D {
 
     // Target transforms for joints
     const j = this.joints;
+    let pelvisX = 0;
     let pelvisY = 1.45;
+    let pelvisZ = 0;
+    let pelvisRot = { x: 0, y: 0, z: 0 };
+    let isShilionFlipping = false;
     let torsoRot = { x: 0, y: 0, z: 0 };
     let headRot = { x: 0, y: 0, z: 0 };
 
@@ -4102,24 +4177,50 @@ class HumanoidFighter3D {
         lHip.x = -0.28; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.34;
         lerpSpeed = 0.62;
       } else if (superType === 'activa_crash') {
-        // Slower setup: 1) Rage fume -> 2) Sits on Activa 6G -> 3) Slow-mo cinematic Diet Coke drop into palm!
-        const isSitting = actionTime >= 0.85;
-        const holdingCoke = actionTime >= 1.65;
-        const isCatching = actionTime >= 1.65 && actionTime < 2.45;
-        const catchDip = (actionTime >= 2.45 && actionTime < 2.68)
-          ? Math.sin(((actionTime - 2.45) / 0.23) * Math.PI) * 0.24
+        // 1) Whistle & summon Activa 6G (0..0.88s) -> 2) 360-deg frontflip mount onto saddle (0.88..1.54s) -> 3) Seated Diet Coke catch!
+        const isWhistling = actionTime < 0.88;
+        const isFlipping = actionTime >= 0.88 && actionTime < 1.54;
+        const holdingCoke = actionTime >= 1.72;
+        const isCatching = actionTime >= 1.72 && actionTime < 2.52;
+        const catchDip = (actionTime >= 2.52 && actionTime < 2.75)
+          ? Math.sin(((actionTime - 2.52) / 0.23) * Math.PI) * 0.24
           : 0;
-        if (!isSitting) {
-          const rageShake = Math.sin(this.animTime * 24.0) * 0.055;
+        const landDip = (actionTime >= 1.54 && actionTime < 1.74)
+          ? Math.sin(((actionTime - 1.54) / 0.20) * Math.PI) * 0.08
+          : 0;
+        if (isWhistling) {
+          // Stands on camera-foreground lane whistling with 2 fingers to lips as Activa rolls in behind him!
+          pelvisX = -facing * 0.52;
           pelvisY = 1.40;
-          torsoRot.x = 0.14; torsoRot.z = rageShake;
-          headRot.x = -0.06;
-          rShoulder.x = -1.65; rShoulder.z = 0.20; rElbow.x = -0.85;
-          lShoulder.x = -0.85; lShoulder.z = -0.25; lElbow.x = -1.55;
-          leftHandMode = 'fist'; rightHandMode = 'fist';
+          torsoRot.x = 0.06; torsoRot.y = -facing * 0.16;
+          headRot.x = -0.08; headRot.y = -facing * 0.12;
+          rShoulder.x = -1.68; rShoulder.z = -0.30; rElbow.x = -1.78;
+          lShoulder.x = -0.42; lShoulder.z = -0.34; lElbow.x = -1.24;
+          lHip.x = -0.14; lKnee.x = 0.24; rHip.x = 0.14; rKnee.x = 0.22;
+          leftHandMode = 'fist'; rightHandMode = 'seal';
+          lerpSpeed = 0.45;
+        } else if (isFlipping) {
+          const u = (actionTime - 0.88) / 0.66;
+          const smoothU = u * u * (3 - 2 * u);
+          const arc = Math.sin(u * Math.PI);
+          isShilionFlipping = true;
+          pelvisX = -facing * 0.52 * (1 - smoothU);
+          pelvisY = 1.40 * (1 - smoothU) + 1.06 * smoothU + 1.42 * arc;
+          pelvisZ = -0.10 * arc;
+          pelvisRot.x = smoothU * Math.PI * 2;
+          torsoRot.x = 0.28 * arc + 0.20 * smoothU; torsoRot.y = 0;
+          headRot.x = 0.18 * arc - 0.08 * smoothU; headRot.y = 0;
+          const straddle = u > 0.48 ? (u - 0.48) / 0.52 : 0;
+          lShoulder.x = -1.10; lShoulder.z = -0.14; lElbow.x = -0.24 - 1.15 * arc;
+          rShoulder.x = -1.10; rShoulder.z = 0.14; rElbow.x = -0.24 - 1.15 * arc;
+          lHip.x = -0.96 * smoothU - 0.58 * arc; lHip.z = -0.18 * straddle; lKnee.x = 1.22 * smoothU + 0.88 * arc;
+          rHip.x = -0.96 * smoothU - 0.58 * arc; rHip.z = 0.18 * straddle; rKnee.x = 1.22 * smoothU + 0.88 * arc;
+          leftHandMode = 'open'; rightHandMode = 'open';
+          lerpSpeed = 0.78;
         } else {
-          pelvisY = 1.06 + Math.sin(this.animTime * 14.0) * 0.012;
-          torsoRot.x = 0.20; torsoRot.y = 0;
+          pelvisX = 0;
+          pelvisY = 1.06 - landDip + Math.sin(this.animTime * 14.0) * 0.012;
+          torsoRot.x = 0.20 + landDip * 0.45; torsoRot.y = 0;
           headRot.x = isCatching ? -0.26 : -0.08; headRot.y = 0;
           lShoulder.x = -1.10; lShoulder.z = -0.14; lElbow.x = -0.24;
           if (holdingCoke) {
@@ -4130,8 +4231,8 @@ class HumanoidFighter3D {
           lHip.x = -0.96; lHip.z = -0.18; lKnee.x = 1.22;
           rHip.x = -0.96; rHip.z = 0.18; rKnee.x = 1.22;
           leftHandMode = 'fist'; rightHandMode = isCatching ? 'open' : 'fist';
+          lerpSpeed = 0.36;
         }
-        lerpSpeed = 0.34;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -4407,7 +4508,24 @@ class HumanoidFighter3D {
       rShoulder.z += 0.05;
     }
     const pelvisTargetY = pelvisY + (this.pelvisRestOffset || 0);
-    if (this.pelvis) this.pelvis.position.y += (pelvisTargetY - this.pelvis.position.y) * lerpSpeed;
+    if (this.pelvis) {
+      if (isShilionFlipping) {
+        this._shilionWasFlipping = true;
+        this.pelvis.position.x = pelvisX;
+        this.pelvis.position.y = pelvisTargetY;
+        this.pelvis.position.z = pelvisZ;
+        this.pelvis.rotation.set(pelvisRot.x, pelvisRot.y, pelvisRot.z);
+      } else {
+        if (this._shilionWasFlipping) {
+          this._shilionWasFlipping = false;
+          this.pelvis.rotation.x = 0;
+        }
+        this.pelvis.position.x += (pelvisX - this.pelvis.position.x) * lerpSpeed;
+        this.pelvis.position.y += (pelvisTargetY - this.pelvis.position.y) * lerpSpeed;
+        this.pelvis.position.z += (pelvisZ - this.pelvis.position.z) * lerpSpeed;
+        this.lerpRot(this.pelvis, pelvisRot, lerpSpeed);
+      }
+    }
     this.lerpRot(j.torso, torsoRot, lerpSpeed);
     this.lerpRot(j.neck, { x: 0, y: 0, z: 0 }, lerpSpeed);
     this.lerpRot(j.head, headRot, lerpSpeed);

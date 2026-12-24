@@ -415,34 +415,84 @@ class SoundEngine {
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Angry Activa scooty throttle rev + fizzing Diet Coke can pop
+
+    // 1. Crisp 2-note finger whistle to summon the Activa 6G ("fweet-fweeeet!")
+    const w1 = this.ctx.createOscillator();
+    const w1G = this.ctx.createGain();
+    w1.type = 'sine';
+    w1.frequency.setValueAtTime(1750, now);
+    w1.frequency.exponentialRampToValueAtTime(2480, now + 0.13);
+    w1G.gain.setValueAtTime(0.001, now);
+    w1G.gain.linearRampToValueAtTime(0.24, now + 0.03);
+    w1G.gain.exponentialRampToValueAtTime(0.005, now + 0.15);
+    w1.connect(w1G); w1G.connect(this.ctx.destination);
+    w1.start(now); w1.stop(now + 0.16);
+
+    const w2 = this.ctx.createOscillator();
+    const w2G = this.ctx.createGain();
+    const lfo = this.ctx.createOscillator();
+    const lfoG = this.ctx.createGain();
+    w2.type = 'sine';
+    w2.frequency.setValueAtTime(2180, now + 0.18);
+    w2.frequency.exponentialRampToValueAtTime(2760, now + 0.34);
+    w2.frequency.exponentialRampToValueAtTime(2520, now + 0.56);
+    lfo.frequency.setValueAtTime(18, now + 0.18);
+    lfoG.gain.setValueAtTime(42, now + 0.18);
+    lfo.connect(lfoG); lfoG.connect(w2.frequency);
+    w2G.gain.setValueAtTime(0.001, now + 0.18);
+    w2G.gain.linearRampToValueAtTime(0.28, now + 0.22);
+    w2G.gain.exponentialRampToValueAtTime(0.005, now + 0.58);
+    w2.connect(w2G); w2G.connect(this.ctx.destination);
+    lfo.start(now + 0.18); lfo.stop(now + 0.59);
+    w2.start(now + 0.18); w2.stop(now + 0.59);
+
+    // 2. Incoming Activa 6G scooter purr & brake screech stop (0.35s..1.45s)
     const osc = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(68, now);
-    osc.frequency.exponentialRampToValueAtTime(165, now + 0.55);
-    osc.frequency.exponentialRampToValueAtTime(118, now + 0.95);
-    osc.frequency.exponentialRampToValueAtTime(220, now + 1.45);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.linearRampToValueAtTime(0.18, now + 0.65);
-    gain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
-    osc.connect(gain); gain.connect(this.ctx.destination);
-    osc.start(now); osc.stop(now + 1.52);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(520, now + 0.35);
+    osc.frequency.setValueAtTime(78, now + 0.35);
+    osc.frequency.exponentialRampToValueAtTime(158, now + 0.72);
+    osc.frequency.exponentialRampToValueAtTime(92, now + 0.96);
+    osc.frequency.exponentialRampToValueAtTime(185, now + 1.45);
+    gain.gain.setValueAtTime(0.005, now + 0.35);
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 1.50);
+    osc.connect(lp); lp.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(now + 0.35); osc.stop(now + 1.52);
+  }
 
-    // Metallic Diet Coke can tab pop + fizz hiss
-    const bufSize = Math.floor(this.ctx.sampleRate * 0.35);
+  playDietCokePop() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Crisp Diet Coke aluminum tab snap + fizz effervescence
+    const snap = this.ctx.createOscillator();
+    const sGain = this.ctx.createGain();
+    snap.type = 'triangle';
+    snap.frequency.setValueAtTime(1450, now);
+    snap.frequency.exponentialRampToValueAtTime(380, now + 0.065);
+    sGain.gain.setValueAtTime(0.26, now);
+    sGain.gain.exponentialRampToValueAtTime(0.005, now + 0.075);
+    snap.connect(sGain); sGain.connect(this.ctx.destination);
+    snap.start(now); snap.stop(now + 0.08);
+
+    const bufSize = Math.floor(this.ctx.sampleRate * 0.42);
     const nBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
     const data = nBuf.getChannelData(0);
     for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.45));
     const noise = this.ctx.createBufferSource();
     noise.buffer = nBuf;
     const filt = this.ctx.createBiquadFilter();
-    filt.type = 'highpass'; filt.frequency.value = 2600;
+    filt.type = 'highpass'; filt.frequency.value = 2800;
     const nGain = this.ctx.createGain();
-    nGain.gain.setValueAtTime(0.22, now + 0.35);
-    nGain.gain.exponentialRampToValueAtTime(0.005, now + 0.72);
+    nGain.gain.setValueAtTime(0.24, now + 0.03);
+    nGain.gain.exponentialRampToValueAtTime(0.005, now + 0.45);
     noise.connect(filt); filt.connect(nGain); nGain.connect(this.ctx.destination);
-    noise.start(now + 0.35);
+    noise.start(now + 0.03);
   }
 
   playActivaCrash() {

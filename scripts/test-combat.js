@@ -974,8 +974,14 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(shilionMeshes.Shilion_Jacket_Cloth.material.roughness, 0.85, 'Shi Lion varsity jacket cloth must use roughness 0.85');
   assert.equal(shilionMeshes.Shilion_Shoes.material.roughness, 0.55, 'Shi Lion sneakers must use roughness 0.55');
   assert.equal(shilionRigged.shilionJacketFlaps.length, 2, 'Shi Lion must bind both Jacket_Flap_L/R cloth bones');
-  assert.ok(shilionRigged.shilionScootyGroup && shilionRigged.shilionDietCokeGroup && shilionRigged.shilionRageGroup, 'Shi Lion must build Activa Scooty, Diet Coke can & rage vein props');
+  assert.ok(shilionRigged.shilionScootyGroup && shilionRigged.shilionDietCokeGroup && shilionRigged.shilionRageGroup && shilionRigged.shilionWhistleGroup, 'Shi Lion must build Activa Scooty, Diet Coke can, rage vein & whistle wave props');
+  shilionRigged.updateAnimation('super_charge', 1, 0.05, 0.35, 'activa_crash', 'idle', false, { vx: 0, vy: 0, shilionScooty: true, shilionDietCoke: false });
+  assert.equal(shilionRigged.shilionWhistleGroup.visible, true, 'Whistle waves must show while Shi Lion whistles for Activa');
+  assert.ok(shilionRigged.shilionScootyGroup.position.z < -0.5, 'Activa scooty must glide in from behind during whistle');
+  shilionRigged.updateAnimation('super_charge', 1, 0.05, 1.20, 'activa_crash', 'idle', false, { vx: 0, vy: 0, shilionScooty: true, shilionDietCoke: false });
+  assert.ok(shilionRigged.pelvis.position.y > 2.0 && shilionRigged.pelvis.rotation.x > 0.5, 'Shi Lion must vault and frontflip onto the Activa seat');
   shilionRigged.updateAnimation('super_charge', 1, 0.05, 1.85, 'activa_crash', 'idle', false, { vx: 0, vy: 0, shilionScooty: true, shilionDietCoke: true });
+  assert.equal(shilionRigged.pelvis.rotation.x, 0, 'Pelvis X rotation must reset cleanly after landing on Activa');
   assert.ok(shilionRigged.shilionDietCokeGroup.position.z > 0.6, 'Diet Coke can must start dropping high from above into raised palm during Beat 3');
   shilionRigged.updateAnimation('super_charge', 1, 0.05, 2.55, 'activa_crash', 'idle', false, { vx: 0, vy: 0, shilionScooty: true, shilionDietCoke: true });
   assert.ok(Math.abs(shilionRigged.shilionDietCokeGroup.position.z - 0.075) < 0.01, 'Diet Coke can must settle cleanly into Shi Lion hand after catch');
@@ -1315,30 +1321,40 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(ubhamVic.ubhamPhotoTaken, true, 'Ubham must trigger smartphone photo snap over fallen opponent');
 }
 
-// Verify Shi Lion 3-beat slow Activa 6G Diet Coke Rage ultimate: sit on Activa -> hold Diet Coke -> flash to Black Dog -> drive & crash into dog
+// Verify Shi Lion 5-beat Activa 6G Diet Coke Rage ultimate: whistle & Activa arrival -> 360 flip mount -> Diet Coke catch -> flash to Black Dog -> drive & crash into dog
 {
   const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
   const manager = new Manager(game);
   const shilion = new Fighter(scene, {
     id: 'shilion',
     name: 'Shi Lion',
-    superMove: { type: 'activa_crash', name: 'ACTIVA DIET COKE CRASH!!', auraColor: '#ef4444', damage: 86, blockDamage: 25, range: 16.0, reaction: 'activa_dog_crash', cinematic: { charge: 2.0, flight: 2.55, recovery: 0.6 } }
+    superMove: { type: 'activa_crash', name: 'ACTIVA DIET COKE CRASH!!', auraColor: '#ef4444', damage: 86, blockDamage: 25, range: 16.0, reaction: 'activa_dog_crash', cinematic: { charge: 2.65, flight: 2.60, recovery: 0.6 } }
   }, -3.5, true);
   const opp = fighter(3.5, false);
   shilion.superMeter = 100;
   const hpBefore = opp.health;
   assert.equal(manager.start(shilion, opp), true, 'Shi Lion activa_crash ultimate must start');
-  assert.equal(shilion.shilionScootyActive, true, 'Activa scooty must spawn during rage charge');
-  assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can waits until Shi Lion sits onto the Activa 6G');
+  assert.equal(shilion.shilionScootyActive, true, 'Activa scooty must spawn during whistle arrival');
+  assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can waits until Shi Lion flip-mounts onto the Activa 6G');
   assert.equal(opp.blackDogForm, false, 'Opponent stays human before scooty starts moving');
 
-  // Step through Beat 2 (sitting at >= 0.85s) and Beat 3 (holding Diet Coke at >= 1.70s)
-  for (let i = 0; i < 35; i++) manager.update(0.05);
-  assert.equal(shilion.shilionDietCokeActive, true, 'Shi Lion must hold Diet Coke can once seated on Activa 6G');
+  // Beat 1: Whistle & Activa roll-in (0.35s)
+  for (let i = 0; i < 7; i++) manager.update(0.05);
+  assert.equal(manager.active.flipAnnounced, false, 'Shi Lion stays in whistle pose before 0.88s');
+
+  // Beat 2: 360-deg frontflip mount (step to ~1.20s mid-flip)
+  for (let i = 0; i < 17; i++) manager.update(0.05);
+  assert.equal(manager.active.flipAnnounced, true, 'Shi Lion must initiate flip mount at >= 0.88s');
+
+  // Beat 3: Land in saddle (>= 1.54s) & Diet Coke sky-drop (>= 1.72s) -> catch (>= 2.52s)
+  for (let i = 0; i < 27; i++) manager.update(0.05);
+  assert.equal(manager.active.satAnnounced, true, 'Shi Lion must land seated on Activa 6G after flip');
+  assert.equal(shilion.shilionDietCokeActive, true, 'Shi Lion must catch Diet Coke can once seated on Activa 6G');
+  assert.equal(manager.active.caughtCoke, true, 'Diet Coke catch burst must trigger at >= 2.52s');
   assert.equal(opp.blackDogForm, false, 'Opponent stays human until release');
 
-  // Advance to release (flash cut -> Black Dog morph!)
-  for (let i = 0; i < 6; i++) manager.update(0.05);
+  // Advance past 2.65s release (flash cut -> Black Dog morph!)
+  for (let i = 0; i < 4; i++) manager.update(0.05);
   assert.equal(opp.blackDogForm, true, 'Opponent must transform into Black Dog on flash-cut release');
 
   // Step through 0.85s reveal pause + 1.15s Activa ride until crash impact into the Black Dog

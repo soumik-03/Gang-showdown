@@ -1083,19 +1083,26 @@ class GameScene3D {
           lerpSpeed = 0.28;
         } else if (superType === 'activa_crash') {
           const el = cinematic.elapsed || 0;
-          if (el >= 1.60 && el <= 2.70) {
+          if (el >= 1.68 && el <= 2.85) {
             // Cinematic hero close-up pushing IN on Shi Lion's raised hand & the falling Diet Coke can!
             const handX = faceX + facing * 0.42;
             const focusY = (ownerPos.y || 0) + 1.98;
-            this.targetCameraPos.set(handX - facing * 0.85, focusY + 0.12, (faceZ || 0.2) + 3.65);
+            this.targetCameraPos.set(handX - facing * 0.85, focusY + 0.12, (faceZ || 0.2) + 3.75);
             this.targetLookAt.set(handX, focusY - 0.08, 0.12);
-            lerpSpeed = 0.22;
+            lerpSpeed = 0.24;
+          } else if (el < 1.68) {
+            // Wide dynamic hero framing: catches whistle, incoming Activa roll-in AND full 360-deg flip mount cleanly!
+            const bikeFocusX = faceX - facing * 0.32;
+            const bikeFocusY = (ownerPos.y || 0) + 1.68;
+            const camDist = 6.45 - progress * 0.30;
+            this.targetCameraPos.set(bikeFocusX - facing * 0.95, bikeFocusY + 0.46, (faceZ || 0.2) + camDist);
+            this.targetLookAt.set(faceX + facing * 0.06, bikeFocusY - 0.06, 0.10);
+            lerpSpeed = 0.24;
           } else {
-            // Frame Shi Lion getting angry & sitting onto the jet-black Activa 6G
+            // Seated & holding Diet Coke hero frame before the flash-cut!
             const bikeFocusX = faceX + facing * 0.16;
             const bikeFocusY = (ownerPos.y || 0) + 1.46;
-            const camDist = 5.75 - progress * 0.25;
-            this.targetCameraPos.set(bikeFocusX - facing * 1.10, bikeFocusY + 0.40, (faceZ || 0.2) + camDist);
+            this.targetCameraPos.set(bikeFocusX - facing * 1.10, bikeFocusY + 0.38, (faceZ || 0.2) + 5.55);
             this.targetLookAt.set(bikeFocusX, bikeFocusY - 0.10, 0.08);
             lerpSpeed = 0.24;
           }
@@ -1125,7 +1132,7 @@ class GameScene3D {
           this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.85, 5.45);
           this.targetLookAt.set(opponentPos.x, opponentPos.y + 1.35, 0.12);
           lerpSpeed = 0.48;
-        } else if (superType === 'activa_crash' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 3.10)) < 0.88) {
+        } else if (superType === 'activa_crash' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 3.45)) < 0.90) {
           // Flash cut over to the other side right as the opponent transforms into the panicked Black Dog!
           const sideOff = ownerPos.x <= opponentPos.x ? -0.85 : 0.85;
           this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.48, 4.75);
