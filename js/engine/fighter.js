@@ -53,6 +53,7 @@ class Fighter3D {
     this.bufferTimer = 0;
     this.lastCompletedAttack = null;
     this.comboChainTimer = 0;
+    this.shilionPanicFlee = false;
     this.hitReactionType = 'hit_high';
     this.lastAirAction = null;
     this.lastAirActionTime = -1;
@@ -540,12 +541,12 @@ class Fighter3D {
   }
 
   canMove() {
-    if (this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0) return false;
+    if (this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0 || this.shilionPanicFlee) return false;
     return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','raph_look_kabir','kabir_walk_slow','kabir_comfort','kabir_ignite','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
-    if (this.isAttackPausedBySuper || this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0) return false;
+    if (this.isAttackPausedBySuper || this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0 || this.shilionPanicFlee) return false;
     return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','raph_look_kabir','kabir_walk_slow','kabir_comfort','kabir_ignite','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 

@@ -1454,14 +1454,18 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(shilion.shilionScootyActive, true, 'Activa scooty must spawn during whistle arrival');
   assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can waits until Shi Lion flip-mounts onto the Activa 6G');
   assert.equal(opp.blackDogForm, false, 'Opponent stays human before scooty starts moving');
+  assert.equal(opp.shilionPanicFlee, true, 'Opponent must enter panic-flee state as soon as Shi Lion ult triggers');
+  assert.ok(opp.bubbleText.includes('SONU AAGAYA BHAGOOOO'), 'Opponent must shout Bapre SONU AAGAYA BHAGOOOO!! when ult triggers');
 
   // Beat 1: Whistle & Activa roll-in (0.35s)
   for (let i = 0; i < 7; i++) manager.update(0.05);
   assert.equal(manager.active.flipAnnounced, false, 'Shi Lion stays in whistle pose before 0.88s');
+  assert.ok(opp.pos.x > 6.5, 'Opponent must run rapidly toward farthest stage edge while Shi Lion charges');
 
   // Beat 2: 360-deg frontflip mount (step to ~1.20s mid-flip)
   for (let i = 0; i < 17; i++) manager.update(0.05);
   assert.equal(manager.active.flipAnnounced, true, 'Shi Lion must initiate flip mount at >= 0.88s');
+  assert.ok(opp.pos.x >= 9.0, `Opponent must reach farthest stage edge (~9.2), got ${opp.pos.x}`);
 
   // Beat 3: Land in saddle (>= 1.54s) & Diet Coke sky-drop (>= 1.72s) -> catch (>= 2.52s)
   for (let i = 0; i < 27; i++) manager.update(0.05);
@@ -1470,11 +1474,12 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(manager.active.caughtCoke, true, 'Diet Coke catch burst must trigger at >= 2.52s');
   assert.equal(opp.blackDogForm, false, 'Opponent stays human until release');
 
-  // Advance past 2.65s release (flash cut -> Black Dog morph!)
+  // Advance past 2.65s release (Black Dog morph at far edge!)
   for (let i = 0; i < 4; i++) manager.update(0.05);
-  assert.equal(opp.blackDogForm, true, 'Opponent must transform into Black Dog on flash-cut release');
+  assert.equal(opp.blackDogForm, true, 'Opponent must transform into Black Dog on release');
+  assert.equal(opp.shilionPanicFlee, false, 'Opponent stops sprinting once transformed into Black Dog');
 
-  // Step through 0.85s reveal pause + 1.15s Activa ride until crash impact into the Black Dog
+  // Step through 0.42s pause + Activa ride across stage until crash impact into the Black Dog
   for (let i = 0; i < 42; i++) manager.update(0.05);
   assert.equal(manager.active.crashed, true, 'Activa scooty must crash into the Black Dog opponent');
   assert.equal(opp.health, hpBefore - 86, 'Activa crash into Black Dog must deal 86 damage');
@@ -1483,6 +1488,7 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   // Advance past dog revert & cleanup
   manager.finish(false);
   assert.equal(opp.blackDogForm, false, 'Opponent must revert back from Black Dog cleanly after Ult finishes');
+  assert.equal(opp.shilionPanicFlee, false, 'shilionPanicFlee must clear after Ult finishes');
   assert.equal(shilion.shilionScootyActive, false, 'Activa scooty must clear after Ult finishes');
   assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can must clear after Ult finishes');
 }

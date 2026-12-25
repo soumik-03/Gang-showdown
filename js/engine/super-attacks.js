@@ -96,6 +96,7 @@ class SuperAttackManager {
         }
         if (run.opponent) {
           run.opponent.blackDogForm = false;
+          run.opponent.shilionPanicFlee = false;
         }
         this.dispose(run.effect);
         this.dispose(run.crashVfx);
@@ -2427,7 +2428,22 @@ class SuperAttackManager {
         owner.sayBubble("*FWEET!* 😙🎶 AJA MERI ACTIVA!! 🛵💨", 0.86);
       }
     }
-    if (opponent) opponent.blackDogForm = false;
+    const fleeDir = (opponent && opponent.pos && owner && owner.pos && opponent.pos.x >= owner.pos.x) ? 1 : -1;
+    run.oppFleeDir = fleeDir;
+    run.oppFarX = fleeDir > 0 ? 9.2 : -9.2;
+    run.oppReachedFar = false;
+    if (opponent) {
+      opponent.blackDogForm = false;
+      opponent.shilionPanicFlee = true;
+      opponent.vel.x = 0;
+      opponent.isCrouching = false;
+      opponent.facing = fleeDir;
+      opponent.state = 'walk_fwd';
+      opponent.stateTimer = 0;
+      if (typeof opponent.sayBubble === 'function') {
+        opponent.sayBubble("Bapre SONU AAGAYA BHAGOOOO!! 🏃💨😱", 3.1);
+      }
+    }
     run.flipAnnounced = false;
     run.satAnnounced = false;
     run.caughtCoke = false;
@@ -2464,7 +2480,7 @@ class SuperAttackManager {
     if (Math.abs(opponent.pos.x - owner.pos.x) < 6.2) {
       owner.pos.x = Math.max(-7.6, Math.min(7.6, opponent.pos.x - facing * 6.2));
       if (Math.abs(opponent.pos.x - owner.pos.x) < 5.0) {
-        opponent.pos.x = Math.max(-7.6, Math.min(7.6, owner.pos.x + facing * 5.2));
+        opponent.pos.x = Math.max(-9.2, Math.min(9.2, owner.pos.x + facing * 5.2));
       }
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
       if (typeof opponent.updateModelTransform === 'function') opponent.updateModelTransform();
@@ -2474,10 +2490,13 @@ class SuperAttackManager {
     run.rideFacing = facing;
     run.flightElapsed = 0;
 
-    // FLASH TO OTHER SIDE: Opponent transforms visibly into a panicked Black Dog!
+    // Opponent transforms into panicked Black Dog at the far edge as Activa gives chase!
+    opponent.shilionPanicFlee = false;
     opponent.blackDogForm = true;
     opponent.vel.x = 0;
     opponent.isCrouching = false;
+    opponent.state = 'idle';
+    opponent.facing = -facing;
     if (typeof opponent.sayBubble === 'function') {
       opponent.sayBubble("WOOF?! ARRE MAIN KAALA KUTTA KAISE BAN GAYA?! 🐕😱", 2.1);
     }
@@ -2571,6 +2590,28 @@ class SuperAttackManager {
     }
 
     if (!run.released) {
+      // Panicked opponent sprints away to the farthest edge of the stage while focus stays on Shi Lion!
+      if (opponent && opponent.shilionPanicFlee && opponent.pos) {
+        const farX = typeof run.oppFarX === 'number' ? run.oppFarX : (run.oppFleeDir > 0 ? 9.2 : -9.2);
+        const fleeDir = run.oppFleeDir || (farX >= opponent.pos.x ? 1 : -1);
+        const rem = farX - opponent.pos.x;
+        if (Math.abs(rem) > 0.14) {
+          opponent.pos.x += Math.sign(rem) * Math.min(Math.abs(rem), 9.6 * delta);
+          opponent.facing = fleeDir;
+          opponent.state = 'walk_fwd';
+          if (typeof opponent.updateModelTransform === 'function') opponent.updateModelTransform();
+          if (Math.random() < delta * 18 && this.game && this.game.scene3D && typeof this.game.scene3D.spawnGroundDust === 'function') {
+            this.game.scene3D.spawnGroundDust(opponent.pos.x, -fleeDir, 3);
+          }
+        } else if (!run.oppReachedFar) {
+          run.oppReachedFar = true;
+          opponent.pos.x = farX;
+          opponent.facing = owner && owner.pos && owner.pos.x >= farX ? 1 : -1;
+          opponent.state = 'idle';
+          opponent.vel.x = 0;
+          if (typeof opponent.updateModelTransform === 'function') opponent.updateModelTransform();
+        }
+      }
       // Beat 1 (0.12s..0.88s): Activa 6G rolls/glides in after the whistle with tire trail sparks
       if (run.elapsed >= 0.12 && run.elapsed < 0.88 && Math.random() < delta * 20) {
         const arriveP = Math.min(1, (run.elapsed - 0.12) / 0.76);
@@ -2618,32 +2659,33 @@ class SuperAttackManager {
     run.flightElapsed = (run.flightElapsed || 0) + delta;
 
     if (!run.crashed) {
-      // Wait 0.85s during Black Dog flash-cut reveal so player clearly sees opponent become the Black Dog, then drive steadily into crash!
-      if (run.flightElapsed < 0.85) return;
+      // Brief pause on release before Activa rockets down the stage to crash into the fleeing opponent
+      if (run.flightElapsed < 0.42) return;
 
-      const driveT = run.flightElapsed - 0.85;
+      const driveT = run.flightElapsed - 0.42;
       const targetX = opponent && opponent.pos ? opponent.pos.x : owner.pos.x + (run.rideFacing || 1) * 5.5;
       const facing = run.rideFacing || owner.facing || 1;
       owner.facing = facing;
       const desiredStop = targetX - facing * 1.15;
       const dir = desiredStop >= owner.pos.x ? 1 : -1;
-      const speed = 6.2 + Math.min(4.8, driveT * 5.5);
-      owner.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + dir * speed * delta));
+      const totalSpan = Math.abs(targetX - (typeof run.rideStartX === 'number' ? run.rideStartX : owner.pos.x));
+      const speed = Math.max(9.2, totalSpan / 1.05) + Math.min(4.5, driveT * 4.0);
+      owner.pos.x = Math.max(-9.2, Math.min(9.2, owner.pos.x + dir * speed * delta));
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
 
       if (Math.random() < delta * 24) {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x - facing * 0.85, owner.pos.y + 0.3, 0.18), 0xe2e8f0, 2);
       }
 
-      if (Math.abs(owner.pos.x - targetX) <= 1.28 || driveT >= 1.10) {
+      if (Math.abs(owner.pos.x - targetX) <= 1.28 || driveT >= 1.35) {
         this.triggerActivaDogCrashImpact(run);
       }
     } else {
       run.crashElapsed = (run.crashElapsed || 0) + delta;
       // Slight post-crash scooter skid slowdown
       const skidDir = run.rideFacing || owner.facing || 1;
-      const skidVel = Math.max(0, 3.6 * (1.0 - run.crashElapsed / 0.55));
-      owner.pos.x = Math.max(-7.8, Math.min(7.8, owner.pos.x + skidDir * skidVel * delta));
+      const skidVel = Math.max(0, 3.2 * (1.0 - run.crashElapsed / 0.55));
+      owner.pos.x = Math.max(-9.2, Math.min(9.2, owner.pos.x + skidDir * skidVel * delta));
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
 
       // Keep Black Dog transformed through the crash bounce (~0.85s) so impact reads clearly, then poof back to normal

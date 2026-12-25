@@ -1133,12 +1133,13 @@ class GameScene3D {
           this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.85, 5.45);
           this.targetLookAt.set(opponentPos.x, opponentPos.y + 1.35, 0.12);
           lerpSpeed = 0.48;
-        } else if (superType === 'activa_crash' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 3.45)) < 0.90) {
-          // Flash cut over to the other side right as the opponent transforms into the panicked Black Dog!
-          const sideOff = ownerPos.x <= opponentPos.x ? -0.85 : 0.85;
-          this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.48, 4.75);
-          this.targetLookAt.set(opponentPos.x, opponentPos.y + 0.72, 0.12);
-          lerpSpeed = 0.52;
+        } else if (superType === 'activa_crash') {
+          // Keep camera focus locked strictly onto Shi Lion throughout the Activa chase & crash!
+          const scootyLead = ownerPos.x + facing * 1.05;
+          const chaseDist = Math.abs(ownerPos.x - opponentPos.x) < 2.8 ? 8.2 : 6.6;
+          this.targetCameraPos.set(scootyLead - facing * 0.85, (ownerPos.y || 0) + 1.92, chaseDist);
+          this.targetLookAt.set(scootyLead, (ownerPos.y || 0) + 1.28, 0.10);
+          lerpSpeed = 0.24;
         } else if (superType === 'fetta_cloud' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 2.25)) >= 0.65) {
           // Frame opponent closely under the Fetta Cloud (white goo coat -> pale-green dizzy spiral-eye vomit!)
           const relT = (cinematic.elapsed || 0) - (cinematic.chargeTime || 2.25);

@@ -703,8 +703,11 @@ class GameApp3D {
         const screenPos = this.scene3D.toScreenPosition(
           new THREE.Vector3(f1.pos.x, f1.pos.y + bubbleHeight, 0)
         );
-        bubble1.style.left = `${screenPos.x}px`;
-        bubble1.style.top = `${ts ? Math.max(115, screenPos.y) : screenPos.y}px`;
+        const clampX = f1.shilionPanicFlee && typeof window !== 'undefined'
+          ? Math.max(130, Math.min((window.innerWidth || 1280) - 130, screenPos.x))
+          : screenPos.x;
+        bubble1.style.left = `${clampX}px`;
+        bubble1.style.top = `${(ts || f1.shilionPanicFlee) ? Math.max(115, screenPos.y) : screenPos.y}px`;
         bubble1.textContent = f1.bubbleText;
         bubble1.classList.remove('hidden');
       } else {
@@ -717,8 +720,11 @@ class GameApp3D {
         const screenPos = this.scene3D.toScreenPosition(
           new THREE.Vector3(f2.pos.x, f2.pos.y + bubbleHeight, 0)
         );
-        bubble2.style.left = `${screenPos.x}px`;
-        bubble2.style.top = `${ts ? Math.max(115, screenPos.y) : screenPos.y}px`;
+        const clampX = f2.shilionPanicFlee && typeof window !== 'undefined'
+          ? Math.max(130, Math.min((window.innerWidth || 1280) - 130, screenPos.x))
+          : screenPos.x;
+        bubble2.style.left = `${clampX}px`;
+        bubble2.style.top = `${(ts || f2.shilionPanicFlee) ? Math.max(115, screenPos.y) : screenPos.y}px`;
         bubble2.textContent = f2.bubbleText;
         bubble2.classList.remove('hidden');
       } else {
@@ -914,12 +920,16 @@ class GameApp3D {
         this.updateCinematicDefense(delta);
       }
 
-      // Movement & block controls run throughout the fight; attacks are paused only on the defending fighter during an Ultimate
-      this.applyFighterMovement(this.p1, window.inputController.p1, !this.superCinematic.active && !this.p1.isAttackPausedBySuper);
+      // Movement & block controls run throughout the fight; attacks & panicked-flee targets stay automated
+      if (!this.p1.shilionPanicFlee) {
+        this.applyFighterMovement(this.p1, window.inputController.p1, !this.superCinematic.active && !this.p1.isAttackPausedBySuper);
+      }
 
       if (this.gameMode === 'local2p') {
-        this.applyFighterMovement(this.p2, window.inputController.p2, !this.superCinematic.active && !this.p2.isAttackPausedBySuper);
-      } else if (this.ai) {
+        if (!this.p2.shilionPanicFlee) {
+          this.applyFighterMovement(this.p2, window.inputController.p2, !this.superCinematic.active && !this.p2.isAttackPausedBySuper);
+        }
+      } else if (this.ai && !this.p2.shilionPanicFlee) {
         this.ai.update(delta);
       }
 
