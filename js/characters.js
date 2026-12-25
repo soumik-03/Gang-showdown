@@ -339,7 +339,7 @@ window.CHARACTERS = [
     bossStats: { maxHealth: 320, damageMult: 1.24, meterMult: 1.28 },
     tagline: "180 cm Ultimate Boss! Whistles for small bird swarms mid-fight with strutting peacock comedy; in his Ult two Mayurs emerge behind him, morphing him into a Human-Peacock Hybrid throwing razor peacock feathers!",
     avatar: "assets/avatars/mala.svg?v=1.1",
-    modelPath: "assets/models/mala.glb?v=1.2",
+    modelPath: "assets/models/mala.glb?v=1.3",
     themeColor: "#0d9488",
     combat: { speed: 6.1, jumpForce: 10.2 },
     body: { type: "mala", primary: "#0284c7", secondary: "#0f766e", hat: "#fbbf24", glow: "#0ea5e9" },
