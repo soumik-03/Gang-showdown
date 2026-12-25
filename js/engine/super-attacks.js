@@ -2668,17 +2668,17 @@ class SuperAttackManager {
     run.flightElapsed = (run.flightElapsed || 0) + delta;
 
     if (!run.crashed) {
-      // Brief pause on release before Activa rockets down the stage to crash into the fleeing opponent
-      if (run.flightElapsed < 0.42) return;
+      // Wait 0.90s during Black Dog flash-cut reveal so player sees the opponent transform into Black Dog before Activa rides across!
+      if (run.flightElapsed < 0.90) return;
 
-      const driveT = run.flightElapsed - 0.42;
+      const driveT = run.flightElapsed - 0.90;
       const targetX = opponent && opponent.pos ? opponent.pos.x : owner.pos.x + (run.rideFacing || 1) * 5.5;
       const facing = run.rideFacing || owner.facing || 1;
       owner.facing = facing;
       const desiredStop = targetX - facing * 1.15;
       const dir = desiredStop >= owner.pos.x ? 1 : -1;
       const totalSpan = Math.abs(targetX - (typeof run.rideStartX === 'number' ? run.rideStartX : owner.pos.x));
-      const speed = Math.max(9.2, totalSpan / 1.05) + Math.min(4.5, driveT * 4.0);
+      const speed = Math.max(9.6, totalSpan / 1.05) + Math.min(4.5, driveT * 4.0);
       owner.pos.x = Math.max(-9.2, Math.min(9.2, owner.pos.x + dir * speed * delta));
       if (typeof owner.updateModelTransform === 'function') owner.updateModelTransform();
 
@@ -2686,7 +2686,7 @@ class SuperAttackManager {
         this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x - facing * 0.85, owner.pos.y + 0.3, 0.18), 0xe2e8f0, 2);
       }
 
-      if (Math.abs(owner.pos.x - targetX) <= 1.28 || driveT >= 1.35) {
+      if (Math.abs(owner.pos.x - targetX) <= 1.28 || driveT >= 1.15) {
         this.triggerActivaDogCrashImpact(run);
       }
     } else {

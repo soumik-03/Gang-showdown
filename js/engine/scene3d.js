@@ -1141,12 +1141,22 @@ class GameScene3D {
           this.targetLookAt.set(opponentPos.x, opponentPos.y + 1.35, 0.12);
           lerpSpeed = 0.48;
         } else if (superType === 'activa_crash') {
-          // Keep camera focus locked strictly onto Shi Lion throughout the Activa chase & crash!
-          const scootyLead = ownerPos.x + facing * 1.05;
-          const chaseDist = Math.abs(ownerPos.x - opponentPos.x) < 2.8 ? 8.2 : 6.6;
-          this.targetCameraPos.set(scootyLead - facing * 0.85, (ownerPos.y || 0) + 1.92, chaseDist);
-          this.targetLookAt.set(scootyLead, (ownerPos.y || 0) + 1.28, 0.10);
-          lerpSpeed = 0.24;
+          const relT = (cinematic.elapsed || 0) - (cinematic.chargeTime || 3.45);
+          if (relT < 0.90) {
+            // Once Shi Lion's charge animations finish, flash-cut to opponent transforming into Black Dog at the far edge!
+            const sideOff = ownerPos.x <= opponentPos.x ? -0.85 : 0.85;
+            this.targetCameraPos.set(opponentPos.x + sideOff, opponentPos.y + 1.48, 4.75);
+            this.targetLookAt.set(opponentPos.x, opponentPos.y + 0.72, 0.12);
+            lerpSpeed = 0.52;
+          } else {
+            // Then track Shi Lion riding the Activa the whole distance straight into the transformed Black Dog!
+            const span = Math.abs(ownerPos.x - opponentPos.x);
+            const focusX = ownerPos.x * 0.68 + opponentPos.x * 0.32;
+            const releaseZ = Math.max(8.8, 6.6 + span * 0.44);
+            this.targetCameraPos.set(focusX * 0.88, targetY + 0.25, releaseZ);
+            this.targetLookAt.set(focusX, midY + 1.25, 0.10);
+            lerpSpeed = 0.20;
+          }
         } else if (superType === 'fetta_cloud' && ((cinematic.elapsed || 0) - (cinematic.chargeTime || 2.25)) >= 0.65) {
           // Frame opponent closely under the Fetta Cloud (white goo coat -> pale-green dizzy spiral-eye vomit!)
           const relT = (cinematic.elapsed || 0) - (cinematic.chargeTime || 2.25);
