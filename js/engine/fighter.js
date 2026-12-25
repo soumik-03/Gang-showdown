@@ -29,8 +29,11 @@ class Fighter3D {
     this.facing = isPlayer1 ? 1 : -1;
 
     // Combat Stats
-    this.maxHealth = 220;
-    this.health = 220;
+    const bs = config && config.bossStats;
+    this.maxHealth = (bs && bs.maxHealth) || 220;
+    this.health = this.maxHealth;
+    this.damageMult = (bs && bs.damageMult) || 1.0;
+    this.meterMult = (bs && bs.meterMult) || 1.0;
     this.superMeter = 0; // 0 to 100%
     this.isDead = false;
     this.isBlocking = false;
@@ -82,6 +85,9 @@ class Fighter3D {
     this.fettaVomitBurstCooldown = 0;
     this.fettaPendingVomit = false;
     this.blackDogForm = false;
+    this.malaHybridTimer = 0;
+    this.malaWhistleTimer = 0;
+    this.malaNextBirdIn = 4.6;
     this.bellyCounterTriggered = false;
     this.isAttackPausedBySuper = false;
     this.deferKOForSuper = false;
@@ -386,6 +392,27 @@ class Fighter3D {
     if (window.gameInstance) window.gameInstance.triggerSuperCinematic(this);
   }
 
+  callSmallBirdAssist(opponent) {
+    if (!this.scene3D || typeof this.scene3D.spawnSmallBirdSwarm !== 'function') return false;
+    this.malaWhistleTimer = 0.65;
+    this.vel.x = 0;
+    if (opponent && opponent.pos) {
+      this.facing = opponent.pos.x >= this.pos.x ? 1 : -1;
+    }
+    const lines = [
+      "*FWEET-TWEEET!* 😗🐦 TINY BIRDS ATTACK!!",
+      "*WHISTLE!* 🐦💨 CHOTA PANCHI SQUAD, PECK HIM!!",
+      "AJA MERE CHOTE KABOOTARS!! *TWEET!* 🦜⚡"
+    ];
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    if (typeof this.sayBubble === 'function') this.sayBubble(line, 1.85);
+    if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playBirdWhistle === 'function') {
+      window.soundEngine.playBirdWhistle();
+    }
+    this.scene3D.spawnSmallBirdSwarm(this, opponent);
+    return true;
+  }
+
   getHandsCenter() {
     const joints = this.model && this.model.joints;
     const leftElbow = joints && joints.leftElbow;
@@ -400,7 +427,7 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash' || s.type === 'fetta_cloud' || s.type === 'love_nuke') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash' || s.type === 'fetta_cloud' || s.type === 'love_nuke' || s.type === 'mayur_hybrid') return;
     const isMegaBlaster = s.type === 'mega_blaster';
     const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
@@ -506,6 +533,7 @@ class Fighter3D {
       roulette_blast: { vx: 5.6, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
       activa_dog_crash: { vx: 9.8, vy: 9.4, timer: 1.25, bubble: 'WOOF CRASHED!! 🐕💥🛵' },
       love_nuke_blast: { vx: 11.4, vy: 10.6, timer: 1.35, bubble: 'DIL SE NUKE HO GAYA!! ❤️☢️😭' },
+      mayur_feather_slice: { vx: 10.4, vy: 8.8, timer: 1.26, bubble: 'MAYUR FEATHERS SLICED ME!! 🦚🗡️😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     if (reaction === 'fetta_soak') {
@@ -638,9 +666,9 @@ class Fighter3D {
     }
 
     // Super Meter Gain
-    this.superMeter = Math.min(100, this.superMeter + 16);
+    this.superMeter = Math.min(100, this.superMeter + Math.round(16 * (this.meterMult || 1)));
     if (attacker) {
-      attacker.superMeter = Math.min(100, attacker.superMeter + 14);
+      attacker.superMeter = Math.min(100, attacker.superMeter + Math.round(14 * (attacker.meterMult || 1)));
       attacker.comboHits++;
       attacker.comboTimer = 75;
     }
@@ -773,6 +801,22 @@ class Fighter3D {
             this.drunkCooldown = 0.08;
           }
         }
+      }
+    }
+    if (this.malaHybridTimer > 0) {
+      this.malaHybridTimer = Math.max(0, this.malaHybridTimer - delta);
+    }
+    if (this.malaWhistleTimer > 0) {
+      this.malaWhistleTimer = Math.max(0, this.malaWhistleTimer - delta);
+    }
+    if (this.config && this.config.id === 'mala' && !this.isDead && !this.shilionPanicFlee &&
+        opponent && !opponent.isDead && !opponent.isAttackPausedBySuper &&
+        (typeof window === 'undefined' || !window.gameInstance || window.gameInstance.state === 'FIGHT') &&
+        !['super_charge', 'super_attack', 'super_recovery', 'knockdown', 'hit', 'swept_fall', 'swept_ground', 'intro', 'victory_dance'].includes(this.state)) {
+      this.malaNextBirdIn -= delta;
+      if (this.malaNextBirdIn <= 0) {
+        this.callSmallBirdAssist(opponent);
+        this.malaNextBirdIn = 5.4 + Math.random() * 2.8;
       }
     }
     if (this.isAttackPausedBySuper) {
@@ -1024,7 +1068,9 @@ class Fighter3D {
         fettaGooTimeLeft: this.fettaGooTimer,
         fettaNausea: !this.isDead && this.fettaVomitTimer > 0,
         fettaNauseaTimeLeft: this.fettaVomitTimer,
-        blackDogForm: !!this.blackDogForm && !this.isDead
+        blackDogForm: !!this.blackDogForm && !this.isDead,
+        malaWhistle: this.malaWhistleTimer > 0 && !this.isDead,
+        malaHybrid: !this.isDead && (this.malaHybridTimer > 0 || (this.config && this.config.superMove && this.config.superMove.type === 'mayur_hybrid' && ((this.state === 'super_charge' && this.actionTime >= 1.15) || this.state === 'super_attack' || this.state === 'super_recovery')))
       }
     );
     this.updateModelTransform();
@@ -1106,6 +1152,9 @@ class Fighter3D {
         damage = this.state === 'drunk_uppercut' || this.state === 'drunk_spinkick' ? 18 : 14;
         isUppercut = this.state === 'drunk_uppercut';
         hitType = this.state === 'drunk_belly' ? 'hit_body' : 'hit_heavy';
+      }
+      if (this.damageMult && this.damageMult !== 1) {
+        damage = Math.round(damage * this.damageMult);
       }
 
       if (sweep && !opponent.isBlocking) {

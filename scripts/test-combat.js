@@ -804,9 +804,15 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(kabirJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in kabir.glb');
   assert.equal(kabirJson.images.length, 6, 'expected 6 embedded 2K PBR images in kabir.glb');
 
+  const malaJson = parseGlbJson('assets/models/mala.glb');
+  const malaTris = malaJson.meshes.reduce((acc, m) => acc + (malaJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(malaTris >= 12500 && malaTris <= 17000, `expected ~14.4k triangles in mala.glb, got ${malaTris}`);
+  assert.equal(malaJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in mala.glb');
+  assert.equal(malaJson.images.length, 6, 'expected 6 embedded 2K PBR images in mala.glb');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('activa') ? activaJson : (p.includes('kabir') ? kabirJson : (p.includes('raph') ? raphJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson))))))));
+      const targetJson = p.includes('activa') ? activaJson : (p.includes('mala') ? malaJson : (p.includes('kabir') ? kabirJson : (p.includes('raph') ? raphJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson)))))))));
       const rootNode = new AnimeGroup();
       if (targetJson.skins && targetJson.skins[0]) {
         const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
@@ -1038,9 +1044,27 @@ function step(actor, opponent, count, delta = 0.05) {
   kabirRigged.updateAnimation('kabir_ignite', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0, kabirHeart: true });
   assert.equal(kabirRigged.kabirHeartGroup.visible, true, 'Kabir ignite pose must illuminate Love Sign in hand');
   vm.runInContext(fs.readFileSync(path.join(root, 'js/characters.js'), 'utf8'), animeCtx);
-  assert.equal(animeCtx.window.CHARACTERS.length, 11, 'Character select roster must keep 11 fighters with Kabir integrated into Raph pack');
+  assert.equal(animeCtx.window.CHARACTERS.length, 12, 'Character select roster must have 12 fighters including Mala the Mayur King Boss');
+  assert.equal(animeCtx.window.CHARACTERS.some(c => c.id === 'mala'), true, 'Mala the Mayur King must be present on Character Select');
   assert.equal(animeCtx.window.CHARACTERS.some(c => c.id === 'kabir'), false, 'Kabir Singh must not appear as a separate selectable character');
   assert.equal(animeCtx.window.getCharacterById('kabir').id, 'kabir', 'getCharacterById("kabir") must still resolve Kabir Stage-2 pack config');
+
+  // Verify assets/models/mala.glb loads cleanly into 7 PBR meshes, Hybrid Peacock rig & whistle FX
+  const malaRigged = new AnimeModel(animeScene, { id: 'mala', color: '#0d9488', modelPath: 'assets/models/mala.glb?v=1.0' });
+  assert.equal(malaRigged.hasSkinnedGlb, true, 'mala must bind skinned mala.glb skeleton');
+  const malaMeshes = {};
+  malaRigged.meshParts.forEach(m => { malaMeshes[m.name] = m; });
+  assert.ok(malaMeshes.Mala_Skin && malaMeshes.Mala_Face_Eyes && malaMeshes.Mala_Hair && malaMeshes.Mala_Robe_Cloth && malaMeshes.Mala_Pants_Cloth && malaMeshes.Mala_Shoes && malaMeshes.Mala_Crown, 'mala.glb must expose all 7 regal PBR meshes');
+  assert.equal(malaMeshes.Mala_Skin.material.roughness, 0.78, 'Mala skin must use matte PBR roughness 0.78');
+  assert.ok(malaRigged.malaTailFanGroup && malaRigged.malaCrestCrown && malaRigged.malaWingL && malaRigged.malaWingR && malaRigged.malaWhistleFX, 'Mala must build Peacock Hybrid tail fan, crest crown, wings & whistle FX');
+  malaRigged.updateAnimation('super_charge', 1, 0.05, 1.35, 'mayur_hybrid', 'idle', false, { vx: 0, vy: 0, malaHybrid: true });
+  assert.equal(malaRigged.malaTailFanGroup.visible, true, 'Human-Peacock Hybrid tail fan must bloom in hybrid state');
+  assert.equal(malaRigged.malaCrestCrown.visible, true, 'Hybrid peacock crest crown must bloom in hybrid state');
+  malaRigged.updateAnimation('idle', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0, malaWhistle: true, malaHybrid: false });
+  assert.equal(malaRigged.malaWhistleFX.visible, true, 'Whistle soundwaves must appear when calling small birds');
+  assert.equal(malaRigged.malaTailFanGroup.visible, false, 'Hybrid plumage must hide when malaHybrid=false');
+  malaRigged.updateAnimation('victory_dance', 1, 0.05, 0.4, null, 'idle', false, { vx: 0, vy: 0 });
+  assert.ok(Math.abs(malaRigged.joints.leftShoulder.rotation.z) > 0.5, 'Mala victory rain dance must flare arms wide like peacock wings');
   assert.equal(animeCtx.window.TAG_PARTNERS.kabir.isTagPartner, true, 'Kabir Singh must be tagged as Raph Stage-2 partner pack');
   {
     const preloaded = [];
@@ -1582,6 +1606,55 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(opp.health, hpBefore - 88, 'Love Nuke detonation must deal 88 unblocked damage');
   assert.equal(opp.state, 'knockdown', 'love_nuke_blast must launch opponent into knockdown');
   assert.ok(manager.active.nukeVfx && manager.active.nukeVfx.userData.dome, 'Detonation must spawn nuclear dome & mushroom cloud');
+  manager.finish(false);
+}
+
+// Verify Mala the Mayur King (Ultimate Boss: 320 HP, whistle small birds assist, 2 peacocks behind back -> Hybrid Peacock form -> sharp feather projectiles)
+{
+  let birdSwarmCalls = 0;
+  const malaScene = {
+    ...scene,
+    spawnSmallBirdSwarm(owner) {
+      birdSwarmCalls++;
+      for (let i = 0; i < 3; i++) this.projectiles3D.push({ owner, isSmallBird: true, damage: 9 });
+      return 3;
+    }
+  };
+  const game = { scene3D: malaScene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const malaCfg = {
+    id: 'mala',
+    name: 'Mala the Mayur King',
+    isBoss: true,
+    bossStats: { maxHealth: 320, damageMult: 1.24, meterMult: 1.28 },
+    superMove: { type: 'mayur_hybrid', name: 'TWO-PEACOCK HYBRID STORM!!', auraColor: '#0ea5e9', damage: 18, blockDamage: 5, range: 16.5, reaction: 'mayur_feather_slice', cinematic: { charge: 2.65, flight: 1.65, recovery: 0.90 } }
+  };
+  const mala = new Fighter(malaScene, malaCfg, -3.5, true);
+  const opp = fighter(3.5, false);
+  assert.equal(mala.maxHealth, 320, 'Mala Boss must have 320 max HP (tougher than 220)');
+  assert.equal(mala.health, 320, 'Mala Boss starts at 320 HP');
+
+  // Test random mid-fight small-bird whistle assist
+  const projCount0 = malaScene.projectiles3D.length;
+  assert.equal(mala.callSmallBirdAssist(opp), true, 'Mala must be able to whistle for small birds mid-fight');
+  assert.equal(birdSwarmCalls, 1, 'Whistle assist must invoke spawnSmallBirdSwarm');
+  assert.equal(malaScene.projectiles3D.length, projCount0 + 3, 'Small bird whistle must launch 3 small birds toward opponent');
+  assert.ok(mala.malaWhistleTimer > 0, 'Mala must enter brief whistle animation window');
+
+  // Test Two-Peacock Hybrid Storm Ultimate
+  mala.superMeter = 100;
+  const projBeforeUlt = malaScene.projectiles3D.length;
+  assert.equal(manager.start(mala, opp), true, 'Mala mayur_hybrid ultimate must start');
+  assert.ok(manager.active.effect.userData.peacockL && manager.active.effect.userData.peacockR, 'Two 3D peacocks must spawn behind Mala');
+  manager.update(1.30); // >= 1.15s -> triggers Human-Peacock Hybrid form!
+  assert.equal(manager.active.hybridTransformed, true, 'Two peacocks must trigger Mala Human-Peacock Hybrid power');
+  assert.ok(mala.malaHybridTimer > 0, 'Mala Hybrid timer must activate during transformation');
+  manager.update(1.45); // crosses 2.65s release -> throws volley 1 of sharp peacock feathers!
+  assert.ok(malaScene.projectiles3D.length >= projBeforeUlt + 5, 'Mala release must hurl volley of 5 sharp peacock feather projectiles');
+  const firstFeather = malaScene.projectiles3D.slice(projBeforeUlt).find(p => p.isPeacockFeather);
+  assert.ok(firstFeather && firstFeather.damage === 18 && firstFeather.reaction === 'mayur_feather_slice', 'Thrown peacock feathers must deal sharp slice damage & reaction');
+  manager.update(0.35); // +0.35s into flight -> fires second feather volley!
+  assert.ok(manager.active.volley2Fired === true && malaScene.projectiles3D.length >= projBeforeUlt + 9, 'Mala must fire second sharp feather volley during barrage');
   manager.finish(false);
 }
 

@@ -330,6 +330,39 @@ window.CHARACTERS = [
       impactLabel: "FATTA RAIN SOAKED!! ☁️🥛💥",
       cinematic: { charge: 2.95, flight: 6.50, recovery: 0.75, zoom: 1.14 }
     }
+  },
+  {
+    id: "mala",
+    name: "Mala the Mayur King",
+    nickname: "Ultimate Boss 🦚",
+    isBoss: true,
+    bossStats: { maxHealth: 320, damageMult: 1.24, meterMult: 1.28 },
+    tagline: "180 cm Ultimate Boss! Whistles for small bird swarms mid-fight with strutting peacock comedy; in his Ult two Mayurs emerge behind him, morphing him into a Human-Peacock Hybrid throwing razor peacock feathers!",
+    avatar: "assets/avatars/mala.svg?v=1.0",
+    modelPath: "assets/models/mala.glb?v=1.0",
+    themeColor: "#0d9488",
+    combat: { speed: 6.1, jumpForce: 10.2 },
+    body: { type: "mala", primary: "#0284c7", secondary: "#0f766e", hat: "#fbbf24", glow: "#0ea5e9" },
+    quotes: {
+      intro: "KRAA-KAAA!! BOW BEFORE MALA THE MAYUR KING!! 🦚👑",
+      super: "DO MAYUR SHAKTI!! HUMAN-PEACOCK HYBRID RAZOR FEATHERS!! 🦚⚡",
+      win: "*SQUAWK-STRUT!* NOBODY BEATS MY ROYAL PLUMAGE!! 🦚💃🏆",
+      roast: "Got pecked by tiny birds AND sliced by Mayur feathers?! Try harder!"
+    },
+    superMove: {
+      id: "mala_mayur_hybrid",
+      name: "TWO-PEACOCK HYBRID STORM!!",
+      shout: "AAJA MERE DO MAYUR!! MAYUR HYBRID FEATHER BARRAGE!! 🦚🪶⚡",
+      type: "mayur_hybrid",
+      category: "bird_hybrid",
+      auraColor: "#0ea5e9",
+      damage: 18,
+      blockDamage: 5,
+      range: 16.5,
+      reaction: "mayur_feather_slice",
+      impactLabel: "MAYUR FEATHER SLASH!! 🦚🗡️",
+      cinematic: { charge: 2.65, flight: 1.65, recovery: 0.90, zoom: 1.15 }
+    }
   }
 ];
 

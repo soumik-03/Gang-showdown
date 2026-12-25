@@ -126,6 +126,15 @@ class SuperAttackManager {
         this.dispose(run.nukeVfx);
       }
     });
+    this.register('mayur_hybrid', {
+      start: run => this.createMayurHybridCharge(run),
+      update: (run, delta, progress) => this.updateMayurHybrid(run, delta, progress),
+      release: run => this.releaseMayurHybrid(run),
+      cleanup: (run, interrupted) => {
+        if (run.owner && interrupted) run.owner.malaHybridTimer = 0;
+        this.dispose(run.effect);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -3115,6 +3124,233 @@ class SuperAttackManager {
         else window.soundEngine.playSuperHit();
       }
     }
+  }
+
+  buildPeacockActorMesh(mirrorSign = 1) {
+    const grp = new THREE.Group();
+    const BoxGeo = THREE.BoxGeometry || THREE.CylinderGeometry;
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
+    const navyMat = new THREE.MeshBasicMaterial({ color: 0x1e3a8a });
+    const greenMat = new THREE.MeshBasicMaterial({ color: 0x059669 });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), greenMat);
+    body.scale.set(1.35, 0.92, 0.95);
+    body.position.set(0, 0.52, 0);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.62, 10), blueMat);
+    neck.position.set(0.32 * mirrorSign, 0.92, 0);
+    neck.rotation.z = -0.22 * mirrorSign;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), navyMat);
+    head.position.set(0.42 * mirrorSign, 1.24, 0);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), goldMat);
+    beak.rotation.z = -Math.PI * 0.5 * mirrorSign;
+    beak.position.set(0.56 * mirrorSign, 1.22, 0);
+    grp.add(body, neck, head, beak);
+
+    [-0.08, 0, 0.08].forEach((ox) => {
+      const cf = new THREE.Mesh(new BoxGeo(0.025, 0.18, 0.02), blueMat);
+      cf.position.set(0.40 * mirrorSign + ox, 1.42, 0);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), goldMat);
+      tip.position.set(0.40 * mirrorSign + ox * 1.2, 1.52, 0);
+      grp.add(cf, tip);
+    });
+
+    const tail = new THREE.Group();
+    tail.position.set(-0.22 * mirrorSign, 0.68, -0.08);
+    for (let i = 0; i < 9; i++) {
+      const ang = ((i / 8) - 0.5) * Math.PI * 0.95;
+      const twig = new THREE.Group();
+      const stem = new THREE.Mesh(new BoxGeo(0.032, 1.15, 0.02), greenMat);
+      stem.position.y = 0.58;
+      const rim = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), goldMat);
+      rim.scale.set(0.95, 1.3, 0.25);
+      rim.position.y = 1.16;
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), cyanMat);
+      eye.scale.set(0.9, 1.1, 0.32);
+      eye.position.set(0, 1.16, 0.025);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), navyMat);
+      core.position.set(0, 1.16, 0.038);
+      twig.add(stem, rim, eye, core);
+      twig.rotation.z = -ang * mirrorSign;
+      tail.add(twig);
+    }
+    grp.add(tail);
+    grp.userData = { tail, head };
+    return grp;
+  }
+
+  buildSharpFeatherProjectileMesh(scale = 1.0) {
+    const feather = new THREE.Group();
+    const BoxGeo = THREE.BoxGeometry || THREE.CylinderGeometry;
+    const stemMat = new THREE.MeshBasicMaterial({ color: 0x064e3b });
+    const emeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const skyMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending });
+
+    const stem = new THREE.Mesh(new BoxGeo(0.88, 0.038, 0.032), stemMat);
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 8), emeraldMat);
+    blade.rotation.z = -Math.PI / 2;
+    blade.scale.set(1.0, 1.0, 0.22);
+    blade.position.set(0.22, 0, 0);
+    const goldEye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), goldMat);
+    goldEye.scale.set(1.35, 1.0, 0.28);
+    goldEye.position.set(0.20, 0, 0.02);
+    const blueEye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skyMat);
+    blueEye.scale.set(1.30, 0.95, 0.34);
+    blueEye.position.set(0.22, 0, 0.032);
+    const navyCore = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), coreMat);
+    navyCore.scale.set(1.2, 0.9, 0.40);
+    navyCore.position.set(0.24, 0, 0.042);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glowMat);
+    halo.scale.set(1.5, 0.95, 0.4);
+    halo.position.set(0.16, 0, 0);
+
+    feather.add(stem, blade, goldEye, blueEye, navyCore, halo);
+    if (feather.scale && typeof feather.scale.setScalar === 'function') feather.scale.setScalar(scale);
+    return feather;
+  }
+
+  _fireMayurFeatherVolley(run, count = 4, speedBase = 17.5) {
+    const owner = run.owner;
+    if (!owner || !owner.pos || !this.game || !this.game.scene3D || !this.game.scene3D.scene) return;
+    const facing = owner.facing || 1;
+    const move = run.definition || {};
+    for (let i = 0; i < count; i++) {
+      const fMesh = this.buildSharpFeatherProjectileMesh(1.08);
+      const spreadY = ((i / Math.max(1, count - 1)) - 0.5) * 1.15;
+      const startY = (owner.pos.y || 0) + 1.55 + spreadY * 0.45;
+      const startX = owner.pos.x + facing * 0.72;
+      fMesh.position.set(startX, startY, (i % 2 === 0 ? 0.16 : -0.16));
+      if (fMesh.scale && typeof fMesh.scale.set === 'function') fMesh.scale.set(facing * 1.08, 1.08, 1.08);
+      this.game.scene3D.scene.add(fMesh);
+      this.game.scene3D.projectiles3D.push({
+        mesh: fMesh,
+        vel: new THREE.Vector3(facing * (speedBase + i * 1.1), spreadY * 0.85, 0),
+        owner,
+        damage: move.damage || 18,
+        life: 1.45,
+        hitRadius: 1.25,
+        blockable: move.blockable !== false,
+        color: i % 2 === 0 ? 0x10b981 : 0x38bdf8,
+        isPeacockFeather: true,
+        facing,
+        reaction: move.reaction || 'mayur_feather_slice',
+        hitLabel: move.impactLabel || 'MAYUR FEATHER SLASH!! 🦚🗡️'
+      });
+    }
+    this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + facing * 0.75, (owner.pos.y || 0) + 1.65, 0.22), 0x10b981, 22);
+    this.game.scene3D.triggerShake(0.45);
+  }
+
+  createMayurHybridCharge(run) {
+    const owner = run.owner;
+    if (owner && typeof owner.sayBubble === 'function') {
+      owner.sayBubble("AAJA MERE DO MAYUR!! 🦚✨", 1.25);
+    }
+    run.hybridTransformed = false;
+    run.volley2Fired = false;
+
+    const group = new THREE.Group();
+    const ox = owner && owner.pos ? owner.pos.x : 0;
+    const oy = owner && owner.pos ? owner.pos.y : 0;
+    group.position.set(ox, oy, 0);
+
+    const peacockL = this.buildPeacockActorMesh(-1);
+    const peacockR = this.buildPeacockActorMesh(1);
+    peacockL.position.set(-0.25, 0.2, -0.55);
+    peacockR.position.set(0.25, 0.2, -0.55);
+    if (peacockL.scale && typeof peacockL.scale.setScalar === 'function') peacockL.scale.setScalar(0.15);
+    if (peacockR.scale && typeof peacockR.scale.setScalar === 'function') peacockR.scale.setScalar(0.15);
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.45, 0.06, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.08;
+    group.add(peacockL, peacockR, ring);
+    group.userData = { peacockL, peacockR, ring };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateMayurHybrid(run, delta, progress) {
+    const owner = run.owner;
+    if (!owner || !run.effect) return;
+    const ox = owner.pos ? owner.pos.x : 0;
+    const oy = owner.pos ? owner.pos.y : 0;
+    const facing = owner.facing || 1;
+    const { peacockL, peacockR, ring } = run.effect.userData || {};
+
+    run.effect.position.set(ox, oy, 0);
+    if (ring) {
+      ring.rotation.z += delta * 5.8;
+      ring.visible = !run.released;
+    }
+
+    if (!run.released) {
+      const emergeT = Math.min(1, progress / 0.45);
+      const easeEmerge = 1 - Math.pow(1 - emergeT, 2);
+      if (peacockL) {
+        peacockL.position.set(-facing * 0.55 - easeEmerge * 1.15, 0.15 + easeEmerge * 0.65, -0.58);
+        if (peacockL.scale && peacockL.scale.setScalar) peacockL.scale.setScalar(0.25 + easeEmerge * 1.15);
+        peacockL.rotation.y = Math.sin(run.elapsed * 3.0) * 0.15;
+      }
+      if (peacockR) {
+        peacockR.position.set(-facing * 0.55 + easeEmerge * 1.15, 0.15 + easeEmerge * 0.65, -0.58);
+        if (peacockR.scale && peacockR.scale.setScalar) peacockR.scale.setScalar(0.25 + easeEmerge * 1.15);
+        peacockR.rotation.y = -Math.sin(run.elapsed * 3.0) * 0.15;
+      }
+      if (run.elapsed >= 1.15 && !run.hybridTransformed) {
+        run.hybridTransformed = true;
+        owner.malaHybridTimer = 6.5;
+        if (typeof owner.sayBubble === 'function') {
+          owner.sayBubble("HUMAN-PEACOCK HYBRID POWER!! 🦚⚡👑", 1.55);
+        }
+        if (this.game.scene3D) {
+          const burstPos = new THREE.Vector3(ox, oy + 1.65, 0.2);
+          this.game.scene3D.spawn3DHitSparks(burstPos, 0x10b981, 30);
+          this.game.scene3D.spawn3DHitSparks(burstPos, 0xfacc15, 22);
+          this.game.scene3D.spawnImpactFlash(burstPos, 0x0ea5e9, 'MAYUR HYBRID!! 🦚⚡');
+          this.game.scene3D.triggerShake(0.45);
+        }
+        if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playMayurCall === 'function') {
+          window.soundEngine.playMayurCall();
+        }
+      }
+      if (Math.random() < delta * 22) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 2.2, oy + 1.4 + Math.random() * 1.2, -0.2), Math.random() < 0.5 ? 0x10b981 : 0xfacc15, 2);
+      }
+      return;
+    }
+
+    const relT = Math.max(0, run.elapsed - run.sequence.charge);
+    if (peacockL && peacockL.scale && peacockL.scale.setScalar) {
+      peacockL.scale.setScalar(Math.max(0.05, 1.35 * (1 - relT * 0.45)));
+    }
+    if (peacockR && peacockR.scale && peacockR.scale.setScalar) {
+      peacockR.scale.setScalar(Math.max(0.05, 1.35 * (1 - relT * 0.45)));
+    }
+    if (!run.volley2Fired && relT >= 0.28) {
+      run.volley2Fired = true;
+      this._fireMayurFeatherVolley(run, 4, 20.5);
+    }
+  }
+
+  releaseMayurHybrid(run) {
+    const owner = run.owner;
+    if (!owner) return;
+    owner.malaHybridTimer = Math.max(owner.malaHybridTimer || 0, 5.5);
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("FLY!! SHARP MAYUR FEATHERS!! 🦚🗡️💥", 1.85);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playFeatherThrow === 'function') {
+      window.soundEngine.playFeatherThrow();
+    }
+    this._fireMayurFeatherVolley(run, 5, 18.0);
   }
 
   createAmaterasuTarget(run) {

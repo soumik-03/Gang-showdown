@@ -58,7 +58,7 @@ class HumanoidFighter3D {
 
     const usesCustomGlb = Boolean(
       this.config && this.config.modelPath &&
-      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId)
+      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir', 'mala'].includes(this.charId)
     );
 
     if (usesCustomGlb) {
@@ -219,7 +219,7 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('skin')) {
-      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId) || label.includes('brahmin');
+      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir', 'mala'].includes(this.charId) || label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
         roughness: isMatteHuman ? 0.78 : 0.45,
@@ -558,6 +558,10 @@ class HumanoidFighter3D {
 
     if (this.charId === 'kabir') {
       this.buildKabirProps();
+    }
+
+    if (this.charId === 'mala') {
+      this.buildMalaHybridProps();
     }
 
     this.buildDizzyStars();
@@ -1204,7 +1208,7 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph' || this.charId === 'kabir') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph' || this.charId === 'kabir' || this.charId === 'mala') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
         this.attachFettaHeadVFX();
@@ -1215,6 +1219,26 @@ class HumanoidFighter3D {
             this.kabirHeartGroup.scale.setScalar(1.48);
           }
           (this.joints.rightHand || this.joints.rightElbow).add(this.kabirHeartGroup);
+        }
+        if (this.malaTailFanGroup && this.torso && typeof this.torso.add === 'function') {
+          this.malaTailFanGroup.position.set(0, 0.28, -0.24);
+          this.torso.add(this.malaTailFanGroup);
+        }
+        if (this.malaCrestCrown && this.head && typeof this.head.add === 'function') {
+          this.malaCrestCrown.position.set(0, 0.42, 0.02);
+          this.head.add(this.malaCrestCrown);
+        }
+        if (this.malaWingL && this.joints.leftShoulder && typeof this.joints.leftShoulder.add === 'function') {
+          this.malaWingL.position.set(-0.08, -0.18, -0.06);
+          this.joints.leftShoulder.add(this.malaWingL);
+        }
+        if (this.malaWingR && this.joints.rightShoulder && typeof this.joints.rightShoulder.add === 'function') {
+          this.malaWingR.position.set(0.08, -0.18, -0.06);
+          this.joints.rightShoulder.add(this.malaWingR);
+        }
+        if (this.malaWhistleFX && this.head && typeof this.head.add === 'function') {
+          this.malaWhistleFX.position.set(0.02, 0.02, 0.24);
+          this.head.add(this.malaWhistleFX);
         }
         if (this.raphShakerGroup && (this.joints.rightHand || this.joints.rightElbow)) {
           this.raphShakerGroup.position.set(0.0, -0.10, 0.18);
@@ -2793,6 +2817,79 @@ class HumanoidFighter3D {
     this.kabirHeartGroup = heart;
   }
 
+  buildMalaHybridProps() {
+    if (typeof THREE === 'undefined' || !this.modelGroup) return;
+    // 1. Giant Human-Peacock Hybrid Fanned Tail Plume attached behind torso (11 eye feathers!)
+    const tailFan = new THREE.Group();
+    tailFan.visible = false;
+    const ribMat = new THREE.MeshBasicMaterial({ color: 0x059669 });
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+    const deepMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b });
+    const feathers = [];
+    for (let i = 0; i < 11; i++) {
+      const fGrp = new THREE.Group();
+      const ang = ((i / 10) - 0.5) * Math.PI * 1.15;
+      const len = 1.48 - Math.abs(i - 5) * 0.05;
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.032, len, 0.022), ribMat);
+      stem.position.y = len * 0.5;
+      const blade = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), ribMat);
+      blade.scale.set(1.0, 1.45, 0.25);
+      blade.position.y = len;
+      const goldEye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), rimMat);
+      goldEye.scale.set(0.95, 1.25, 0.30);
+      goldEye.position.set(0, len + 0.02, 0.02);
+      const cyanEye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), blueMat);
+      cyanEye.scale.set(0.95, 1.18, 0.34);
+      cyanEye.position.set(0, len + 0.02, 0.032);
+      const coreEye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), deepMat);
+      coreEye.scale.set(0.9, 1.1, 0.4);
+      coreEye.position.set(0, len + 0.02, 0.042);
+      fGrp.add(stem, blade, goldEye, cyanEye, coreEye);
+      fGrp.rotation.z = -ang;
+      tailFan.add(fGrp);
+      feathers.push({ grp: fGrp, baseRotZ: -ang, phase: i * 0.45 });
+    }
+    tailFan.userData = { feathers };
+    this.malaTailFanGroup = tailFan;
+
+    // 2. Hybrid Crown Plume & Wing Blades on Shoulders
+    const crest = new THREE.Group();
+    crest.visible = false;
+    [-0.14, 0, 0.14].forEach((ox, idx) => {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.04, idx === 1 ? 0.36 : 0.28, 0.03), rimMat);
+      f.position.set(ox, idx === 1 ? 0.18 : 0.14, 0);
+      f.rotation.z = -ox * 2.1;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), blueMat);
+      tip.position.set(ox * 1.4, idx === 1 ? 0.36 : 0.28, 0);
+      crest.add(f, tip);
+    });
+    this.malaCrestCrown = crest;
+
+    const makeWing = (sideSign) => {
+      const w = new THREE.Group();
+      w.visible = false;
+      for (let k = 0; k < 4; k++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.44 - k * 0.05, 0.03), k % 2 === 0 ? blueMat : ribMat);
+        blade.position.set(sideSign * (0.14 + k * 0.08), -0.08 - k * 0.06, -0.08);
+        blade.rotation.z = sideSign * (0.45 + k * 0.22);
+        w.add(blade);
+      }
+      return w;
+    };
+    this.malaWingL = makeWing(-1);
+    this.malaWingR = makeWing(1);
+
+    // 3. Musical Whistle Waves for summoning small birds mid-fight
+    const whistleFx = new THREE.Group();
+    whistleFx.visible = false;
+    const wRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.015, 6, 16), rimMat);
+    const wRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.012, 6, 16), blueMat);
+    whistleFx.add(wRing1, wRing2);
+    this.malaWhistleFX = whistleFx;
+    this.malaHybridGroup = tailFan;
+  }
+
   getFettaFaceOffsets() {
     if (this.hasSkinnedGlb) {
       if (this.charId === 'goku' || this.charId === 'itachi') {
@@ -3451,6 +3548,32 @@ class HumanoidFighter3D {
         this.kabirHeartGroup.rotation.y += delta * 4.5;
       }
     }
+    if (this.charId === 'mala') {
+      const showHybrid = !!(motion && motion.malaHybrid && !isDead);
+      const showWhistle = !!(motion && motion.malaWhistle && !isDead);
+      if (this.malaTailFanGroup) {
+        this.malaTailFanGroup.visible = showHybrid;
+        if (showHybrid && this.malaTailFanGroup.userData && this.malaTailFanGroup.userData.feathers) {
+          this.malaTailFanGroup.userData.feathers.forEach((f) => {
+            f.grp.rotation.z = f.baseRotZ + Math.sin(this.animTime * 5.2 + f.phase) * 0.06;
+            f.grp.rotation.x = Math.sin(this.animTime * 3.8 + f.phase) * 0.08;
+          });
+        }
+      }
+      if (this.malaCrestCrown) {
+        this.malaCrestCrown.visible = showHybrid;
+        if (showHybrid) this.malaCrestCrown.rotation.z = Math.sin(this.animTime * 7.5) * 0.12;
+      }
+      if (this.malaWingL) this.malaWingL.visible = showHybrid;
+      if (this.malaWingR) this.malaWingR.visible = showHybrid;
+      if (this.malaWhistleFX) {
+        this.malaWhistleFX.visible = showWhistle;
+        if (showWhistle && this.malaWhistleFX.scale) {
+          const p = 0.8 + Math.abs(Math.sin(this.animTime * 16.0)) * 0.65;
+          this.malaWhistleFX.scale.setScalar(p);
+        }
+      }
+    }
     if (this.charId === 'raph' && this.raphShakerGroup) {
       const showShaker = !!(motion && motion.raphShaker && !isDead);
       this.raphShakerGroup.visible = showShaker;
@@ -3745,6 +3868,10 @@ class HumanoidFighter3D {
       torsoRot.x = 0.13 + breath * 0.02;
       headRot.y = isFwdLeadL ? -0.34 : 0.34;
       headRot.x = 0.06;
+      if (this.charId === 'mala') {
+        headRot.x += Math.sin(this.animTime * 6.8) * 0.14;
+        headRot.z = Math.sin(this.animTime * 3.4) * 0.10;
+      }
 
       // Both fists guarding chin/cheek with rhythmic boxing bob & weave
       if (isFwdLeadL) {
@@ -3895,6 +4022,18 @@ class HumanoidFighter3D {
         leftHandMode = 'relax'; rightHandMode = 'seal';
         if (this.auraLight) this.auraLight.intensity = 2.4;
         lerpSpeed = 0.48;
+      } else if (this.charId === 'mala') {
+        // Mala the Mayur King: Hilarious proud peacock wing-flap strut + neck-bob squawk!
+        const flap = Math.sin(t * 15.0);
+        pelvisY = 1.44 + Math.abs(flap) * 0.05;
+        torsoRot.x = -0.12; torsoRot.y = Math.sin(t * 4.2) * 0.28;
+        headRot.x = Math.sin(t * 12.0) * 0.22; headRot.z = flap * 0.14;
+        lShoulder.x = -0.75 + flap * 0.42; lShoulder.z = -0.88 - flap * 0.32; lElbow.x = -1.15;
+        rShoulder.x = -0.75 + flap * 0.42; rShoulder.z = 0.88 + flap * 0.32; rElbow.x = -1.15;
+        lHip.x = -0.28 + Math.max(0, flap) * 0.25; lKnee.x = 0.48; rHip.x = 0.22; rKnee.x = 0.34;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        if (this.auraLight) this.auraLight.intensity = 2.6;
+        lerpSpeed = 0.52;
       }
     }
     // -----------------------------------------------------------------
@@ -4627,6 +4766,20 @@ class HumanoidFighter3D {
           if (motion && motion.ubhamPhotoFlash && this.auraLight) this.auraLight.intensity = 6.2;
           lerpSpeed = 0.42;
         }
+      } else if (this.charId === 'mala') {
+        // Hilarious Mayur Rain Dance! Flaring arms wide like fluttering tail feathers while prancing & bobbing!
+        const prance = Math.sin(this.animTime * 11.5);
+        const flap = Math.sin(this.animTime * 14.5);
+        pelvisY = 1.42 + Math.abs(prance) * 0.14;
+        mRot.y = Math.sin(this.animTime * 2.6) * 0.75;
+        torsoRot.z = Math.sin(this.animTime * 7.5) * 0.22;
+        headRot.x = -0.16 + Math.sin(this.animTime * 16.0) * 0.22;
+        lShoulder.x = -1.35; lShoulder.z = -1.05 + flap * 0.45; lElbow.x = -0.55;
+        rShoulder.x = -1.35; rShoulder.z = 1.05 - flap * 0.45; rElbow.x = -0.55;
+        lHip.x = Math.max(-1.05, prance * 0.95); lKnee.x = Math.max(0.25, prance * 1.35);
+        rHip.x = Math.max(-1.05, -prance * 0.95); rKnee.x = Math.max(0.25, -prance * 1.35);
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.56;
       } else {
         const danceStep = Math.sin(this.animTime * 9);
         pelvisY = 1.45 + Math.abs(danceStep) * 0.12;
@@ -4890,6 +5043,19 @@ class HumanoidFighter3D {
         lHip.x = -0.32; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.36;
         leftHandMode = 'open'; rightHandMode = throwWind > 0.45 ? 'open' : 'fist';
         lerpSpeed = 0.72;
+      } else if (superType === 'mayur_hybrid') {
+        const transformed = actionTime >= 1.15;
+        const flap = Math.sin(this.animTime * 12.0);
+        pelvisY = 1.42;
+        mPos.y = transformed ? (0.34 + Math.sin(this.animTime * 5.5) * 0.06) : 0.02;
+        torsoRot.x = transformed ? -0.18 : 0.18;
+        headRot.x = transformed ? -0.26 : 0.12;
+        headRot.z = transformed ? 0 : flap * 0.10;
+        lShoulder.x = -0.95; lShoulder.z = transformed ? (-1.18 + flap * 0.25) : -0.65; lElbow.x = -0.45;
+        rShoulder.x = -0.95; rShoulder.z = transformed ? (1.18 - flap * 0.25) : 0.65; rElbow.x = -0.45;
+        lHip.x = -0.32; rHip.x = 0.28; lKnee.x = 0.48; rKnee.x = 0.38;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.56;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -5048,6 +5214,16 @@ class HumanoidFighter3D {
         lHip.x = -0.30; lKnee.x = 0.44; rHip.x = 0.24; rKnee.x = 0.34;
         leftHandMode = 'fist'; rightHandMode = 'open';
         lerpSpeed = 0.68;
+      } else if (superType === 'mayur_hybrid') {
+        const throwCycle = Math.sin(this.animTime * 22.0);
+        pelvisY = 1.44; mPos.y = 0.22;
+        torsoRot.x = 0.16; torsoRot.y = throwCycle * 0.32;
+        headRot.x = -0.08;
+        lShoulder.x = -1.45 + throwCycle * 0.65; lShoulder.z = -0.52; lElbow.x = -0.32;
+        rShoulder.x = -1.45 - throwCycle * 0.65; rShoulder.z = 0.52; rElbow.x = -0.32;
+        lHip.x = -0.40; rHip.x = 0.34; lKnee.x = 0.52; rKnee.x = 0.32;
+        leftHandMode = 'open'; rightHandMode = 'open';
+        lerpSpeed = 0.80;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -5151,6 +5327,13 @@ class HumanoidFighter3D {
       lHip.x = -0.45 * p; rHip.x = 0.35 * p;
       if (this.attackSpark) { this.attackSpark.visible = p > 0.45; this.attackSpark.position.set(1.05 * facing, 2.35, 0.15); }
       lerpSpeed = 0.82;
+    }
+
+    if (this.charId === 'mala' && motion && motion.malaWhistle && state !== 'knockdown') {
+      rShoulder.x = -1.66; rShoulder.z = -0.22; rElbow.x = -1.82;
+      lShoulder.x = -0.42; lShoulder.z = -0.35; lElbow.x = -1.35;
+      headRot.x = -0.16; headRot.z = -0.10;
+      rightHandMode = 'seal';
     }
 
     // Alcoholic Unsteady Sway Overlay across all idle/walk/attack poses during Umang Vati Overdrive!

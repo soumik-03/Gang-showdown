@@ -10,7 +10,8 @@ class FighterAI {
     this.opponent = opponent;
     this.difficulty = difficulty;
     this.timer = 0;
-    this.decisionInterval = difficulty === 'hard' ? 8 : (difficulty === 'medium' ? 14 : 22);
+    const isBoss = !!(fighter && fighter.config && fighter.config.isBoss);
+    this.decisionInterval = isBoss ? 8 : (difficulty === 'hard' ? 8 : (difficulty === 'medium' ? 14 : 22));
   }
 
   update(delta) {
@@ -29,20 +30,21 @@ class FighterAI {
   makeDecision(dist, isFacingLeft) {
     const f = this.fighter;
     const opp = this.opponent;
+    const isBoss = !!(f && f.config && f.config.isBoss);
 
     // Reset movement
     f.stopMoving();
     f.crouch(false);
 
     // 1. Unleash Super when ready (paused only while opponent casts an Ultimate)
-    if (!f.isAttackPausedBySuper && f.superMeter >= 100 && Math.random() < (this.difficulty === 'hard' ? 0.85 : 0.5)) {
+    if (!f.isAttackPausedBySuper && f.superMeter >= 100 && Math.random() < (isBoss ? 0.90 : (this.difficulty === 'hard' ? 0.85 : 0.5))) {
       f.triggerSuper();
       return;
     }
 
     // 2. Defensive Block (against normal attacks only so ultimates connect naturally unless player manually blocks)
     const isOppAttacking = opp.state.startsWith('punch') || opp.state.startsWith('kick') || opp.state === 'grab';
-    const blockChance = this.difficulty === 'hard' ? 0.75 : (this.difficulty === 'medium' ? 0.45 : 0.2);
+    const blockChance = isBoss ? 0.68 : (this.difficulty === 'hard' ? 0.75 : (this.difficulty === 'medium' ? 0.45 : 0.2));
 
     if (isOppAttacking && dist < 2.4 && Math.random() < blockChance) {
       f.isBlocking = true;
