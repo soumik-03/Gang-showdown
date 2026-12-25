@@ -812,7 +812,7 @@ function step(actor, opponent, count, delta = 0.05) {
 
   const peacockJson = parseGlbJson('assets/models/peacock.glb');
   const peacockTris = peacockJson.meshes.reduce((acc, m) => acc + (peacockJson.accessors[m.primitives[0].indices].count / 3), 0);
-  assert.ok(peacockTris >= 6500 && peacockTris <= 12000, `expected ~8.0k triangles in peacock.glb, got ${peacockTris}`);
+  assert.ok(peacockTris >= 20000 && peacockTris <= 27000, `expected ~23.2k triangles in peacock.glb, got ${peacockTris}`);
   assert.equal(peacockJson.images.length, 3, 'expected 3 embedded 1K PBR images in peacock.glb');
   ['Peacock_Body', 'Peacock_Neck', 'Peacock_Head', 'Peacock_Wing_L', 'Peacock_Wing_R', 'Peacock_Leg_L', 'Peacock_Leg_R', 'Peacock_Tail', 'Peacock_Tail_Dome', 'Peacock_Tail_Quills'].forEach(nName => {
     assert.ok(peacockJson.nodes.some(n => n.name === nName), `peacock.glb must expose articulated node ${nName}`);

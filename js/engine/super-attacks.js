@@ -3139,7 +3139,7 @@ class SuperAttackManager {
     const PhysCtor = typeof THREE.MeshPhysicalMaterial === 'function' ? THREE.MeshPhysicalMaterial : StdCtor;
     const dbl = typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2;
     loader.load(
-      'assets/models/peacock.glb?v=1.0',
+      'assets/models/peacock.glb?v=2.1',
       (gltf) => {
         this._peacockGlbLoading = false;
         if (!gltf || !gltf.scene) return;
@@ -3150,7 +3150,9 @@ class SuperAttackManager {
             child.castShadow = true;
             child.receiveShadow = true;
             const src = child.material || {};
-            const isFanDome = (child.name || '').includes('Tail_Dome');
+            const cName = child.name || '';
+            const isFanDome = cName.includes('Tail_Dome');
+            const isWingOrLeg = cName.includes('Wing_') || cName.includes('Leg_');
             const maps = {};
             if (src.map) {
               if (typeof THREE.SRGBColorSpace !== 'undefined') src.map.colorSpace = THREE.SRGBColorSpace;
@@ -3170,10 +3172,10 @@ class SuperAttackManager {
             }
             child.material = new PhysCtor({
               color: 0xffffff,
-              roughness: isFanDome ? 0.56 : 0.42,
-              metalness: isFanDome ? 0.28 : 0.46,
-              clearcoat: isFanDome ? 0.30 : 0.62,
-              clearcoatRoughness: 0.16,
+              roughness: isWingOrLeg ? 0.78 : (isFanDome ? 0.62 : 0.48),
+              metalness: isWingOrLeg ? 0.08 : (isFanDome ? 0.24 : 0.36),
+              clearcoat: isWingOrLeg ? 0.06 : 0.38,
+              clearcoatRoughness: 0.22,
               side: dbl,
               ...(isFanDome ? { alphaTest: 0.14, transparent: false } : {}),
               ...maps
@@ -3204,8 +3206,8 @@ class SuperAttackManager {
       if (typeof target.traverse === 'function') target.traverse((c) => { if (!found && c.name === name) found = c; });
       return found;
     };
-    if (inst.scale && typeof inst.scale.set === 'function') inst.scale.set(1.38, 1.38, 1.38);
-    if (inst.rotation) inst.rotation.y = mirrorSign * -0.42;
+    if (inst.scale && typeof inst.scale.set === 'function') inst.scale.set(1.42, 1.42, 1.42);
+    if (inst.rotation) inst.rotation.y = mirrorSign * -0.58;
     if (bodyGrp) bodyGrp.visible = false;
     grp.add(inst);
     if (!grp.userData) grp.userData = {};
@@ -3360,8 +3362,8 @@ class SuperAttackManager {
         glbNodes.head.rotation.y = Math.sin(t * 5.2 + sideSign) * 0.34;
         glbNodes.head.rotation.x = -Math.sin(t * 8.4) * 0.12;
       }
-      if (glbNodes.wingL) glbNodes.wingL.rotation.z = -0.32 - Math.abs(Math.sin(t * 11.2)) * 0.44;
-      if (glbNodes.wingR) glbNodes.wingR.rotation.z = 0.32 + Math.abs(Math.sin(t * 11.2)) * 0.44;
+      if (glbNodes.wingL) glbNodes.wingL.rotation.z = -0.08 - Math.abs(Math.sin(t * 10.5)) * 0.24;
+      if (glbNodes.wingR) glbNodes.wingR.rotation.z = 0.08 + Math.abs(Math.sin(t * 10.5)) * 0.24;
       if (glbNodes.tail) {
         glbNodes.tail.rotation.z = Math.sin(t * 7.2 + sideSign) * 0.18;
         glbNodes.tail.rotation.x = -0.10 + Math.sin(t * 16.0) * 0.07;
@@ -3370,12 +3372,12 @@ class SuperAttackManager {
         }
       }
       if (glbNodes.legL) {
-        glbNodes.legL.position.y = 0.52 + Math.max(0, Math.sin(danceStep)) * 0.15;
-        glbNodes.legL.rotation.x = Math.max(0, Math.sin(danceStep)) * 0.42;
+        glbNodes.legL.position.y = 0.52 + Math.max(0, Math.sin(danceStep)) * 0.06;
+        glbNodes.legL.rotation.x = Math.max(0, Math.sin(danceStep)) * 0.36;
       }
       if (glbNodes.legR) {
-        glbNodes.legR.position.y = 0.52 + Math.max(0, -Math.sin(danceStep)) * 0.15;
-        glbNodes.legR.rotation.x = Math.max(0, -Math.sin(danceStep)) * 0.42;
+        glbNodes.legR.position.y = 0.52 + Math.max(0, -Math.sin(danceStep)) * 0.06;
+        glbNodes.legR.rotation.x = Math.max(0, -Math.sin(danceStep)) * 0.36;
       }
     }
   }
