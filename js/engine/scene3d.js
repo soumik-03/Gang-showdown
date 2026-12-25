@@ -1108,11 +1108,11 @@ class GameScene3D {
             lerpSpeed = 0.24;
           }
         } else if (superType === 'mayur_hybrid') {
-          // Heroic 3/4 frame slightly wider to catch BOTH emerging peacocks & Human-Peacock Hybrid plumes
-          const focusY = (ownerPos.y || 0) + 1.85;
-          const camDist = 6.25 - progress * 0.25;
+          // Wide heroic frame capturing BOTH real dancing peacocks behind Mala & his Human-Peacock Hybrid form
+          const focusY = (ownerPos.y || 0) + 2.05;
+          const camDist = 7.35 - progress * 0.25;
           this.targetCameraPos.set(faceX - facing * 0.95, focusY + 0.35, (faceZ || 0.2) + camDist);
-          this.targetLookAt.set(faceX, focusY - 0.05, 0.05);
+          this.targetLookAt.set(faceX, focusY - 0.10, -0.15);
           lerpSpeed = 0.26;
         } else {
           const lookX = weaponPos ? (faceX * 0.65 + weaponPos.x * 0.35) : (faceX + facing * 0.18);
@@ -2099,8 +2099,8 @@ class GameScene3D {
       }
       proj.trailTimer = (proj.trailTimer || 0) - delta;
       if (proj.trailTimer <= 0) {
-        proj.trailTimer = 0.075;
-        if (proj.color) this.spawn3DHitSparks(proj.mesh.position.clone(), proj.color, proj.hitRadius > 1 ? 4 : 2);
+        proj.trailTimer = proj.isSmallBird ? 0.038 : 0.075;
+        if (proj.color) this.spawn3DHitSparks(proj.mesh.position.clone(), proj.color, proj.isSmallBird ? 3 : (proj.hitRadius > 1 ? 4 : 2));
       }
       proj.life -= delta;
 
@@ -2131,9 +2131,17 @@ class GameScene3D {
         }
         if (hit) {
           const blocked = target.isBlocking && proj.blockable !== false;
-          target.takeDamage(blocked ? Math.max(1, Math.round(proj.damage * 0.5)) : proj.damage, proj.owner, false);
+          let dealtDmg = blocked ? Math.max(1, Math.round(proj.damage * 0.5)) : proj.damage;
+          if (proj.flockCap) {
+            const left = Math.max(0, proj.flockCap.maxTotal - proj.flockCap.dealt);
+            dealtDmg = Math.min(dealtDmg, left);
+            proj.flockCap.dealt += dealtDmg;
+          }
+          if (dealtDmg > 0) {
+            target.takeDamage(dealtDmg, proj.owner, false);
+          }
           if (!blocked && proj.reaction && target.applySuperReaction) target.applySuperReaction(proj.owner, proj.reaction);
-          this.spawn3DHitSparks(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), proj.isSmallBird ? 10 : (blocked ? 15 : 30));
+          this.spawn3DHitSparks(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), proj.isSmallBird ? 12 : (blocked ? 15 : 30));
           this.spawnImpactFlash(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 'BLOCK!' : (proj.hitLabel || 'IMPACT!'));
           this.triggerShake(proj.isSmallBird ? 0.14 : 0.65);
           this.disposeEffect(proj.mesh);
@@ -2186,39 +2194,62 @@ class GameScene3D {
   buildSmallBirdMesh(variantIdx = 0) {
     const bird = new THREE.Group();
     const palettes = [
-      { body: 0x10b981, belly: 0xa7f3d0, wing: 0x047857 }, // Parakeet green
-      { body: 0xfacc15, belly: 0xfef08a, wing: 0xeab308 }, // Golden canary
-      { body: 0x38bdf8, belly: 0xe0f2fe, wing: 0x0284c7 }  // Sky bluebird
+      { body: 0x059669, belly: 0xfde047, wing: 0x064e3b, tip: 0x34d399 }, // Bright parakeet emerald
+      { body: 0xeab308, belly: 0xfef9c3, wing: 0xa16207, tip: 0xfacc15 }, // Golden canary
+      { body: 0x0284c7, belly: 0xe0f2fe, wing: 0x1e3a8a, tip: 0x38bdf8 }, // Sapphire bluebird
+      { body: 0xea580c, belly: 0xffedd5, wing: 0x9a3412, tip: 0xfb923c }, // Coral cardinal
+      { body: 0x7c3aed, belly: 0xf3e8ff, wing: 0x4c1d95, tip: 0xc084fc }, // Violet sunbird
+      { body: 0x0d9488, belly: 0xccfbf1, wing: 0x134e4a, tip: 0x2dd4bf }  // Peacock swallow
     ];
     const pal = palettes[variantIdx % palettes.length];
     const bMat = new THREE.MeshBasicMaterial({ color: pal.body });
+    const bellyMat = new THREE.MeshBasicMaterial({ color: pal.belly });
     const wMat = new THREE.MeshBasicMaterial({ color: pal.wing });
-    const beakMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const tipMat = new THREE.MeshBasicMaterial({ color: pal.tip });
+    const beakMat = new THREE.MeshBasicMaterial({ color: 0xff6b00 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
 
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), bMat);
-    body.scale.set(1.35, 0.92, 0.95);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), bMat);
+    body.scale.set(1.52, 0.92, 0.95);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.115, 8, 8), bellyMat);
+    belly.scale.set(1.25, 0.72, 0.88);
+    belly.position.set(0.02, -0.045, 0);
+
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), bMat);
-    head.position.set(0.14, 0.08, 0);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.11, 6), beakMat);
+    head.position.set(0.17, 0.10, 0);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeMat);
+    eyeL.position.set(0.21, 0.125, 0.068);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), eyeMat);
+    eyeR.position.set(0.21, 0.125, -0.068);
+
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.13, 6), beakMat);
     beak.rotation.z = -Math.PI / 2;
-    beak.position.set(0.24, 0.075, 0);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.20, 6), wMat);
-    tail.rotation.z = Math.PI * 0.42;
-    tail.position.set(-0.20, 0.05, 0);
+    beak.position.set(0.29, 0.095, 0);
+
+    const tailTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.024, 0.12), wMat);
+    tailTop.rotation.z = 0.24;
+    tailTop.position.set(-0.26, 0.07, 0);
+    const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.020, 0.14), tipMat);
+    tailTip.rotation.z = 0.28;
+    tailTip.position.set(-0.36, 0.095, 0);
 
     const wingL = new THREE.Group();
-    wingL.position.set(0.02, 0.04, 0.10);
-    const wingBladeL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.24), wMat);
-    wingBladeL.position.z = 0.11;
-    wingL.add(wingBladeL);
+    wingL.position.set(0.02, 0.055, 0.10);
+    const wingBladeL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.028, 0.40), wMat);
+    wingBladeL.position.z = 0.19;
+    const wingEdgeL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.024, 0.16), tipMat);
+    wingEdgeL.position.set(-0.04, 0, 0.34);
+    wingL.add(wingBladeL, wingEdgeL);
 
     const wingR = new THREE.Group();
-    wingR.position.set(0.02, 0.04, -0.10);
-    const wingBladeR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.24), wMat);
-    wingBladeR.position.z = -0.11;
-    wingR.add(wingBladeR);
+    wingR.position.set(0.02, 0.055, -0.10);
+    const wingBladeR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.028, 0.40), wMat);
+    wingBladeR.position.z = -0.19;
+    const wingEdgeR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.024, 0.16), tipMat);
+    wingEdgeR.position.set(-0.04, 0, -0.34);
+    wingR.add(wingBladeR, wingEdgeR);
 
-    bird.add(body, head, beak, tail, wingL, wingR);
+    bird.add(body, belly, head, eyeL, eyeR, beak, tailTop, tailTip, wingL, wingR);
     bird.userData = { wingL, wingR };
     return bird;
   }
@@ -2226,30 +2257,33 @@ class GameScene3D {
   spawnSmallBirdSwarm(owner, opponent) {
     if (!owner || !owner.pos || !this.scene) return 0;
     const facing = owner.facing || (opponent && opponent.pos && opponent.pos.x >= owner.pos.x ? 1 : -1) || 1;
-    const count = 2;
+    const count = 6;
+    const flockCap = { dealt: 0, maxTotal: 4 };
+    const paletteHex = [0x10b981, 0xfacc15, 0x38bdf8, 0xf97316, 0xa855f7, 0x2dd4bf];
     for (let idx = 0; idx < count; idx++) {
       const bird = this.buildSmallBirdMesh(idx);
-      const startY = (owner.pos.y || 0) + 3.25 + idx * 0.55;
-      const startX = owner.pos.x - facing * (2.4 + idx * 1.15);
-      bird.position.set(startX, startY, (idx === 0 ? 0.24 : -0.18));
-      if (bird.scale && typeof bird.scale.set === 'function') bird.scale.set(facing * 1.32, 1.32, 1.32);
+      const startY = (owner.pos.y || 0) + 1.95 + (idx % 3) * 0.65;
+      const startX = owner.pos.x - facing * (1.0 + idx * 0.85);
+      bird.position.set(startX, startY, ((idx % 3) - 1) * 0.28);
+      if (bird.scale && typeof bird.scale.set === 'function') bird.scale.set(facing * 1.48, 1.48, 1.48);
       this.scene.add(bird);
-      const speed = 9.4 + idx * 1.15;
+      const speed = 7.4 + (idx % 3) * 0.95;
       this.projectiles3D.push({
         mesh: bird,
-        vel: new THREE.Vector3(facing * speed, -0.85, 0),
+        vel: new THREE.Vector3(facing * speed, -0.45 + (idx % 2) * 0.25, 0),
         owner,
-        damage: 2,
-        life: 2.35,
+        damage: 1,
+        flockCap,
+        life: 2.85,
         hitRadius: 1.05,
         blockable: true,
-        color: idx === 1 ? 0xfacc15 : 0x10b981,
+        color: paletteHex[idx % paletteHex.length],
         isSmallBird: true,
-        phase: idx * 1.7,
-        hitLabel: 'PECK!! 🐦 (-1%)'
+        phase: idx * 1.35,
+        hitLabel: 'PECK!! 🐦'
       });
     }
-    this.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + facing * 0.45, (owner.pos.y || 0) + 2.25, 0.2), 0xfef08a, 14);
+    this.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + facing * 0.45, (owner.pos.y || 0) + 2.25, 0.2), 0xfef08a, 18);
     return count;
   }
 

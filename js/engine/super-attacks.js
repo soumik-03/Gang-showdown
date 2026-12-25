@@ -3128,55 +3128,56 @@ class SuperAttackManager {
 
   buildPeacockActorMesh(mirrorSign = 1) {
     const grp = new THREE.Group();
-    const BoxGeo = THREE.BoxGeometry || THREE.CylinderGeometry;
-    const blueMat = new THREE.MeshBasicMaterial({ color: 0x0284c7 });
-    const navyMat = new THREE.MeshBasicMaterial({ color: 0x1e3a8a });
-    const greenMat = new THREE.MeshBasicMaterial({ color: 0x059669 });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const greenMat = new THREE.MeshBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.75 });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75 });
+    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
 
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), greenMat);
-    body.scale.set(1.35, 0.92, 0.95);
-    body.position.set(0, 0.52, 0);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.62, 10), blueMat);
-    neck.position.set(0.32 * mirrorSign, 0.92, 0);
-    neck.rotation.z = -0.22 * mirrorSign;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), navyMat);
-    head.position.set(0.42 * mirrorSign, 1.24, 0);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), goldMat);
-    beak.rotation.z = -Math.PI * 0.5 * mirrorSign;
-    beak.position.set(0.56 * mirrorSign, 1.22, 0);
-    grp.add(body, neck, head, beak);
+    // Articulated animation pivots around the real photo-textured dancing peacock (no flat cartoon body blobs)
+    const bodyGrp = new THREE.Group();
+    const headGrp = new THREE.Group();
+    headGrp.position.set(0.15 * mirrorSign, 1.65, 0.04);
+    bodyGrp.add(headGrp);
 
-    [-0.08, 0, 0.08].forEach((ox) => {
-      const cf = new THREE.Mesh(new BoxGeo(0.025, 0.18, 0.02), blueMat);
-      cf.position.set(0.40 * mirrorSign + ox, 1.42, 0);
-      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), goldMat);
-      tip.position.set(0.40 * mirrorSign + ox * 1.2, 1.52, 0);
-      grp.add(cf, tip);
-    });
+    const legL = new THREE.Group();
+    legL.position.set(-0.12, 0.12, 0.02);
+    const legR = new THREE.Group();
+    legR.position.set(0.12, 0.12, -0.02);
+    grp.add(legL, legR, bodyGrp);
 
     const tail = new THREE.Group();
-    tail.position.set(-0.22 * mirrorSign, 0.68, -0.08);
-    for (let i = 0; i < 9; i++) {
-      const ang = ((i / 8) - 0.5) * Math.PI * 0.95;
-      const twig = new THREE.Group();
-      const stem = new THREE.Mesh(new BoxGeo(0.032, 1.15, 0.02), greenMat);
-      stem.position.y = 0.58;
-      const rim = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), goldMat);
-      rim.scale.set(0.95, 1.3, 0.25);
-      rim.position.y = 1.16;
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), cyanMat);
-      eye.scale.set(0.9, 1.1, 0.32);
-      eye.position.set(0, 1.16, 0.025);
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.042, 6, 6), navyMat);
-      core.position.set(0, 1.16, 0.038);
-      twig.add(stem, rim, eye, core);
-      twig.rotation.z = -ang * mirrorSign;
-      tail.add(twig);
+    tail.position.set(0, 0.52, -0.04);
+    const fanTex = this.getWeaponCutoutTexture('assets/textures/peacock_fan.png?v=1.0');
+    if (fanTex && THREE.PlaneGeometry) {
+      const fanPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.25, 2.95),
+        new THREE.MeshBasicMaterial({
+          map: fanTex,
+          transparent: true,
+          alphaTest: 0.12,
+          side: THREE.DoubleSide
+        })
+      );
+      fanPlane.position.y = 1.05;
+      fanPlane.scale.x = mirrorSign;
+      tail.add(fanPlane);
+    } else {
+      const BoxGeo = THREE.BoxGeometry || THREE.CylinderGeometry;
+      for (let i = 0; i < 7; i++) {
+        const ang = ((i / 6) - 0.5) * Math.PI * 0.90;
+        const twig = new THREE.Group();
+        const stem = new THREE.Mesh(new BoxGeo(0.028, 1.12, 0.02), greenMat);
+        stem.position.y = 0.56;
+        const rim = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), goldMat);
+        rim.position.y = 1.14;
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 8), cyanMat);
+        eye.position.set(0, 1.14, 0.022);
+        twig.add(stem, rim, eye);
+        twig.rotation.z = -ang * mirrorSign;
+        tail.add(twig);
+      }
     }
-    grp.add(tail);
-    grp.userData = { tail, head };
+    bodyGrp.add(tail);
+    grp.userData = { tail, bodyGrp, headGrp, legL, legR };
     return grp;
   }
 
@@ -3187,30 +3188,60 @@ class SuperAttackManager {
     const emeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
     const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     const skyMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0x1e1b4b });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending });
 
-    const stem = new THREE.Mesh(new BoxGeo(0.88, 0.038, 0.032), stemMat);
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 8), emeraldMat);
-    blade.rotation.z = -Math.PI / 2;
-    blade.scale.set(1.0, 1.0, 0.22);
-    blade.position.set(0.22, 0, 0);
-    const goldEye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), goldMat);
-    goldEye.scale.set(1.35, 1.0, 0.28);
-    goldEye.position.set(0.20, 0, 0.02);
-    const blueEye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skyMat);
-    blueEye.scale.set(1.30, 0.95, 0.34);
-    blueEye.position.set(0.22, 0, 0.032);
-    const navyCore = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), coreMat);
-    navyCore.scale.set(1.2, 0.9, 0.40);
-    navyCore.position.set(0.24, 0, 0.042);
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glowMat);
-    halo.scale.set(1.5, 0.95, 0.4);
+    const feTex = this.getWeaponCutoutTexture('assets/textures/peacock_feather.png?v=1.0');
+    if (feTex && THREE.PlaneGeometry) {
+      const fPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.32, 0.88),
+        new THREE.MeshBasicMaterial({ map: feTex, transparent: true, alphaTest: 0.12, side: THREE.DoubleSide })
+      );
+      feather.add(fPlane);
+    } else {
+      const stem = new THREE.Mesh(new BoxGeo(0.88, 0.038, 0.032), stemMat);
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 8), emeraldMat);
+      blade.rotation.z = -Math.PI / 2;
+      blade.scale.set(1.0, 1.0, 0.22);
+      blade.position.set(0.22, 0, 0);
+      const goldEye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), goldMat);
+      goldEye.scale.set(1.35, 1.0, 0.28);
+      goldEye.position.set(0.20, 0, 0.02);
+      const blueEye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skyMat);
+      blueEye.scale.set(1.30, 0.95, 0.34);
+      blueEye.position.set(0.22, 0, 0.032);
+      feather.add(stem, blade, goldEye, blueEye);
+    }
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), glowMat);
+    halo.scale.set(1.15, 0.72, 0.25);
     halo.position.set(0.16, 0, 0);
-
-    feather.add(stem, blade, goldEye, blueEye, navyCore, halo);
+    feather.add(halo);
     if (feather.scale && typeof feather.scale.setScalar === 'function') feather.scale.setScalar(scale);
     return feather;
+  }
+
+  _animateDancingPeacock(peacock, t, sideSign) {
+    if (!peacock) return;
+    const danceStep = t * 7.8 + (sideSign < 0 ? 0 : Math.PI * 0.5);
+    const hop = Math.abs(Math.sin(danceStep)) * 0.22;
+    const { tail, bodyGrp, headGrp, legL, legR } = peacock.userData || {};
+    if (bodyGrp) {
+      bodyGrp.position.y = hop;
+      bodyGrp.rotation.z = Math.sin(danceStep * 0.5) * 0.14;
+    }
+    if (tail) {
+      tail.rotation.z = Math.sin(t * 6.5 + sideSign) * 0.18;
+      if (tail.scale && typeof tail.scale.set === 'function') {
+        tail.scale.set(1.0 + Math.sin(t * 22.0) * 0.06, 1.0 + Math.cos(t * 14.0) * 0.04, 1.0);
+      }
+    }
+    if (headGrp) {
+      headGrp.rotation.y = Math.sin(t * 5.2 + sideSign) * 0.36;
+      headGrp.rotation.x = Math.sin(t * 10.4) * 0.16;
+    }
+    if (legL && legR) {
+      legL.position.y = 0.22 + Math.max(0, Math.sin(danceStep)) * 0.20;
+      legR.position.y = 0.22 + Math.max(0, -Math.sin(danceStep)) * 0.20;
+    }
   }
 
   _fireMayurFeatherVolley(run, count = 4, speedBase = 17.5) {
@@ -3292,17 +3323,19 @@ class SuperAttackManager {
     }
 
     if (!run.released) {
-      const emergeT = Math.min(1, progress / 0.45);
+      const emergeT = Math.min(1, progress / 0.42);
       const easeEmerge = 1 - Math.pow(1 - emergeT, 2);
       if (peacockL) {
-        peacockL.position.set(-facing * 0.55 - easeEmerge * 1.15, 0.15 + easeEmerge * 0.65, -0.58);
-        if (peacockL.scale && peacockL.scale.setScalar) peacockL.scale.setScalar(0.25 + easeEmerge * 1.15);
-        peacockL.rotation.y = Math.sin(run.elapsed * 3.0) * 0.15;
+        peacockL.position.set(-facing * 0.45 - easeEmerge * 1.35, 0.25 + easeEmerge * 0.48, -0.68);
+        if (peacockL.scale && peacockL.scale.setScalar) peacockL.scale.setScalar(0.35 + easeEmerge * 1.15);
+        peacockL.rotation.y = Math.sin(run.elapsed * 3.4) * 0.22;
+        this._animateDancingPeacock(peacockL, run.elapsed, -1);
       }
       if (peacockR) {
-        peacockR.position.set(-facing * 0.55 + easeEmerge * 1.15, 0.15 + easeEmerge * 0.65, -0.58);
-        if (peacockR.scale && peacockR.scale.setScalar) peacockR.scale.setScalar(0.25 + easeEmerge * 1.15);
-        peacockR.rotation.y = -Math.sin(run.elapsed * 3.0) * 0.15;
+        peacockR.position.set(-facing * 0.45 + easeEmerge * 1.35, 0.25 + easeEmerge * 0.48, -0.68);
+        if (peacockR.scale && peacockR.scale.setScalar) peacockR.scale.setScalar(0.35 + easeEmerge * 1.15);
+        peacockR.rotation.y = -Math.sin(run.elapsed * 3.4) * 0.22;
+        this._animateDancingPeacock(peacockR, run.elapsed, 1);
       }
       if (run.elapsed >= 1.15 && !run.hybridTransformed) {
         run.hybridTransformed = true;
@@ -3328,11 +3361,16 @@ class SuperAttackManager {
     }
 
     const relT = Math.max(0, run.elapsed - run.sequence.charge);
-    if (peacockL && peacockL.scale && peacockL.scale.setScalar) {
-      peacockL.scale.setScalar(Math.max(0.05, 1.35 * (1 - relT * 0.45)));
+    const keepScale = Math.max(0.95, 1.48 - relT * 0.18);
+    if (peacockL) {
+      if (peacockL.scale && peacockL.scale.setScalar) peacockL.scale.setScalar(keepScale);
+      peacockL.rotation.y = Math.sin(run.elapsed * 3.8) * 0.25;
+      this._animateDancingPeacock(peacockL, run.elapsed, -1);
     }
-    if (peacockR && peacockR.scale && peacockR.scale.setScalar) {
-      peacockR.scale.setScalar(Math.max(0.05, 1.35 * (1 - relT * 0.45)));
+    if (peacockR) {
+      if (peacockR.scale && peacockR.scale.setScalar) peacockR.scale.setScalar(keepScale);
+      peacockR.rotation.y = -Math.sin(run.elapsed * 3.8) * 0.25;
+      this._animateDancingPeacock(peacockR, run.elapsed, 1);
     }
     if (!run.volley2Fired && relT >= 0.28) {
       run.volley2Fired = true;
