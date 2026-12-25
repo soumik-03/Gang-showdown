@@ -192,7 +192,13 @@ class GameApp3D {
     const koOverlay = document.getElementById('koOverlayText');
     if (koOverlay) koOverlay.classList.add('hidden');
 
-    // Reset fighters to battle positions with full HP
+    // Reset fighters to battle positions with full HP (always restore base character if Stage-2 partner swapped in)
+    if (this.p1Char && this.p1Char.isTagPartner && this.p1Char.parentCharacterId && typeof window.getCharacterById === 'function') {
+      this.p1Char = window.getCharacterById(this.p1Char.parentCharacterId);
+    }
+    if (this.p2Char && this.p2Char.isTagPartner && this.p2Char.parentCharacterId && typeof window.getCharacterById === 'function') {
+      this.p2Char = window.getCharacterById(this.p2Char.parentCharacterId);
+    }
     if (this.p1) this.p1.destroy();
     if (this.p2) this.p2.destroy();
 
@@ -573,7 +579,6 @@ class GameApp3D {
 
     if (loserIsP1) {
       this.p1 = kabirFighter;
-      this.p1Char = kabirFighter.config;
       this.p1LagHealth = 100;
       const nm = document.getElementById('hudP1Name');
       if (nm) nm.textContent = kabirFighter.name;
@@ -581,7 +586,6 @@ class GameApp3D {
       if (av && kabirFighter.config.avatar) av.style.backgroundImage = `url(${kabirFighter.config.avatar})`;
     } else {
       this.p2 = kabirFighter;
-      this.p2Char = kabirFighter.config;
       this.p2LagHealth = 100;
       const nm = document.getElementById('hudP2Name');
       if (nm) nm.textContent = kabirFighter.name;
