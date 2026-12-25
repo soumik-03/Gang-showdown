@@ -7,6 +7,10 @@ class SuperAttackManager {
     this.game = game;
     this.active = null;
     this.handlers = new Map(SuperAttackManager.registeredHandlers);
+    this._peacockGlbScene = null;
+    this._peacockGlbLoading = false;
+    this._peacockGlbWaiters = [];
+    this.preloadPeacockGlb();
     this.register('kamehameha', {
       start: run => this.createKamehamehaCharge(run),
       update: (run, delta, progress) => this.updateCharge(run, delta, progress),
@@ -3126,13 +3130,105 @@ class SuperAttackManager {
     }
   }
 
+  preloadPeacockGlb() {
+    if (this._peacockGlbScene || this._peacockGlbLoading) return;
+    if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
+    this._peacockGlbLoading = true;
+    const loader = new THREE.GLTFLoader();
+    const StdCtor = typeof THREE.MeshStandardMaterial === 'function' ? THREE.MeshStandardMaterial : THREE.MeshBasicMaterial;
+    const PhysCtor = typeof THREE.MeshPhysicalMaterial === 'function' ? THREE.MeshPhysicalMaterial : StdCtor;
+    const dbl = typeof THREE.DoubleSide !== 'undefined' ? THREE.DoubleSide : 2;
+    loader.load(
+      'assets/models/peacock.glb?v=1.0',
+      (gltf) => {
+        this._peacockGlbLoading = false;
+        if (!gltf || !gltf.scene) return;
+        if (typeof gltf.scene.traverse === 'function') {
+          gltf.scene.traverse((child) => {
+            if (!child.isMesh) return;
+            child.frustumCulled = false;
+            child.castShadow = true;
+            child.receiveShadow = true;
+            const src = child.material || {};
+            const isFanDome = (child.name || '').includes('Tail_Dome');
+            const maps = {};
+            if (src.map) {
+              if (typeof THREE.SRGBColorSpace !== 'undefined') src.map.colorSpace = THREE.SRGBColorSpace;
+              else if (typeof THREE.sRGBEncoding !== 'undefined') src.map.encoding = THREE.sRGBEncoding;
+              src.map.needsUpdate = true;
+              maps.map = src.map;
+            }
+            if (src.normalMap) {
+              if (typeof THREE.LinearSRGBColorSpace !== 'undefined') src.normalMap.colorSpace = THREE.LinearSRGBColorSpace;
+              else if (typeof THREE.LinearEncoding !== 'undefined') src.normalMap.encoding = THREE.LinearEncoding;
+              maps.normalMap = src.normalMap;
+            }
+            if (src.roughnessMap) {
+              if (typeof THREE.LinearSRGBColorSpace !== 'undefined') src.roughnessMap.colorSpace = THREE.LinearSRGBColorSpace;
+              else if (typeof THREE.LinearEncoding !== 'undefined') src.roughnessMap.encoding = THREE.LinearEncoding;
+              maps.roughnessMap = src.roughnessMap;
+            }
+            child.material = new PhysCtor({
+              color: 0xffffff,
+              roughness: isFanDome ? 0.56 : 0.42,
+              metalness: isFanDome ? 0.28 : 0.46,
+              clearcoat: isFanDome ? 0.30 : 0.62,
+              clearcoatRoughness: 0.16,
+              side: dbl,
+              ...(isFanDome ? { alphaTest: 0.14, transparent: false } : {}),
+              ...maps
+            });
+          });
+        }
+        this._peacockGlbScene = gltf.scene;
+        const waiters = this._peacockGlbWaiters || [];
+        this._peacockGlbWaiters = [];
+        waiters.forEach(w => this._bindPeacockGlbInstance(gltf.scene, w.grp, w.bodyGrp, w.mirrorSign));
+      },
+      undefined,
+      (err) => {
+        this._peacockGlbLoading = false;
+        this._peacockGlbWaiters = [];
+        if (typeof console !== 'undefined' && console.warn) console.warn('Peacock GLB load failed, using fallback:', err);
+      }
+    );
+  }
+
+  _bindPeacockGlbInstance(sceneRoot, grp, bodyGrp, mirrorSign) {
+    if (!sceneRoot || !grp) return;
+    const inst = typeof sceneRoot.clone === 'function' ? sceneRoot.clone(true) : sceneRoot;
+    const findNode = (target, name) => {
+      if (!target) return null;
+      if (typeof target.getObjectByName === 'function') return target.getObjectByName(name);
+      let found = null;
+      if (typeof target.traverse === 'function') target.traverse((c) => { if (!found && c.name === name) found = c; });
+      return found;
+    };
+    if (inst.scale && typeof inst.scale.set === 'function') inst.scale.set(1.38, 1.38, 1.38);
+    if (inst.rotation) inst.rotation.y = mirrorSign * -0.42;
+    if (bodyGrp) bodyGrp.visible = false;
+    grp.add(inst);
+    if (!grp.userData) grp.userData = {};
+    grp.userData.glbScene = inst;
+    grp.userData.glbNodes = {
+      body: findNode(inst, 'Peacock_Body'),
+      neck: findNode(inst, 'Peacock_Neck'),
+      head: findNode(inst, 'Peacock_Head'),
+      tail: findNode(inst, 'Peacock_Tail'),
+      wingL: findNode(inst, 'Peacock_Wing_L'),
+      wingR: findNode(inst, 'Peacock_Wing_R'),
+      legL: findNode(inst, 'Peacock_Leg_L'),
+      legR: findNode(inst, 'Peacock_Leg_R')
+    };
+  }
+
   buildPeacockActorMesh(mirrorSign = 1) {
     const grp = new THREE.Group();
     const greenMat = new THREE.MeshBasicMaterial({ color: 0x059669, transparent: true, opacity: 0.75 });
     const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75 });
     const cyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
 
-    // Articulated animation pivots around the real photo-textured dancing peacock (no flat cartoon body blobs)
+    // Articulated fallback pivots (hidden automatically as soon as 3D peacock.glb binds)
     const bodyGrp = new THREE.Group();
     const headGrp = new THREE.Group();
     headGrp.position.set(0.15 * mirrorSign, 1.65, 0.04);
@@ -3177,7 +3273,15 @@ class SuperAttackManager {
       }
     }
     bodyGrp.add(tail);
-    grp.userData = { tail, bodyGrp, headGrp, legL, legR };
+    grp.userData = { tail, bodyGrp, headGrp, legL, legR, glbScene: null, glbNodes: null };
+
+    if (this._peacockGlbScene) {
+      this._bindPeacockGlbInstance(this._peacockGlbScene, grp, bodyGrp, mirrorSign);
+    } else if (typeof THREE !== 'undefined' && typeof THREE.GLTFLoader === 'function') {
+      if (!this._peacockGlbWaiters) this._peacockGlbWaiters = [];
+      this._peacockGlbWaiters.push({ grp, bodyGrp, mirrorSign });
+      this.preloadPeacockGlb();
+    }
     return grp;
   }
 
@@ -3222,8 +3326,8 @@ class SuperAttackManager {
   _animateDancingPeacock(peacock, t, sideSign) {
     if (!peacock) return;
     const danceStep = t * 7.8 + (sideSign < 0 ? 0 : Math.PI * 0.5);
-    const hop = Math.abs(Math.sin(danceStep)) * 0.22;
-    const { tail, bodyGrp, headGrp, legL, legR } = peacock.userData || {};
+    const hop = Math.abs(Math.sin(danceStep)) * 0.18;
+    const { tail, bodyGrp, headGrp, legL, legR, glbNodes } = peacock.userData || {};
     if (bodyGrp) {
       bodyGrp.position.y = hop;
       bodyGrp.rotation.z = Math.sin(danceStep * 0.5) * 0.14;
@@ -3241,6 +3345,38 @@ class SuperAttackManager {
     if (legL && legR) {
       legL.position.y = 0.22 + Math.max(0, Math.sin(danceStep)) * 0.20;
       legR.position.y = 0.22 + Math.max(0, -Math.sin(danceStep)) * 0.20;
+    }
+    if (glbNodes) {
+      if (glbNodes.body) {
+        glbNodes.body.position.y = 0.60 + hop * 0.55;
+        glbNodes.body.rotation.z = Math.sin(danceStep * 0.5) * 0.12;
+        glbNodes.body.rotation.y = Math.sin(t * 4.4 + sideSign) * 0.16;
+      }
+      if (glbNodes.neck) {
+        glbNodes.neck.rotation.x = Math.sin(t * 8.4) * 0.18;
+        glbNodes.neck.rotation.z = Math.sin(danceStep * 0.5) * 0.08;
+      }
+      if (glbNodes.head) {
+        glbNodes.head.rotation.y = Math.sin(t * 5.2 + sideSign) * 0.34;
+        glbNodes.head.rotation.x = -Math.sin(t * 8.4) * 0.12;
+      }
+      if (glbNodes.wingL) glbNodes.wingL.rotation.z = -0.32 - Math.abs(Math.sin(t * 11.2)) * 0.44;
+      if (glbNodes.wingR) glbNodes.wingR.rotation.z = 0.32 + Math.abs(Math.sin(t * 11.2)) * 0.44;
+      if (glbNodes.tail) {
+        glbNodes.tail.rotation.z = Math.sin(t * 7.2 + sideSign) * 0.18;
+        glbNodes.tail.rotation.x = -0.10 + Math.sin(t * 16.0) * 0.07;
+        if (glbNodes.tail.scale && typeof glbNodes.tail.scale.set === 'function') {
+          glbNodes.tail.scale.set(1.0 + Math.sin(t * 24.0) * 0.05, 1.0 + Math.cos(t * 14.0) * 0.04, 1.0);
+        }
+      }
+      if (glbNodes.legL) {
+        glbNodes.legL.position.y = 0.52 + Math.max(0, Math.sin(danceStep)) * 0.15;
+        glbNodes.legL.rotation.x = Math.max(0, Math.sin(danceStep)) * 0.42;
+      }
+      if (glbNodes.legR) {
+        glbNodes.legR.position.y = 0.52 + Math.max(0, -Math.sin(danceStep)) * 0.15;
+        glbNodes.legR.rotation.x = Math.max(0, -Math.sin(danceStep)) * 0.42;
+      }
     }
   }
 
@@ -3326,14 +3462,14 @@ class SuperAttackManager {
       const emergeT = Math.min(1, progress / 0.42);
       const easeEmerge = 1 - Math.pow(1 - emergeT, 2);
       if (peacockL) {
-        peacockL.position.set(-facing * 0.45 - easeEmerge * 1.35, 0.25 + easeEmerge * 0.48, -0.68);
-        if (peacockL.scale && peacockL.scale.setScalar) peacockL.scale.setScalar(0.35 + easeEmerge * 1.15);
+        peacockL.position.set(-facing * 0.45 - easeEmerge * 1.45, 0.04 + easeEmerge * 0.06, -0.78);
+        if (peacockL.scale && peacockL.scale.setScalar) peacockL.scale.setScalar(0.35 + easeEmerge * 1.08);
         peacockL.rotation.y = Math.sin(run.elapsed * 3.4) * 0.22;
         this._animateDancingPeacock(peacockL, run.elapsed, -1);
       }
       if (peacockR) {
-        peacockR.position.set(-facing * 0.45 + easeEmerge * 1.35, 0.25 + easeEmerge * 0.48, -0.68);
-        if (peacockR.scale && peacockR.scale.setScalar) peacockR.scale.setScalar(0.35 + easeEmerge * 1.15);
+        peacockR.position.set(-facing * 0.45 + easeEmerge * 1.45, 0.04 + easeEmerge * 0.06, -0.78);
+        if (peacockR.scale && peacockR.scale.setScalar) peacockR.scale.setScalar(0.35 + easeEmerge * 1.08);
         peacockR.rotation.y = -Math.sin(run.elapsed * 3.4) * 0.22;
         this._animateDancingPeacock(peacockR, run.elapsed, 1);
       }
