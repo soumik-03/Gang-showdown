@@ -818,6 +818,19 @@ function step(actor, opponent, count, delta = 0.05) {
     assert.ok(peacockJson.nodes.some(n => n.name === nName), `peacock.glb must expose articulated node ${nName}`);
   });
 
+  const fuzanAvatarJson = parseGlbJson('assets/models/fuzan_avatar.glb');
+  const fuzanAvatarTris = fuzanAvatarJson.meshes.reduce((acc, m) => acc + (fuzanAvatarJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(fuzanAvatarTris >= 7500 && fuzanAvatarTris <= 14000, `expected ~9.0k triangles in fuzan_avatar.glb, got ${fuzanAvatarTris}`);
+  assert.equal(fuzanAvatarJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in fuzan_avatar.glb');
+  assert.equal(fuzanAvatarJson.images.length, 6, 'expected 6 embedded 2K PBR images in fuzan_avatar.glb');
+  assert.ok(fuzanAvatarJson.meshes.some(m => m.name === 'Navi_Spear'), 'fuzan_avatar.glb must export Navi_Spear weapon mesh');
+  fuzanAvatarJson.nodes.forEach((n, ni) => {
+    if (Array.isArray(n.children)) {
+      assert.equal(n.children.includes(ni), false, `fuzan_avatar.glb node ${n.name} (${ni}) must not include itself in children`);
+    }
+  });
+  assert.ok(fs.existsSync(path.join(root, 'assets/audio/mala_peacock.mp3')), 'assets/audio/mala_peacock.mp3 must exist for Mala Ult cry');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
       const targetJson = p.includes('activa') ? activaJson : (p.includes('mala') ? malaJson : (p.includes('kabir') ? kabirJson : (p.includes('raph') ? raphJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson)))))))));
@@ -1671,6 +1684,30 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.ok(firstFeather && firstFeather.damage === 18 && firstFeather.reaction === 'mayur_feather_slice', 'Thrown peacock feathers must deal sharp slice damage & reaction');
   manager.update(0.35); // +0.35s into flight -> fires second feather volley!
   assert.ok(manager.active.volley2Fired === true && malaScene.projectiles3D.length >= projBeforeUlt + 9, 'Mala must fire second sharp feather volley during barrage');
+  manager.finish(false);
+}
+
+// Verify Fuzan Avatar Stage 2 (Na'vi Warrior + Eywa Pandora Spear Storm Ultimate)
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const avatarCfg = {
+    id: 'fuzan_avatar',
+    name: 'FUZAN AVATAR',
+    superMove: { type: 'navi_eywa_spear', name: 'EYWA PANDORA SPEAR STORM!!', auraColor: '#00e5ff', damage: 20, blockDamage: 5, range: 16.5, reaction: 'navi_spear_impale', cinematic: { charge: 1.45, flight: 1.55, recovery: 0.75 } }
+  };
+  const fuzanAv = new Fighter(scene, avatarCfg, -3.5, true);
+  const opp = fighter(3.5, false);
+  fuzanAv.superMeter = 100;
+  const p0 = scene.projectiles3D.length;
+  assert.equal(manager.start(fuzanAv, opp), true, 'Fuzan Avatar navi_eywa_spear ultimate must start');
+  assert.ok(manager.active.effect.userData.eywaRing && manager.active.effect.userData.spores.length === 14, 'Eywa spores & ring must spawn on charge');
+  manager.update(1.55); // crosses 1.45s release -> fires 4 glowing Pandora spears!
+  assert.ok(scene.projectiles3D.length >= p0 + 4, 'Eywa release must hurl 4 Pandora Stone Spears');
+  const firstSpear = scene.projectiles3D.slice(p0).find(p => p.isEywaSpear);
+  assert.ok(firstSpear && firstSpear.damage === 20 && firstSpear.reaction === 'navi_spear_impale', 'Pandora spears must deal navi_spear_impale reaction & 20 damage');
+  manager.update(0.35);
+  assert.ok(manager.active.volley2Fired === true && scene.projectiles3D.length >= p0 + 7, 'Eywa spear barrage must fire second volley');
   manager.finish(false);
 }
 

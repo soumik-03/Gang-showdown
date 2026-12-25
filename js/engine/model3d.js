@@ -58,7 +58,7 @@ class HumanoidFighter3D {
 
     const usesCustomGlb = Boolean(
       this.config && this.config.modelPath &&
-      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir', 'mala'].includes(this.charId)
+      ['goku', 'itachi', 'candymal', 'fuzan', 'fuzan_avatar', 'ubham', 'shilion', 'raph', 'kabir', 'mala'].includes(this.charId)
     );
 
     if (usesCustomGlb) {
@@ -219,7 +219,7 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('skin')) {
-      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir', 'mala'].includes(this.charId) || label.includes('brahmin');
+      const isMatteHuman = ['candymal', 'fuzan', 'fuzan_avatar', 'ubham', 'shilion', 'raph', 'kabir', 'mala'].includes(this.charId) || label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
         roughness: isMatteHuman ? 0.78 : 0.45,
@@ -475,6 +475,7 @@ class HumanoidFighter3D {
     else if (this.charId === 'itachi') auraColor = 0x682941;
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
+    else if (this.charId === 'fuzan_avatar') auraColor = 0x00e5ff;
     else if (['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId)) auraColor = 0xfff0dd;
 
     const auraIntensity = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId) ? 0.45 : 1.2;
@@ -1208,7 +1209,7 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph' || this.charId === 'kabir' || this.charId === 'mala') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'fuzan_avatar' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph' || this.charId === 'kabir' || this.charId === 'mala') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
         this.attachFettaHeadVFX();
@@ -4022,6 +4023,17 @@ class HumanoidFighter3D {
         leftHandMode = 'relax'; rightHandMode = 'seal';
         if (this.auraLight) this.auraLight.intensity = 2.4;
         lerpSpeed = 0.48;
+      } else if (this.charId === 'fuzan_avatar') {
+        const pulse = Math.sin(t * 7.0);
+        pelvisY = 1.44;
+        torsoRot.y = isFwdLeadL ? 0.34 : -0.34;
+        headRot.y = isFwdLeadL ? -0.26 : 0.26; headRot.x = -0.04;
+        rShoulder.x = -1.42 + pulse * 0.08; rShoulder.z = 0.24; rElbow.x = -0.58;
+        lShoulder.x = -0.62; lShoulder.z = -0.34; lElbow.x = -1.25;
+        lHip.x = -0.32; lKnee.x = 0.46; rHip.x = 0.28; rKnee.x = 0.38;
+        leftHandMode = 'open'; rightHandMode = 'grip';
+        if (this.auraLight) this.auraLight.intensity = 2.8;
+        lerpSpeed = 0.48;
       } else if (this.charId === 'mala') {
         // Mala the Mayur King: Hilarious proud peacock wing-flap strut + neck-bob squawk!
         const flap = Math.sin(t * 15.0);
@@ -4694,6 +4706,29 @@ class HumanoidFighter3D {
       if (this.auraLight) this.auraLight.intensity = 3.2;
       lerpSpeed = 0.34;
     }
+    else if (state === 'fuzan_defeat_slump') {
+      const sigh = Math.sin(this.animTime * 3.2) * 0.04;
+      pelvisY = 1.24 + sigh * 0.2;
+      torsoRot.x = 0.42 + sigh;
+      headRot.x = 0.38;
+      lShoulder.x = -0.55; rShoulder.x = -0.55;
+      lElbow.x = -0.82; rElbow.x = -0.82;
+      lHip.x = -0.65; rHip.x = 0.18; lKnee.x = 1.25; rKnee.x = 0.85;
+      lerpSpeed = 0.28;
+    }
+    else if (state === 'fuzan_avatar_awaken') {
+      const surge = Math.sin(this.animTime * 7.5);
+      pelvisY = 1.48;
+      mPos.y = Math.max(0, Math.sin(Math.min(1, actionTime / 1.4) * Math.PI * 0.5) * 0.14);
+      torsoRot.x = -0.14; torsoRot.y = -facing * 0.24;
+      headRot.x = -0.18; headRot.y = facing * 0.18;
+      rShoulder.x = -2.28 + surge * 0.08; rShoulder.z = 0.18; rElbow.x = -0.22;
+      lShoulder.x = -0.68; lShoulder.z = -0.45; lElbow.x = -0.92;
+      lHip.x = -0.34; rHip.x = 0.28; lKnee.x = 0.48; rKnee.x = 0.34;
+      leftHandMode = 'open'; rightHandMode = 'grip';
+      if (this.auraLight) this.auraLight.intensity = 3.4;
+      lerpSpeed = 0.38;
+    }
     else if (state === 'fetta_goo') {
       const struggle = Math.sin(this.animTime * 15.0);
       pelvisY = 1.38 + Math.abs(struggle) * 0.03;
@@ -4766,6 +4801,17 @@ class HumanoidFighter3D {
           if (motion && motion.ubhamPhotoFlash && this.auraLight) this.auraLight.intensity = 6.2;
           lerpSpeed = 0.42;
         }
+      } else if (this.charId === 'fuzan_avatar') {
+        const pulse = Math.sin(this.animTime * 8.0);
+        pelvisY = 1.44 + Math.max(0, pulse) * 0.04;
+        torsoRot.x = -0.10; torsoRot.y = -facing * 0.24;
+        headRot.x = -0.22; headRot.y = facing * 0.16;
+        rShoulder.x = -2.35 + pulse * 0.10; rShoulder.z = 0.20; rElbow.x = -0.20;
+        lShoulder.x = -0.55; lShoulder.z = -0.45; lElbow.x = -1.15;
+        lHip.x = -0.32; lKnee.x = 0.46; rHip.x = 0.28; rKnee.x = 0.36;
+        leftHandMode = 'open'; rightHandMode = 'grip';
+        if (this.auraLight) this.auraLight.intensity = 3.2;
+        lerpSpeed = 0.48;
       } else if (this.charId === 'mala') {
         // Hilarious Mayur Rain Dance! Flaring arms wide like fluttering tail feathers while prancing & bobbing!
         const prance = Math.sin(this.animTime * 11.5);
@@ -5043,6 +5089,16 @@ class HumanoidFighter3D {
         lHip.x = -0.32; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.36;
         leftHandMode = 'open'; rightHandMode = throwWind > 0.45 ? 'open' : 'fist';
         lerpSpeed = 0.72;
+      } else if (superType === 'navi_eywa_spear') {
+        const riseT = Math.min(1, actionTime / 1.1);
+        const spin = Math.sin(this.animTime * 10.0);
+        pelvisY = 1.46; mPos.y = riseT * 0.58 + spin * 0.04;
+        torsoRot.x = -0.18; headRot.x = -0.24;
+        rShoulder.x = -2.35; rShoulder.z = 0.28 + spin * 0.18; rElbow.x = -0.28;
+        lShoulder.x = -1.25; lShoulder.z = -0.58; lElbow.x = -0.45;
+        lHip.x = -0.36; lKnee.x = 0.62; rHip.x = 0.20; rKnee.x = 0.28;
+        leftHandMode = 'open'; rightHandMode = 'grip';
+        lerpSpeed = 0.72;
       } else if (superType === 'mayur_hybrid') {
         const transformed = actionTime >= 1.15;
         const flap = Math.sin(this.animTime * 12.0);
@@ -5214,6 +5270,16 @@ class HumanoidFighter3D {
         lHip.x = -0.30; lKnee.x = 0.44; rHip.x = 0.24; rKnee.x = 0.34;
         leftHandMode = 'fist'; rightHandMode = 'open';
         lerpSpeed = 0.68;
+      } else if (superType === 'navi_eywa_spear') {
+        const thrust = Math.sin(Math.min(1, actionTime * 4.0) * Math.PI);
+        pelvisY = 1.44; mPos.y = 0.16; mPos.x = facing * thrust * 0.42;
+        torsoRot.x = 0.26; torsoRot.y = -facing * 0.42;
+        headRot.x = -0.06;
+        rShoulder.x = -1.55 - thrust * 0.45; rShoulder.z = 0.14; rElbow.x = -0.16;
+        lShoulder.x = -0.68; lShoulder.z = -0.48; lElbow.x = -1.15;
+        lHip.x = -0.44; rHip.x = 0.36; lKnee.x = 0.58; rKnee.x = 0.34;
+        leftHandMode = 'open'; rightHandMode = 'grip';
+        lerpSpeed = 0.84;
       } else if (superType === 'mayur_hybrid') {
         const throwCycle = Math.sin(this.animTime * 22.0);
         pelvisY = 1.44; mPos.y = 0.22;

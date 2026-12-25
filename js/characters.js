@@ -400,6 +400,39 @@ window.TAG_PARTNERS = {
       impactLabel: "DIL SE NUKE HO GAYA!! ❤️☢️💥",
       cinematic: { charge: 1.55, flight: 2.85, recovery: 0.85, zoom: 1.15 }
     }
+  },
+  fuzan_avatar: {
+    id: "fuzan_avatar",
+    name: "FUZAN AVATAR",
+    nickname: "Pandora Na'vi Warrior",
+    isTagPartner: true,
+    parentCharacterId: "fuzan",
+    tagline: "Tall cerulean Na'vi Avatar form of Fuzan wielding a chiseled Pandora stone spear, bioluminescent stripes & Eywa spear barrage!",
+    avatar: "assets/avatars/fuzan_avatar.svg?v=1.0",
+    modelPath: "assets/models/fuzan_avatar.glb?v=1.1",
+    themeColor: "#00d4ff",
+    combat: { speed: 6.1, jumpForce: 10.6 },
+    body: { type: "fuzan_avatar", primary: "#0ea5e9", secondary: "#0f766e", hat: "#7c2d12", glow: "#38bdf8" },
+    quotes: {
+      intro: "I SEE YOU!! PANDORA AVATAR AWAKENED!! 🔵🔱",
+      super: "EYWA GUIDES MY SPEAR!! PANDORA STORM!! 🔵🌿🔱",
+      win: "Oel ngati kameie... Pandora stands undefeated! 🔵🌿",
+      roast: "Thought defeating Fuzan ended it? Meet the Avatar!"
+    },
+    superMove: {
+      id: "navi_eywa_spear",
+      name: "EYWA PANDORA SPEAR STORM!!",
+      shout: "I SEE YOU!! EYWA PANDORA SPEAR BARRAGE!! 🔵🔱💥",
+      type: "navi_eywa_spear",
+      category: "eywa_spear",
+      auraColor: "#00e5ff",
+      damage: 20,
+      blockDamage: 5,
+      range: 16.5,
+      reaction: "navi_spear_impale",
+      impactLabel: "PANDORA SPEAR IMPALE!! 🔵🔱",
+      cinematic: { charge: 1.45, flight: 1.55, recovery: 0.75, zoom: 1.16 }
+    }
   }
 };
 

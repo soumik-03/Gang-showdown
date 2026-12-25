@@ -38,6 +38,7 @@ class GameApp3D {
     this.winner = null;
     this.loser = null;
     this.raphStage2Used = { p1: false, p2: false };
+    this.fuzanStage2Used = { p1: false, p2: false };
     this.tagStage = null;
     this.stateTimer = 0;
     this.hitStopTimer = 0;
@@ -169,9 +170,13 @@ class GameApp3D {
       if (this.tagStage.kabirFighter && this.tagStage.kabirFighter !== this.p1 && this.tagStage.kabirFighter !== this.p2) {
         this.tagStage.kabirFighter.destroy();
       }
+      if (this.tagStage.avatarFighter && this.tagStage.avatarFighter !== this.p1 && this.tagStage.avatarFighter !== this.p2) {
+        this.tagStage.avatarFighter.destroy();
+      }
       this.tagStage = null;
     }
     this.raphStage2Used = { p1: false, p2: false };
+    this.fuzanStage2Used = { p1: false, p2: false };
     this.scene3D.clearStatusEffects();
     if (window.soundEngine && typeof window.soundEngine.stopKabirEntryBGM === 'function') {
       window.soundEngine.stopKabirEntryBGM();
@@ -254,6 +259,14 @@ class GameApp3D {
       if (!this.raphStage2Used[slot]) {
         this.raphStage2Used[slot] = true;
         this.startRaphStage2TagIn(loser, loser === this.p1);
+        return;
+      }
+    }
+    if (loser && loser.config && loser.config.id === 'fuzan') {
+      const slot = loser === this.p1 ? 'p1' : 'p2';
+      if (!this.fuzanStage2Used[slot]) {
+        this.fuzanStage2Used[slot] = true;
+        this.startFuzanStage2TagIn(loser, loser === this.p1);
         return;
       }
     }
@@ -613,6 +626,196 @@ class GameApp3D {
     }
   }
 
+  startFuzanStage2TagIn(defeatedFuzan, loserIsP1) {
+    const survivor = loserIsP1 ? this.p2 : this.p1;
+    const avatarCfg = typeof window.getCharacterById === 'function' ? window.getCharacterById('fuzan_avatar') : null;
+    if (!avatarCfg) {
+      this.state = 'KO';
+      return;
+    }
+    defeatedFuzan.isDead = false;
+    defeatedFuzan.health = 0;
+    defeatedFuzan.vel.x = 0;
+    defeatedFuzan.vel.y = 0;
+    defeatedFuzan.pos.y = 0;
+    defeatedFuzan.isGrounded = true;
+    defeatedFuzan.state = 'fuzan_defeat_slump';
+    defeatedFuzan.stateTimer = 999;
+    defeatedFuzan.actionTime = 0;
+    defeatedFuzan.facing = loserIsP1 ? 1 : -1;
+    defeatedFuzan.sayBubble("Wait... EYWA IS CALLING MY AVATAR FORM!! 🔵🌿", 2.1);
+
+    if (survivor) {
+      survivor.vel.x = 0;
+      survivor.vel.y = 0;
+      survivor.state = 'idle';
+      survivor.pos.x = loserIsP1 ? Math.max(3.8, survivor.pos.x) : Math.min(-3.8, survivor.pos.x);
+      survivor.facing = loserIsP1 ? -1 : 1;
+    }
+
+    const avatarFighter = new Fighter3D(this.scene3D, avatarCfg, defeatedFuzan.pos.x, loserIsP1);
+    avatarFighter.facing = survivor ? (survivor.pos.x >= defeatedFuzan.pos.x ? 1 : -1) : (loserIsP1 ? 1 : -1);
+    avatarFighter.state = 'fuzan_avatar_awaken';
+    avatarFighter.superMeter = 70;
+    if (avatarFighter.model && avatarFighter.model.root) avatarFighter.model.root.visible = false;
+
+    const koText = document.getElementById('koOverlayText');
+    if (koText) {
+      koText.textContent = "STAGE 2: PANDORA AWAKENS!! 🔵🌿";
+      koText.classList.remove('hidden');
+    }
+    const comboEl = document.getElementById('hudCombo');
+    if (comboEl) comboEl.classList.add('hidden');
+    if (window.soundEngine && typeof window.soundEngine.playAvatarAwaken === 'function') {
+      window.soundEngine.playAvatarAwaken();
+    }
+
+    this.state = 'STAGE2_TAG';
+    this.tagStage = {
+      mode: 'fuzan_avatar',
+      defeatedFuzan,
+      survivor,
+      avatarFighter,
+      loserIsP1,
+      awakened: false,
+      elapsed: 0,
+      cinemaDuration: 6.2,
+      beats: {}
+    };
+  }
+
+  updateFuzanStage2Tag(delta) {
+    const ts = this.tagStage;
+    if (!ts) return;
+    ts.elapsed += delta;
+    const { defeatedFuzan, survivor, avatarFighter, loserIsP1, beats } = ts;
+    const dir = loserIsP1 ? 1 : -1;
+    const el = ts.elapsed;
+
+    if (!beats.hideIntroText && el >= 1.65) {
+      beats.hideIntroText = true;
+      const koText = document.getElementById('koOverlayText');
+      if (koText) koText.classList.add('hidden');
+    }
+    if (survivor) {
+      survivor.state = 'idle';
+      survivor.vel.x = 0;
+      survivor.update(avatarFighter, delta);
+    }
+
+    if (el < 2.2) {
+      defeatedFuzan.state = 'fuzan_defeat_slump';
+      defeatedFuzan.update(survivor || avatarFighter, delta);
+      if (this.scene3D && Math.random() < delta * 18) {
+        this.scene3D.spawn3DHitSparks(new THREE.Vector3(defeatedFuzan.pos.x + (Math.random() - 0.5) * 1.4, 0.8 + Math.random() * 1.8, 0.25), 0x00e5ff, 3);
+      }
+    } else if (el < ts.cinemaDuration) {
+      if (!ts.awakened) {
+        ts.awakened = true;
+        if (defeatedFuzan.model && defeatedFuzan.model.root) defeatedFuzan.model.root.visible = false;
+        if (avatarFighter.model && avatarFighter.model.root) avatarFighter.model.root.visible = true;
+        avatarFighter.pos.x = defeatedFuzan.pos.x;
+        avatarFighter.state = 'fuzan_avatar_awaken';
+        avatarFighter.actionTime = 0;
+        avatarFighter.sayBubble("I SEE YOU!! PANDORA AVATAR AWAKENED!! 🔵🔱", 2.8);
+        if (survivor) survivor.sayBubble("HE BECAME A BLUE NA'VI GIANT?! 😱🔵", 2.2);
+        if (this.scene3D) {
+          this.scene3D.spawnImpactFlash(new THREE.Vector3(avatarFighter.pos.x, 1.8, 0.2), 0x00e5ff, "NA'VI AWAKENING!! 🔵🌿");
+          this.scene3D.spawn3DHitSparks(new THREE.Vector3(avatarFighter.pos.x, 1.6, 0.2), 0x38bdf8, 36);
+          this.scene3D.triggerShake(0.65);
+        }
+        if (window.soundEngine && typeof window.soundEngine.playAvatarAwaken === 'function') {
+          window.soundEngine.playAvatarAwaken();
+        }
+      }
+      if (!beats.bannerReady && el >= 4.4) {
+        beats.bannerReady = true;
+        const koText = document.getElementById('koOverlayText');
+        if (koText) {
+          koText.textContent = "STAGE 2: FUZAN AVATAR!! 🔵🔱";
+          koText.classList.remove('hidden');
+        }
+      }
+      avatarFighter.state = 'fuzan_avatar_awaken';
+      avatarFighter.update(survivor, delta);
+      if (this.scene3D && Math.random() < delta * 14) {
+        this.scene3D.spawn3DHitSparks(new THREE.Vector3(avatarFighter.pos.x + (Math.random() - 0.5) * 1.8, 0.5 + Math.random() * 2.4, 0.2), 0x22d3ee, 2);
+      }
+    } else {
+      this.completeFuzanStage2TagIn();
+      return;
+    }
+
+    this.scene3D.updateProjectiles([avatarFighter, survivor || defeatedFuzan], delta);
+    this.scene3D.updateStatusEffects([avatarFighter, survivor || defeatedFuzan], delta);
+    this.scene3D.updateCamera(
+      avatarFighter.pos,
+      survivor ? survivor.pos : defeatedFuzan.pos,
+      {
+        stage2Cinema: true,
+        act: ts.awakened ? 4 : 1,
+        elapsed: el,
+        raphPos: defeatedFuzan.pos,
+        kabirPos: avatarFighter.pos,
+        oppPos: survivor ? survivor.pos : null,
+        kabirFacing: dir
+      },
+      delta
+    );
+    this.updateHUD();
+    this.updateSpeechBubbles();
+  }
+
+  completeFuzanStage2TagIn() {
+    const ts = this.tagStage;
+    if (!ts) return;
+    const { defeatedFuzan, survivor, avatarFighter, loserIsP1 } = ts;
+    if (defeatedFuzan && typeof defeatedFuzan.destroy === 'function') {
+      defeatedFuzan.destroy();
+    }
+    avatarFighter.state = 'idle';
+    avatarFighter.stateTimer = 0;
+    avatarFighter.actionTime = 0;
+    avatarFighter.health = avatarFighter.maxHealth;
+    avatarFighter.vel.x = 0;
+    if (avatarFighter.model && avatarFighter.model.root) avatarFighter.model.root.visible = true;
+    if (survivor && survivor.pos) avatarFighter.facing = survivor.pos.x >= avatarFighter.pos.x ? 1 : -1;
+
+    if (loserIsP1) {
+      this.p1 = avatarFighter;
+      this.p1LagHealth = 100;
+      const nm = document.getElementById('hudP1Name');
+      if (nm) nm.textContent = avatarFighter.name;
+      const av = document.getElementById('hudP1Avatar');
+      if (av && avatarFighter.config.avatar) av.style.backgroundImage = `url(${avatarFighter.config.avatar})`;
+    } else {
+      this.p2 = avatarFighter;
+      this.p2LagHealth = 100;
+      const nm = document.getElementById('hudP2Name');
+      if (nm) nm.textContent = avatarFighter.name;
+      const av = document.getElementById('hudP2Avatar');
+      if (av && avatarFighter.config.avatar) av.style.backgroundImage = `url(${avatarFighter.config.avatar})`;
+    }
+    if (this.ai) {
+      if (loserIsP1) this.ai.opponent = avatarFighter;
+      else this.ai.fighter = avatarFighter;
+    }
+
+    this.matchTime = Math.max(this.matchTime, 45);
+    const koText = document.getElementById('koOverlayText');
+    if (koText) {
+      koText.textContent = "STAGE 2: FIGHT!! 🔵🔱";
+      koText.classList.remove('hidden');
+      setTimeout(() => { if (koText) koText.classList.add('hidden'); }, 950);
+    }
+    this.tagStage = null;
+    this.state = 'FIGHT';
+    if (window.soundEngine) {
+      window.soundEngine.playKOBell();
+      window.soundEngine.startBGM();
+    }
+  }
+
   togglePause() {
     if (this.state === 'INTRO') {
       this.introTimer -= delta;
@@ -693,8 +896,8 @@ class GameApp3D {
     const bubble1 = document.getElementById('speechBubbleP1');
     const bubble2 = document.getElementById('speechBubbleP2');
     const ts = this.state === 'STAGE2_TAG' ? this.tagStage : null;
-    const f1 = ts ? ts.defeatedRaph : this.p1;
-    const f2 = ts ? ts.kabirFighter : this.p2;
+    const f1 = ts ? (ts.mode === 'fuzan_avatar' ? (ts.awakened ? ts.avatarFighter : ts.defeatedFuzan) : ts.defeatedRaph) : this.p1;
+    const f2 = ts ? (ts.mode === 'fuzan_avatar' ? ts.survivor : ts.kabirFighter) : this.p2;
 
     const bubbleHeight = ts ? 2.68 : 3.2;
 
@@ -944,7 +1147,11 @@ class GameApp3D {
       this.updateSpeechBubbles();
       this.updateCombo();
     } else if (this.state === 'STAGE2_TAG') {
-      this.updateRaphStage2Tag(delta);
+      if (this.tagStage && this.tagStage.mode === 'fuzan_avatar') {
+        this.updateFuzanStage2Tag(delta);
+      } else {
+        this.updateRaphStage2Tag(delta);
+      }
     } else if (this.state === 'KO') {
       this.stateTimer -= delta;
       if (this.p1 && this.p2) {

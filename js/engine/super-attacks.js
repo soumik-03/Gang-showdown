@@ -139,6 +139,14 @@ class SuperAttackManager {
         this.dispose(run.effect);
       }
     });
+    this.register('navi_eywa_spear', {
+      start: run => this.createEywaSpearCharge(run),
+      update: (run, delta, progress) => this.updateEywaSpear(run, delta, progress),
+      release: run => this.releaseEywaSpear(run),
+      cleanup: run => {
+        this.dispose(run.effect);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -3419,6 +3427,10 @@ class SuperAttackManager {
     if (owner && typeof owner.sayBubble === 'function') {
       owner.sayBubble("AAJA MERE DO MAYUR!! 🦚✨", 1.25);
     }
+    if (!run.peacockSoundPlayed && typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playMayurCall === 'function') {
+      run.peacockSoundPlayed = true;
+      window.soundEngine.playMayurCall();
+    }
     run.hybridTransformed = false;
     run.volley2Fired = false;
 
@@ -3514,6 +3526,139 @@ class SuperAttackManager {
       run.volley2Fired = true;
       this._fireMayurFeatherVolley(run, 4, 20.5);
     }
+  }
+
+  buildPandoraSpearProjectileMesh() {
+    const grp = new THREE.Group();
+    const BoxGeo = THREE.BoxGeometry || THREE.CylinderGeometry;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 1.55, 8), new THREE.MeshBasicMaterial({ color: 0x6b4423 }));
+    shaft.rotation.z = -Math.PI * 0.5;
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.20, 8), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+    collar.rotation.z = -Math.PI * 0.5;
+    collar.position.x = 0.68;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.62, 6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    blade.rotation.z = -Math.PI * 0.5;
+    blade.scale.set(1.0, 1.0, 0.35);
+    blade.position.x = 1.02;
+    const glow = new THREE.Mesh(
+      new BoxGeo(1.95, 0.16, 0.16),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending })
+    );
+    glow.position.x = 0.35;
+    grp.add(shaft, collar, blade, glow);
+    return grp;
+  }
+
+  _fireEywaSpearVolley(run, count = 4, speedBase = 21.0) {
+    const owner = run.owner;
+    if (!owner || !owner.pos || !this.game || !this.game.scene3D || !this.game.scene3D.scene) return;
+    const facing = owner.facing || 1;
+    const move = run.definition || {};
+    for (let i = 0; i < count; i++) {
+      const sMesh = this.buildPandoraSpearProjectileMesh();
+      const spreadY = ((i / Math.max(1, count - 1)) - 0.5) * 1.15;
+      const startY = (owner.pos.y || 0) + 1.65 + spreadY * 0.45;
+      const startX = owner.pos.x + facing * 0.85;
+      sMesh.position.set(startX, startY, (i % 2 === 0 ? 0.18 : -0.18));
+      if (sMesh.scale && typeof sMesh.scale.set === 'function') sMesh.scale.set(facing * 1.15, 1.15, 1.15);
+      this.game.scene3D.scene.add(sMesh);
+      this.game.scene3D.projectiles3D.push({
+        mesh: sMesh,
+        vel: new THREE.Vector3(facing * (speedBase + i * 1.4), spreadY * 0.72, 0),
+        owner,
+        damage: move.damage || 20,
+        life: 1.45,
+        hitRadius: 1.35,
+        blockable: move.blockable !== false,
+        color: 0x00e5ff,
+        isEywaSpear: true,
+        facing,
+        reaction: move.reaction || 'navi_spear_impale',
+        hitLabel: move.impactLabel || 'PANDORA SPEAR IMPALE!! 🔵🔱'
+      });
+    }
+    this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + facing * 0.85, (owner.pos.y || 0) + 1.75, 0.22), 0x00e5ff, 26);
+    this.game.scene3D.triggerShake(0.48);
+  }
+
+  createEywaSpearCharge(run) {
+    const owner = run.owner;
+    if (owner && typeof owner.sayBubble === 'function') {
+      owner.sayBubble("EYWA GUIDES MY SPEAR!! 🔵🌿", 1.35);
+    }
+    run.volley2Fired = false;
+    const group = new THREE.Group();
+    const ox = owner && owner.pos ? owner.pos.x : 0;
+    const oy = owner && owner.pos ? owner.pos.y : 0;
+    group.position.set(ox, oy, 0);
+
+    const eywaRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.55, 0.065, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
+    );
+    eywaRing.rotation.x = Math.PI / 2;
+    eywaRing.position.y = 0.12;
+
+    const spores = [];
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2;
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 8, 8),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f2fe : 0x38bdf8, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending })
+      );
+      orb.position.set(Math.cos(ang) * 1.4, 0.7 + (i % 4) * 0.55, Math.sin(ang) * 1.2);
+      orb.userData.ang = ang;
+      orb.userData.baseY = 0.7 + (i % 4) * 0.55;
+      group.add(orb);
+      spores.push(orb);
+    }
+    group.add(eywaRing);
+    group.userData = { eywaRing, spores };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateEywaSpear(run, delta, progress) {
+    const owner = run.owner;
+    if (!owner || !run.effect) return;
+    const ox = owner.pos ? owner.pos.x : 0;
+    const oy = owner.pos ? owner.pos.y : 0;
+    run.effect.position.set(ox, oy, 0);
+    const { eywaRing, spores } = run.effect.userData || {};
+    if (eywaRing) {
+      eywaRing.rotation.z += delta * 6.5;
+      if (eywaRing.scale && typeof eywaRing.scale.setScalar === 'function') eywaRing.scale.setScalar(0.85 + Math.sin(run.elapsed * 8.0) * 0.18);
+    }
+    if (spores) {
+      spores.forEach((sp, idx) => {
+        const a = sp.userData.ang + run.elapsed * (2.6 + (idx % 3) * 0.4);
+        const r = 1.45 - Math.min(0.65, progress * 0.65);
+        sp.position.set(Math.cos(a) * r, sp.userData.baseY + Math.sin(run.elapsed * 4.5 + idx) * 0.25, Math.sin(a) * r * 0.8);
+      });
+    }
+    if (!run.released) {
+      if (Math.random() < delta * 24) {
+        this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(ox + (Math.random() - 0.5) * 2.0, oy + 1.2 + Math.random() * 1.4, 0.2), 0x00e5ff, 2);
+      }
+      return;
+    }
+    const relT = Math.max(0, run.elapsed - run.sequence.charge);
+    if (!run.volley2Fired && relT >= 0.30) {
+      run.volley2Fired = true;
+      this._fireEywaSpearVolley(run, 3, 23.0);
+    }
+  }
+
+  releaseEywaSpear(run) {
+    const owner = run.owner;
+    if (!owner) return;
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("I SEE YOU!! PANDORA SPEAR BARRAGE!! 🔵🔱💥", 1.85);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playEywaSpearThrow === 'function') {
+      window.soundEngine.playEywaSpearThrow();
+    }
+    this._fireEywaSpearVolley(run, 4, 20.5);
   }
 
   releaseMayurHybrid(run) {
@@ -3722,6 +3867,13 @@ class SuperAttackManager {
       else if (definition.type === 'imposter_brahmin' && typeof window.soundEngine.playFuzanDomain === 'function') window.soundEngine.playFuzanDomain();
       else if (definition.type === 'activa_crash' && typeof window.soundEngine.playActivaRage === 'function') window.soundEngine.playActivaRage();
       else if (definition.type === 'fetta_cloud' && typeof window.soundEngine.playFettaShaker === 'function') window.soundEngine.playFettaShaker();
+      else if (definition.type === 'mayur_hybrid' && typeof window.soundEngine.playMayurCall === 'function') {
+        if (this.active && !this.active.peacockSoundPlayed) {
+          this.active.peacockSoundPlayed = true;
+          window.soundEngine.playMayurCall();
+        }
+      }
+      else if (definition.type === 'navi_eywa_spear' && typeof window.soundEngine.playAvatarAwaken === 'function') window.soundEngine.playAvatarAwaken();
       else window.soundEngine.playSuperCharge();
     }
     this.game.scene3D.setSuperLighting(definition.auraColor || '#ffd43b', 1.8, owner.pos, owner);

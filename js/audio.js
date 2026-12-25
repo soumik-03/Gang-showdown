@@ -37,6 +37,7 @@ class SoundEngine {
     this.preloadVoiceClip('assets/audio/raph_fetta.ogg?v=1.0');
     this.kabirBgmHandle = null;
     this.preloadVoiceClip('assets/audio/kabir_entry.mp3?v=1.0');
+    this.preloadVoiceClip('assets/audio/mala_peacock.mp3?v=1.0');
   }
 
   init() {
@@ -962,32 +963,57 @@ class SoundEngine {
 
   playMayurCall() {
     if (this.isMuted) return;
+    this.playVoiceClip('assets/audio/mala_peacock.mp3?v=1.0', 2.0);
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    [0, 0.22].forEach((delay, i) => {
-      const o = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      o.type = 'sawtooth';
-      const f = i === 0 ? 520 : 620;
-      o.frequency.setValueAtTime(f, now + delay);
-      o.frequency.exponentialRampToValueAtTime(f * 1.48, now + delay + 0.16);
-      o.frequency.exponentialRampToValueAtTime(f * 0.78, now + delay + 0.45);
-      g.gain.setValueAtTime(0.12, now + delay);
-      g.gain.exponentialRampToValueAtTime(0.004, now + delay + 0.48);
-      o.connect(g); g.connect(this.ctx.destination);
-      o.start(now + delay); o.stop(now + delay + 0.50);
-    });
     [293.66, 440, 587.33, 739.99].forEach((freq, idx) => {
       const s = this.ctx.createOscillator();
       const sg = this.ctx.createGain();
       s.type = 'sine';
-      s.frequency.setValueAtTime(freq, now + 0.18 + idx * 0.04);
-      sg.gain.setValueAtTime(0.002, now + 0.18 + idx * 0.04);
-      sg.gain.linearRampToValueAtTime(0.11, now + 0.26 + idx * 0.04);
-      sg.gain.exponentialRampToValueAtTime(0.004, now + 1.25);
+      s.frequency.setValueAtTime(freq, now + 0.14 + idx * 0.04);
+      sg.gain.setValueAtTime(0.002, now + 0.14 + idx * 0.04);
+      sg.gain.linearRampToValueAtTime(0.08, now + 0.24 + idx * 0.04);
+      sg.gain.exponentialRampToValueAtTime(0.003, now + 1.25);
       s.connect(sg); sg.connect(this.ctx.destination);
-      s.start(now + 0.18 + idx * 0.04); s.stop(now + 1.28);
+      s.start(now + 0.14 + idx * 0.04); s.stop(now + 1.28);
+    });
+  }
+
+  playAvatarAwaken() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [196.0, 293.66, 392.0, 587.33, 783.99].forEach((freq, idx) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(freq, now + idx * 0.08);
+      g.gain.setValueAtTime(0.002, now + idx * 0.08);
+      g.gain.linearRampToValueAtTime(0.14, now + idx * 0.08 + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.004, now + 1.85);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(now + idx * 0.08); o.stop(now + 1.9);
+    });
+  }
+
+  playEywaSpearThrow() {
+    if (this.isMuted) return;
+    this.playSuperHit();
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [0, 0.08, 0.16].forEach((d, i) => {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(640 + i * 160, now + d);
+      o.frequency.exponentialRampToValueAtTime(190, now + d + 0.22);
+      g.gain.setValueAtTime(0.16, now + d);
+      g.gain.exponentialRampToValueAtTime(0.004, now + d + 0.24);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(now + d); o.stop(now + d + 0.25);
     });
   }
 

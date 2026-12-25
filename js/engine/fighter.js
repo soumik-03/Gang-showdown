@@ -534,6 +534,7 @@ class Fighter3D {
       activa_dog_crash: { vx: 9.8, vy: 9.4, timer: 1.25, bubble: 'WOOF CRASHED!! 🐕💥🛵' },
       love_nuke_blast: { vx: 11.4, vy: 10.6, timer: 1.35, bubble: 'DIL SE NUKE HO GAYA!! ❤️☢️😭' },
       mayur_feather_slice: { vx: 10.4, vy: 8.8, timer: 1.26, bubble: 'MAYUR FEATHERS SLICED ME!! 🦚🗡️😭' },
+      navi_spear_impale: { vx: 11.2, vy: 9.8, timer: 1.32, bubble: 'EYWA SPEAR IMPALED ME!! 🔵🔱😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     if (reaction === 'fetta_soak') {
@@ -570,12 +571,12 @@ class Fighter3D {
 
   canMove() {
     if (this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0 || this.shilionPanicFlee) return false;
-    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','raph_look_kabir','kabir_walk_slow','kabir_comfort','kabir_ignite','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
+    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','raph_look_kabir','kabir_walk_slow','kabir_comfort','kabir_ignite','fuzan_defeat_slump','fuzan_avatar_awaken','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
     if (this.isAttackPausedBySuper || this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0 || this.shilionPanicFlee) return false;
-    return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','raph_look_kabir','kabir_walk_slow','kabir_comfort','kabir_ignite','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
+    return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','raph_look_kabir','kabir_walk_slow','kabir_comfort','kabir_ignite','fuzan_defeat_slump','fuzan_avatar_awaken','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   // --- AIRBORNE FLYING LAUNCH (FIGHTKARO UPPERCUT PHYSICS) ---
