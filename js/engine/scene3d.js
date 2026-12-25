@@ -1175,6 +1175,46 @@ class GameScene3D {
           lerpSpeed = 0.14;
         }
       }
+    } else if (cinematic && cinematic.stage2Cinema && cinematic.kabirPos && cinematic.raphPos) {
+      // Dramatic 32-second Stage-2 Kabir Singh entry & brotherhood interaction camera
+      const el = cinematic.elapsed || 0;
+      const rx = cinematic.raphPos.x || 0;
+      const kx = cinematic.kabirPos.x || 0;
+      const ox = cinematic.oppPos ? (cinematic.oppPos.x || 0) : -rx;
+      const kDir = cinematic.kabirFacing || 1;
+      if (cinematic.act === 1) {
+        // Act 1 (0..4.5s): Low solemn close-up on bowed defeated Raph under Fetta rain
+        this.targetCameraPos.set(rx - kDir * 0.55, 1.48, 4.65);
+        this.targetLookAt.set(rx, 1.52, 0.10);
+        lerpSpeed = 0.14;
+      } else if (cinematic.act === 2) {
+        // Act 2 (4.5..12.0s): Slow dolly tracking Kabir Singh's dramatic walk-in toward Raph
+        const trackX = kx + kDir * 0.28;
+        this.targetCameraPos.set(trackX - kDir * 0.95, 1.82, 5.25);
+        this.targetLookAt.set(kx + kDir * 0.12, 1.72, 0.10);
+        lerpSpeed = 0.14;
+      } else if (cinematic.act === 3) {
+        // Act 3 (12.0..20.5s): Slow orbiting two-shot around brothers during comfort interaction
+        const pairX = (kx + rx) * 0.5;
+        const orbitT = Math.max(0, el - 12.0);
+        const orbitOff = Math.sin(orbitT * 0.42) * 1.45;
+        this.targetCameraPos.set(pairX + orbitOff, 1.72, 4.55 - Math.min(0.45, orbitT * 0.05));
+        this.targetLookAt.set(pairX, 1.62, 0.10);
+        lerpSpeed = 0.12;
+      } else if (cinematic.act === 4) {
+        // Act 4 (20.5..27.5s): Heroic push-in on Kabir igniting Love Sign & facing opponent
+        this.targetCameraPos.set(kx - kDir * 0.85, 1.74, 4.25);
+        this.targetLookAt.set(kx + kDir * 0.22, 1.76, 0.12);
+        lerpSpeed = 0.15;
+      } else {
+        // Act 5 (27.5..32.0s): Pull back smoothly to Stage-2 battle faceoff framing
+        const pullT = Math.min(1, Math.max(0, (el - 27.5) / 4.5));
+        const pairX = (kx + ox) * 0.5;
+        const span = Math.abs(kx - ox);
+        this.targetCameraPos.set(kx * (1 - pullT) + pairX * 0.55 * pullT, 1.85 + pullT * 0.55, 5.4 + pullT * (Math.max(8.2, 6.4 + span * 0.45) - 5.4));
+        this.targetLookAt.set(kx * (1 - pullT) + pairX * pullT, 1.70 - pullT * 0.10, 0);
+        lerpSpeed = 0.14;
+      }
     } else if (cinematic && cinematic.intro && cinematic.focusPos) {
       // Pre-fight Character Intro Spotlight Camera
       const fx = cinematic.focusPos.x;

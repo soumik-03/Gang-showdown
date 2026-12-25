@@ -35,6 +35,8 @@ class SoundEngine {
     this.raphBeatTimes = null;
     this.raphBeatEnds = null;
     this.preloadVoiceClip('assets/audio/raph_fetta.ogg?v=1.0');
+    this.kabirBgmHandle = null;
+    this.preloadVoiceClip('assets/audio/kabir_entry.mp3?v=1.0');
   }
 
   init() {
@@ -168,6 +170,7 @@ class SoundEngine {
     this.isMuted = !this.isMuted;
     if (this.isMuted) {
       if (this.bgmPlaying) this.stopBGM();
+      this.stopKabirEntryBGM();
       this.activeVoices.forEach((entry) => {
         try {
           if (typeof entry.stop === 'function') entry.stop();
@@ -641,6 +644,73 @@ class SoundEngine {
       osc.connect(gain); gain.connect(this.ctx.destination);
       osc.start(now + idx * 0.06); osc.stop(now + 1.38);
     });
+  }
+
+  startKabirEntryBGM() {
+    this.stopBGM();
+    this.stopKabirEntryBGM();
+    if (this.isMuted) return false;
+    this.init();
+    const src = 'assets/audio/kabir_entry.mp3?v=1.0';
+    const decoded = this.decodedBuffers.get(src);
+    if (decoded && this.ctx && typeof this.ctx.createBufferSource === 'function') {
+      const startSource = () => {
+        if (this.isMuted) return;
+        const source = this.ctx.createBufferSource();
+        source.buffer = decoded;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.95, this.ctx.currentTime);
+        source.connect(gain);
+        gain.connect(this.ctx.destination);
+        this.activeVoices.add(source);
+        this.kabirBgmHandle = source;
+        source.onended = () => {
+          this.activeVoices.delete(source);
+          if (this.kabirBgmHandle === source) this.kabirBgmHandle = null;
+        };
+        source.start(0);
+      };
+      if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+        const res = this.ctx.resume();
+        if (res && typeof res.then === 'function') { res.then(startSource).catch(() => {}); return true; }
+      }
+      startSource();
+      return true;
+    }
+
+    if (typeof Audio !== 'function') return false;
+    try {
+      this.preloadVoiceClip(src);
+      const playUrl = this.blobUrlCache.get(src) || src;
+      const clip = new Audio(playUrl);
+      clip.volume = 0.90;
+      clip.loop = false;
+      this.activeVoices.add(clip);
+      this.kabirBgmHandle = clip;
+      clip.onended = () => {
+        this.activeVoices.delete(clip);
+        if (this.kabirBgmHandle === clip) this.kabirBgmHandle = null;
+      };
+      const p = clip.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  stopKabirEntryBGM() {
+    const h = this.kabirBgmHandle;
+    if (!h) return;
+    this.kabirBgmHandle = null;
+    this.activeVoices.delete(h);
+    try {
+      if (typeof h.stop === 'function') h.stop();
+      else if (typeof h.pause === 'function') {
+        h.pause();
+        h.currentTime = 0;
+      }
+    } catch (_) {}
   }
 
   playLoveNuke() {

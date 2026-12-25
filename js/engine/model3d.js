@@ -1209,8 +1209,11 @@ class HumanoidFighter3D {
         }
         this.attachFettaHeadVFX();
         if (this.kabirHeartGroup && (this.joints.rightHand || this.joints.rightElbow)) {
-          this.kabirHeartGroup.position.set(0.02, -0.10, 0.14);
+          this.kabirHeartGroup.position.set(0.0, -0.14, 0.16);
           this.kabirHeartGroup.rotation.set(0.18, 0, 0);
+          if (this.kabirHeartGroup.scale && typeof this.kabirHeartGroup.scale.setScalar === 'function') {
+            this.kabirHeartGroup.scale.setScalar(1.48);
+          }
           (this.joints.rightHand || this.joints.rightElbow).add(this.kabirHeartGroup);
         }
         if (this.raphShakerGroup && (this.joints.rightHand || this.joints.rightElbow)) {
@@ -2761,8 +2764,8 @@ class HumanoidFighter3D {
     if (typeof THREE === 'undefined' || !this.modelGroup) return;
     const heart = new THREE.Group();
     heart.visible = false;
-    const mat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xdc0928 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff2442, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending });
     if (typeof THREE.Shape === 'function' && typeof THREE.ExtrudeGeometry === 'function') {
       const s = new THREE.Shape();
       s.moveTo(0, 0.08);
@@ -4489,24 +4492,68 @@ class HumanoidFighter3D {
     // 14. KNOCKDOWN / STAGE 2 TAG / WHITE GOO COAT / DIZZY VOMIT
     // -----------------------------------------------------------------
     else if (state === 'raph_defeat_slump') {
-      pelvisY = 1.32;
-      torsoRot.x = 0.36;
-      headRot.x = 0.72;
-      lShoulder.x = 0.12; lShoulder.z = -0.18; lElbow.x = -0.35;
-      rShoulder.x = 0.12; rShoulder.z = 0.18; rElbow.x = -0.35;
+      const sigh = Math.sin(this.animTime * 2.2) * 0.03;
+      pelvisY = 1.31 + sigh * 0.3;
+      torsoRot.x = 0.40 + sigh;
+      headRot.x = 0.78 + sigh * 0.8;
+      lShoulder.x = 0.14; lShoulder.z = -0.18; lElbow.x = -0.32;
+      rShoulder.x = 0.14; rShoulder.z = 0.18; rElbow.x = -0.32;
       lHip.x = -0.22; rHip.x = 0.24; lKnee.x = 0.42; rKnee.x = 0.42;
       leftHandMode = 'relax'; rightHandMode = 'relax';
-      lerpSpeed = 0.38;
+      lerpSpeed = 0.32;
+    }
+    else if (state === 'raph_look_kabir') {
+      const nod = Math.sin(this.animTime * 3.0) * 0.07;
+      pelvisY = 1.35;
+      torsoRot.x = 0.18; torsoRot.y = -facing * 0.42;
+      headRot.x = 0.24 + nod; headRot.y = -facing * 0.44;
+      lShoulder.x = 0.06; lShoulder.z = -0.16; lElbow.x = -0.45;
+      rShoulder.x = 0.06; rShoulder.z = 0.16; rElbow.x = -0.45;
+      lHip.x = -0.20; rHip.x = 0.22; lKnee.x = 0.38; rKnee.x = 0.38;
+      leftHandMode = 'relax'; rightHandMode = 'relax';
+      lerpSpeed = 0.24;
+    }
+    else if (state === 'kabir_walk_slow') {
+      const stride = Math.sin(this.animTime * 3.8);
+      const lift = Math.max(0, Math.cos(this.animTime * 3.8));
+      pelvisY = 1.43 + Math.abs(stride) * 0.035;
+      mRot.z = -0.05 * facing;
+      lHip.x = stride * 0.44;
+      rHip.x = -stride * 0.44;
+      lKnee.x = 0.16 + Math.max(0, -stride * 0.55) + lift * 0.10;
+      rKnee.x = 0.16 + Math.max(0, stride * 0.55) + Math.max(0, -lift) * 0.10;
+      lShoulder.x = 0.12 - stride * 0.18; lShoulder.z = -0.16; lElbow.x = -0.45;
+      rShoulder.x = -1.15; rShoulder.z = 0.10; rElbow.x = -1.55;
+      torsoRot.y = (isFwdLeadL ? 0.18 : -0.18) + stride * 0.09;
+      torsoRot.z = stride * 0.04;
+      headRot.x = 0.05; headRot.y = isFwdLeadL ? -0.14 : 0.14;
+      leftHandMode = 'relax'; rightHandMode = 'fist';
+      if (this.auraLight) this.auraLight.intensity = 1.65;
+      lerpSpeed = 0.30;
     }
     else if (state === 'kabir_comfort') {
+      const pat = Math.sin(this.animTime * 3.2) * 0.08;
       pelvisY = 1.42;
-      torsoRot.x = 0.08; torsoRot.y = facing * 0.12;
-      headRot.x = 0.10; headRot.y = -facing * 0.08;
-      rShoulder.x = -1.16; rShoulder.z = 0.16; rElbow.x = -0.32;
-      lShoulder.x = -0.32; lShoulder.z = -0.18; lElbow.x = -0.95;
+      torsoRot.x = 0.10; torsoRot.y = facing * 0.14;
+      headRot.x = 0.12; headRot.y = -facing * 0.10;
+      rShoulder.x = -1.24 + pat; rShoulder.z = 0.14; rElbow.x = -0.26;
+      lShoulder.x = -0.46; lShoulder.z = -0.18; lElbow.x = -1.32;
       lHip.x = -0.20; rHip.x = 0.22; lKnee.x = 0.34; rKnee.x = 0.30;
-      leftHandMode = 'relax'; rightHandMode = 'open';
-      lerpSpeed = 0.36;
+      leftHandMode = 'fist'; rightHandMode = 'open';
+      if (this.auraLight) this.auraLight.intensity = 2.0;
+      lerpSpeed = 0.28;
+    }
+    else if (state === 'kabir_ignite') {
+      const pulse = Math.sin(this.animTime * 8.0) * 0.05;
+      pelvisY = 1.44;
+      torsoRot.x = -0.06; torsoRot.y = isFwdLeadL ? 0.26 : -0.26;
+      headRot.x = -0.04; headRot.y = isFwdLeadL ? -0.22 : 0.22;
+      rShoulder.x = -1.68 + pulse; rShoulder.z = 0.12; rElbow.x = -0.42;
+      lShoulder.x = -0.62; lShoulder.z = -0.22; lElbow.x = -1.35;
+      lHip.x = -0.32; rHip.x = 0.30; lKnee.x = 0.48; rKnee.x = 0.42;
+      leftHandMode = 'fist'; rightHandMode = 'grip';
+      if (this.auraLight) this.auraLight.intensity = 3.2;
+      lerpSpeed = 0.34;
     }
     else if (state === 'fetta_goo') {
       const struggle = Math.sin(this.animTime * 15.0);

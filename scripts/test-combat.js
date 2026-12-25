@@ -1030,8 +1030,52 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(kabirRigged.kabirHeartGroup.visible, true, 'Love Sign prop must display in hand during charge');
   raphRigged.updateAnimation('raph_defeat_slump', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0 });
   assert.ok(raphRigged.joints.head.rotation.x > 0.2, 'Defeated Raph slump pose must bow head downward looking at floor');
+  raphRigged.updateAnimation('raph_look_kabir', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0 });
+  assert.ok(raphRigged.joints.head.rotation.y < -0.1, 'Raph look-up pose must turn head toward arriving Kabir');
+  kabirRigged.updateAnimation('kabir_walk_slow', 1, 0.05, 0.4, null, 'idle', false, { vx: 0, vy: 0 });
   kabirRigged.updateAnimation('kabir_comfort', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0 });
   assert.ok(kabirRigged.joints.rightShoulder.rotation.x < -0.2, 'Kabir comfort pose must extend supportive arm toward Raph');
+  kabirRigged.updateAnimation('kabir_ignite', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0, kabirHeart: true });
+  assert.equal(kabirRigged.kabirHeartGroup.visible, true, 'Kabir ignite pose must illuminate Love Sign in hand');
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/characters.js'), 'utf8'), animeCtx);
+  assert.equal(animeCtx.window.CHARACTERS.length, 11, 'Character select roster must keep 11 fighters with Kabir integrated into Raph pack');
+  assert.equal(animeCtx.window.CHARACTERS.some(c => c.id === 'kabir'), false, 'Kabir Singh must not appear as a separate selectable character');
+  assert.equal(animeCtx.window.getCharacterById('kabir').id, 'kabir', 'getCharacterById("kabir") must still resolve Kabir Stage-2 pack config');
+  assert.equal(animeCtx.window.TAG_PARTNERS.kabir.isTagPartner, true, 'Kabir Singh must be tagged as Raph Stage-2 partner pack');
+  {
+    const preloaded = [];
+    const audioCreated = [];
+    class MockAudio {
+      constructor(src) {
+        this.src = src;
+        this.volume = 1;
+        this.loop = false;
+        this.paused = false;
+        this.currentTime = 0;
+        audioCreated.push(this);
+      }
+      play() { return Promise.resolve(); }
+      pause() { this.paused = true; }
+    }
+    const audCtx = {
+      window: {},
+      document: { addEventListener() {} },
+      fetch: (url) => { preloaded.push(url); return Promise.resolve({ ok: false }); },
+      Audio: MockAudio,
+      setInterval: () => 123,
+      clearInterval: () => {},
+      console
+    };
+    vm.createContext(audCtx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/audio.js'), 'utf8'), audCtx);
+    const se = audCtx.window.soundEngine;
+    assert.ok(preloaded.some(u => u.includes('assets/audio/kabir_entry.mp3')), 'SoundEngine must preload kabir_entry.mp3 (13s-45s cut)');
+    assert.equal(se.startKabirEntryBGM(), true, 'startKabirEntryBGM must start entry BGM handle');
+    assert.ok(se.kabirBgmHandle !== null && audioCreated.some(a => a.src.includes('kabir_entry.mp3')), 'kabirBgmHandle must track active kabir_entry.mp3 playback');
+    se.stopKabirEntryBGM();
+    assert.equal(se.kabirBgmHandle, null, 'stopKabirEntryBGM must clear active entry BGM when fight starts');
+    assert.equal(audioCreated[audioCreated.length - 1].paused, true, 'stopKabirEntryBGM must pause/stop the Audio instance');
+  }
   raphRigged.updateAnimation('super_charge', 1, 0.05, 0.85, 'fetta_cloud', 'idle', false, { vx: 0, vy: 0, raphShaker: true });
   assert.equal(raphRigged.raphShakerGroup.visible, true, 'Protein shaker prop must show while shaking Fetta Cloud charge');
   raphRigged.updateAnimation('idle', 1, 0.05, 0.1, 'fetta_cloud', 'idle', false, { vx: 0, vy: 0, raphShaker: false });

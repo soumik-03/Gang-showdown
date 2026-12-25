@@ -304,7 +304,7 @@ window.CHARACTERS = [
     id: "raph",
     name: "Fatta Master Raph",
     nickname: "Protein Paglu Gym Bro",
-    tagline: "174 cm medium-athletic gym bro swinging between shy introvert and protein-paglu extrovert; on Ult or KO defeat he summons a Fetta Cloud pouring white Fatta Rain.",
+    tagline: "174 cm medium-athletic gym bro swinging between shy introvert and protein-paglu extrovert; on defeat, unlocks Stage 2 as Kabir Singh enters dramatically with Bekhayali & Love Sign Sky Nuke!",
     avatar: "assets/avatars/raph.svg?v=1.0",
     modelPath: "assets/models/raph.glb?v=1.1",
     themeColor: "#e2e8f0",
@@ -330,12 +330,18 @@ window.CHARACTERS = [
       impactLabel: "FATTA RAIN SOAKED!! ☁️🥛💥",
       cinematic: { charge: 2.95, flight: 6.50, recovery: 0.75, zoom: 1.14 }
     }
-  },
-  {
+  }
+];
+
+// Stage-2 Tag Partner pack (not selectable separately on Character Select — enters only when Raph is defeated)
+window.TAG_PARTNERS = {
+  kabir: {
     id: "kabir",
     name: "Kabir Singh",
     nickname: "The Broken Surgeon",
-    tagline: "176 cm rebel orthopedic surgeon in a white lab coat & aviators; when Raph falls, Stage 2 begins as Kabir walks in — hurling a giant crimson Love Sign into the sky as a nuclear drop!",
+    isTagPartner: true,
+    parentCharacterId: "raph",
+    tagline: "176 cm rebel orthopedic surgeon in a white lab coat & aviators; integrated Stage-2 partner for Fatta Master Raph — hurling a giant crimson Love Sign into the sky as a nuclear drop!",
     avatar: "assets/avatars/kabir.svg?v=1.0",
     modelPath: "assets/models/kabir.glb?v=1.0",
     themeColor: "#ef4444",
@@ -362,8 +368,10 @@ window.CHARACTERS = [
       cinematic: { charge: 1.55, flight: 2.85, recovery: 0.85, zoom: 1.15 }
     }
   }
-];
+};
 
 window.getCharacterById = function(id) {
-  return window.CHARACTERS.find(c => c.id === id) || window.CHARACTERS[0];
+  return window.CHARACTERS.find(c => c.id === id)
+    || (window.TAG_PARTNERS && window.TAG_PARTNERS[id])
+    || window.CHARACTERS[0];
 };
