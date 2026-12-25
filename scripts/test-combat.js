@@ -1616,8 +1616,8 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
     ...scene,
     spawnSmallBirdSwarm(owner) {
       birdSwarmCalls++;
-      for (let i = 0; i < 3; i++) this.projectiles3D.push({ owner, isSmallBird: true, damage: 9 });
-      return 3;
+      for (let i = 0; i < 2; i++) this.projectiles3D.push({ owner, isSmallBird: true, damage: 2 });
+      return 2;
     }
   };
   const game = { scene3D: malaScene, superCinematic: { active: false, fighter: null, timer: 0 } };
@@ -1634,11 +1634,13 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(mala.maxHealth, 320, 'Mala Boss must have 320 max HP (tougher than 220)');
   assert.equal(mala.health, 320, 'Mala Boss starts at 320 HP');
 
-  // Test random mid-fight small-bird whistle assist
+  // Test random mid-fight small-bird whistle assist (1-2% chip damage)
   const projCount0 = malaScene.projectiles3D.length;
   assert.equal(mala.callSmallBirdAssist(opp), true, 'Mala must be able to whistle for small birds mid-fight');
   assert.equal(birdSwarmCalls, 1, 'Whistle assist must invoke spawnSmallBirdSwarm');
-  assert.equal(malaScene.projectiles3D.length, projCount0 + 3, 'Small bird whistle must launch 3 small birds toward opponent');
+  assert.equal(malaScene.projectiles3D.length, projCount0 + 2, 'Small bird whistle must launch 2 small birds flying toward opponent');
+  const birdSumDmg = malaScene.projectiles3D.slice(projCount0).reduce((s, p) => s + p.damage, 0);
+  assert.ok(birdSumDmg >= 2 && birdSumDmg <= 5, `Small bird assist must deal ~1-2% total HP damage (2-5 HP on 220), got ${birdSumDmg}`);
   assert.ok(mala.malaWhistleTimer > 0, 'Mala must enter brief whistle animation window');
 
   // Test Two-Peacock Hybrid Storm Ultimate

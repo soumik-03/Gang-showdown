@@ -2082,8 +2082,13 @@ class GameScene3D {
       proj.elapsed = (proj.elapsed || 0) + delta;
       proj.mesh.position.addScaledVector(proj.vel, delta);
       if (proj.isSmallBird && proj.mesh.userData) {
-        proj.mesh.position.y += Math.sin(proj.elapsed * 14.0 + (proj.phase || 0)) * 1.45 * delta;
-        const flap = Math.sin(proj.elapsed * 28.0 + (proj.phase || 0)) * 0.95;
+        const target = fighters.find(f => f !== proj.owner && !f.isDead);
+        if (target && target.pos) {
+          const desiredY = (target.pos.y || 0) + 1.38;
+          proj.mesh.position.y += (desiredY - proj.mesh.position.y) * Math.min(1, delta * 3.8);
+        }
+        proj.mesh.position.y += Math.sin(proj.elapsed * 16.0 + (proj.phase || 0)) * 0.95 * delta;
+        const flap = Math.sin(proj.elapsed * 30.0 + (proj.phase || 0)) * 1.05;
         if (proj.mesh.userData.wingL) proj.mesh.userData.wingL.rotation.z = flap;
         if (proj.mesh.userData.wingR) proj.mesh.userData.wingR.rotation.z = -flap;
       } else if (proj.isPeacockFeather) {
@@ -2126,11 +2131,11 @@ class GameScene3D {
         }
         if (hit) {
           const blocked = target.isBlocking && proj.blockable !== false;
-          target.takeDamage(blocked ? Math.round(proj.damage * 1.28) : proj.damage, proj.owner, false);
+          target.takeDamage(blocked ? Math.max(1, Math.round(proj.damage * 0.5)) : proj.damage, proj.owner, false);
           if (!blocked && proj.reaction && target.applySuperReaction) target.applySuperReaction(proj.owner, proj.reaction);
-          this.spawn3DHitSparks(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 15 : 30);
+          this.spawn3DHitSparks(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), proj.isSmallBird ? 10 : (blocked ? 15 : 30));
           this.spawnImpactFlash(impactPoint, blocked ? 0x71e9cc : (proj.color || 0xff3838), blocked ? 'BLOCK!' : (proj.hitLabel || 'IMPACT!'));
-          this.triggerShake(0.65);
+          this.triggerShake(proj.isSmallBird ? 0.14 : 0.65);
           this.disposeEffect(proj.mesh);
           this.projectiles3D.splice(i, 1);
           continue;
@@ -2221,30 +2226,30 @@ class GameScene3D {
   spawnSmallBirdSwarm(owner, opponent) {
     if (!owner || !owner.pos || !this.scene) return 0;
     const facing = owner.facing || (opponent && opponent.pos && opponent.pos.x >= owner.pos.x ? 1 : -1) || 1;
-    const count = 3;
+    const count = 2;
     for (let idx = 0; idx < count; idx++) {
       const bird = this.buildSmallBirdMesh(idx);
-      const startY = (owner.pos.y || 0) + 1.45 + idx * 0.42;
-      const startX = owner.pos.x + facing * (0.45 - idx * 0.28);
-      bird.position.set(startX, startY, (idx - 1) * 0.22);
-      if (bird.scale && typeof bird.scale.set === 'function') bird.scale.set(facing, 1, 1);
+      const startY = (owner.pos.y || 0) + 3.25 + idx * 0.55;
+      const startX = owner.pos.x - facing * (2.4 + idx * 1.15);
+      bird.position.set(startX, startY, (idx === 0 ? 0.24 : -0.18));
+      if (bird.scale && typeof bird.scale.set === 'function') bird.scale.set(facing * 1.32, 1.32, 1.32);
       this.scene.add(bird);
-      const speed = 10.4 + idx * 1.35;
+      const speed = 9.4 + idx * 1.15;
       this.projectiles3D.push({
         mesh: bird,
-        vel: new THREE.Vector3(facing * speed, (idx === 2 ? -0.35 : 0.18), 0),
+        vel: new THREE.Vector3(facing * speed, -0.85, 0),
         owner,
-        damage: 9,
-        life: 1.55,
+        damage: 2,
+        life: 2.35,
         hitRadius: 1.05,
         blockable: true,
         color: idx === 1 ? 0xfacc15 : 0x10b981,
         isSmallBird: true,
         phase: idx * 1.7,
-        hitLabel: 'BIRD PECK!! 🐦💥'
+        hitLabel: 'PECK!! 🐦 (-1%)'
       });
     }
-    this.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + facing * 0.5, (owner.pos.y || 0) + 2.15, 0.2), 0xfef08a, 14);
+    this.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + facing * 0.45, (owner.pos.y || 0) + 2.25, 0.2), 0xfef08a, 14);
     return count;
   }
 
