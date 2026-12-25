@@ -3403,16 +3403,31 @@ class HumanoidFighter3D {
       const showShaker = !!(motion && motion.raphShaker && !isDead);
       this.raphShakerGroup.visible = showShaker;
       if (showShaker && state === 'super_charge') {
-        const popFrac = Math.max(0, Math.min(1, (actionTime - 1.76) / 0.35));
-        this.raphShakerGroup.rotation.z = -0.18 + Math.sin(this.animTime * 28.0) * 0.42;
+        const beats = (motion && Array.isArray(motion.raphBeatTimes) && motion.raphBeatTimes.length === 4)
+          ? motion.raphBeatTimes
+          : [0.05, 0.78, 1.55, 2.95];
+        const b1 = beats[1] || 0.78;
+        const b2 = beats[2] || 1.55;
+        const b3 = beats[3] || 2.95;
+        const popStart = b2 + Math.max(0.35, (b3 - b2) * 0.72);
+        const popFrac = Math.max(0, Math.min(1, (actionTime - popStart) / Math.max(0.22, b3 - popStart)));
+        if (actionTime < b1) {
+          const p1 = Math.sin(Math.min(1, actionTime / Math.max(0.35, b1 * 0.72)) * Math.PI);
+          this.raphShakerGroup.rotation.z = -0.18 + p1 * 0.48;
+        } else if (actionTime < b2) {
+          const p2 = Math.sin(Math.min(1, (actionTime - b1) / Math.max(0.35, (b2 - b1) * 0.72)) * Math.PI);
+          this.raphShakerGroup.rotation.z = -0.18 - p2 * 0.52;
+        } else {
+          this.raphShakerGroup.rotation.z = -0.18 + Math.sin(this.animTime * 34.0) * 0.46;
+        }
         if (this.raphShakerLidGroup) {
-          this.raphShakerLidGroup.position.y = 0.125 + popFrac * 0.38;
+          this.raphShakerLidGroup.position.y = 0.125 + popFrac * 0.40;
           this.raphShakerLidGroup.rotation.z = popFrac * 1.15;
         }
         if (this.raphShakerFrothBurst) {
           this.raphShakerFrothBurst.visible = popFrac > 0.08;
           if (this.raphShakerFrothBurst.visible && this.raphShakerFrothBurst.scale && this.raphShakerFrothBurst.scale.setScalar) {
-            this.raphShakerFrothBurst.scale.setScalar(0.65 + popFrac * 1.55 + Math.sin(this.animTime * 24) * 0.12);
+            this.raphShakerFrothBurst.scale.setScalar(0.65 + popFrac * 1.65 + Math.sin(this.animTime * 26) * 0.14);
           }
         }
       } else {
@@ -4693,26 +4708,43 @@ class HumanoidFighter3D {
           lerpSpeed = 0.36;
         }
       } else if (superType === 'fetta_cloud') {
-        // Gym bro Fatta Master Raph: brief shy peek -> overhead double-arm bartender protein shaker shake until lid pops!
-        const isShy = actionTime < 0.38;
-        if (isShy) {
-          pelvisY = 1.42;
-          torsoRot.x = 0.14; torsoRot.y = -facing * 0.18;
-          headRot.x = 0.10; headRot.y = -facing * 0.22;
-          lShoulder.x = -0.82; lShoulder.z = -0.20; lElbow.x = -1.65;
-          rShoulder.x = -0.45; rShoulder.z = 0.18; rElbow.x = -0.95;
-          leftHandMode = 'open'; rightHandMode = 'fist';
-          lerpSpeed = 0.42;
-        } else {
-          const shake = Math.sin(this.animTime * 28.0);
-          const pump = Math.cos(this.animTime * 28.0);
-          pelvisY = 1.40 + Math.abs(shake) * 0.035;
-          torsoRot.x = -0.10; torsoRot.y = facing * 0.08 + shake * 0.06;
-          headRot.x = -0.18; headRot.z = shake * 0.08;
-          rShoulder.x = -2.05 + shake * 0.26; rShoulder.z = -0.16; rElbow.x = -0.82 + pump * 0.22;
-          lShoulder.x = -2.05 - shake * 0.26; lShoulder.z = 0.16; lElbow.x = -0.82 - pump * 0.22;
+        // Synced to Raph's 4-sound voice clip: Beat 1 short snap -> Beat 2 short snap -> Beat 3 long rapid churn + lid pop!
+        const beats = (motion && Array.isArray(motion.raphBeatTimes) && motion.raphBeatTimes.length === 4)
+          ? motion.raphBeatTimes
+          : [0.05, 0.78, 1.55, 2.95];
+        const b1 = beats[1] || 0.78;
+        const b2 = beats[2] || 1.55;
+        const b3 = beats[3] || 2.95;
+        if (actionTime < b1) {
+          const pulse1 = Math.sin(Math.min(1, Math.max(0, actionTime) / Math.max(0.32, b1 * 0.72)) * Math.PI);
+          pelvisY = 1.40 + pulse1 * 0.06;
+          torsoRot.x = -0.06 - pulse1 * 0.08; torsoRot.y = facing * (0.06 + pulse1 * 0.10);
+          headRot.x = -0.14 - pulse1 * 0.08; headRot.z = pulse1 * 0.12;
+          rShoulder.x = -1.78 - pulse1 * 0.42; rShoulder.z = -0.14; rElbow.x = -0.96 + pulse1 * 0.18;
+          lShoulder.x = -1.78 - pulse1 * 0.42; lShoulder.z = 0.14; lElbow.x = -0.96 + pulse1 * 0.18;
           leftHandMode = 'fist'; rightHandMode = 'fist';
-          lerpSpeed = 0.72;
+          lerpSpeed = 0.74;
+        } else if (actionTime < b2) {
+          const pulse2 = Math.sin(Math.min(1, (actionTime - b1) / Math.max(0.32, (b2 - b1) * 0.72)) * Math.PI);
+          pelvisY = 1.40 + pulse2 * 0.07;
+          torsoRot.x = -0.08 - pulse2 * 0.10; torsoRot.y = -facing * (0.05 + pulse2 * 0.10);
+          headRot.x = -0.16 - pulse2 * 0.10; headRot.z = -pulse2 * 0.14;
+          rShoulder.x = -1.82 - pulse2 * 0.46; rShoulder.z = -0.18; rElbow.x = -0.92 + pulse2 * 0.22;
+          lShoulder.x = -1.82 - pulse2 * 0.46; lShoulder.z = 0.18; lElbow.x = -0.92 + pulse2 * 0.22;
+          leftHandMode = 'fist'; rightHandMode = 'fist';
+          lerpSpeed = 0.76;
+        } else {
+          const longFrac = Math.min(1, (actionTime - b2) / Math.max(0.4, b3 - b2));
+          const shake = Math.sin(this.animTime * 34.0);
+          const pump = Math.cos(this.animTime * 34.0);
+          const amp = 0.22 + longFrac * 0.16;
+          pelvisY = 1.40 + Math.abs(shake) * 0.045;
+          torsoRot.x = -0.12 - longFrac * 0.06; torsoRot.y = facing * 0.08 + shake * 0.08;
+          headRot.x = -0.22; headRot.z = shake * 0.10;
+          rShoulder.x = -2.10 + shake * amp; rShoulder.z = -0.16; rElbow.x = -0.80 + pump * 0.26;
+          lShoulder.x = -2.10 - shake * amp; lShoulder.z = 0.16; lElbow.x = -0.80 - pump * 0.26;
+          leftHandMode = 'fist'; rightHandMode = 'fist';
+          lerpSpeed = 0.80;
         }
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
@@ -4853,11 +4885,12 @@ class HumanoidFighter3D {
         leftHandMode = 'fist'; rightHandMode = 'fist';
         lerpSpeed = 0.52;
       } else if (superType === 'fetta_cloud') {
-        // Raised double-arm gym-bro roar calling down the white Fetta Cloud & Fatta Rain!
-        pelvisY = 1.40;
-        torsoRot.x = -0.18; headRot.x = -0.28;
-        lShoulder.x = -2.28; lShoulder.z = -0.35; lElbow.x = -0.18;
-        rShoulder.x = -2.28; rShoulder.z = 0.35; rElbow.x = -0.18;
+        // Beat 4 (4th LONG sound): Raised double-arm gym-bro roar surging upward while Fetta Cloud rains white!
+        const pulse4 = actionTime < 1.85 ? Math.sin(this.animTime * 16.0) : 0;
+        pelvisY = 1.40 + Math.abs(pulse4) * 0.03;
+        torsoRot.x = -0.20 - Math.max(0, pulse4) * 0.06; headRot.x = -0.30;
+        lShoulder.x = -2.32 + pulse4 * 0.14; lShoulder.z = -0.35; lElbow.x = -0.18;
+        rShoulder.x = -2.32 - pulse4 * 0.14; rShoulder.z = 0.35; rElbow.x = -0.18;
         lHip.x = -0.28; lKnee.x = 0.42; rHip.x = 0.22; rKnee.x = 0.30;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.78;

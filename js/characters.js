@@ -328,7 +328,7 @@ window.CHARACTERS = [
       range: 15.5,
       reaction: "fetta_soak",
       impactLabel: "FATTA RAIN SOAKED!! ☁️🥛💥",
-      cinematic: { charge: 2.25, flight: 6.50, recovery: 0.75, zoom: 1.14 }
+      cinematic: { charge: 2.95, flight: 6.50, recovery: 0.75, zoom: 1.14 }
     }
   }
 ];

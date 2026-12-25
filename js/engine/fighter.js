@@ -74,6 +74,7 @@ class Fighter3D {
     this.shilionScootyActive = false;
     this.shilionDietCokeActive = false;
     this.raphShakerActive = false;
+    this.raphBeatTimes = null;
     this.fettaGooTimer = 0;
     this.fettaVomitTimer = 0;
     this.fettaVomitBurstCooldown = 0;
@@ -1014,6 +1015,7 @@ class Fighter3D {
         shilionScooty: !!this.shilionScootyActive && !this.isDead,
         shilionDietCoke: !!this.shilionDietCokeActive && !this.isDead,
         raphShaker: !!this.raphShakerActive && !this.isDead,
+        raphBeatTimes: this.raphBeatTimes,
         fettaGoo: !this.isDead && this.fettaGooTimer > 0,
         fettaGooTimeLeft: this.fettaGooTimer,
         fettaNausea: !this.isDead && this.fettaVomitTimer > 0,

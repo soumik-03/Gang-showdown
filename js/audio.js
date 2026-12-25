@@ -32,6 +32,9 @@ class SoundEngine {
     this.preloadVoiceClip('assets/audio/candymal_umang.mp3?v=1.0');
     this.preloadVoiceClip('assets/audio/fuzan_domain.m4a?v=1.0');
     this.preloadVoiceClip('assets/audio/ubham_gun_pick.ogg?v=1.0');
+    this.raphBeatTimes = null;
+    this.raphBeatEnds = null;
+    this.preloadVoiceClip('assets/audio/raph_fetta.ogg?v=1.0');
   }
 
   init() {
@@ -91,7 +94,12 @@ class SoundEngine {
     try {
       const copy = arr.slice(0);
       const decPromise = this.ctx.decodeAudioData(copy).then((decoded) => {
-        if (decoded) this.decodedBuffers.set(src, decoded);
+        if (decoded) {
+          this.decodedBuffers.set(src, decoded);
+          if (src.includes('raph_fetta.ogg')) {
+            this._analyzeRaphVoiceBeats(decoded);
+          }
+        }
         return decoded || null;
       }).catch(() => null);
       this.decodePromises.set(src, decPromise);
@@ -99,6 +107,61 @@ class SoundEngine {
     } catch (_) {
       return Promise.resolve(null);
     }
+  }
+
+  _analyzeRaphVoiceBeats(audioBuffer) {
+    if (!audioBuffer || typeof audioBuffer.getChannelData !== 'function') return null;
+    const ch = audioBuffer.getChannelData(0);
+    const sr = audioBuffer.sampleRate || 48000;
+    const win = Math.max(1, Math.floor(sr * 0.025));
+    const bucketRms = [];
+    let peak = 0;
+    for (let i = 0; i < ch.length; i += win) {
+      let sum = 0;
+      const end = Math.min(ch.length, i + win);
+      for (let j = i; j < end; j++) sum += ch[j] * ch[j];
+      const rms = Math.sqrt(sum / Math.max(1, end - i));
+      bucketRms.push(rms);
+      if (rms > peak) peak = rms;
+    }
+    const thresh = Math.max(0.012, peak * 0.14);
+    let segments = [];
+    let curStart = -1;
+    for (let k = 0; k < bucketRms.length; k++) {
+      if (bucketRms[k] >= thresh) {
+        if (curStart < 0) curStart = k * 0.025;
+      } else if (curStart >= 0) {
+        const curEnd = k * 0.025;
+        if (curEnd - curStart >= 0.065) segments.push({ start: curStart, end: curEnd });
+        curStart = -1;
+      }
+    }
+    if (curStart >= 0) {
+      const curEnd = bucketRms.length * 0.025;
+      if (curEnd - curStart >= 0.065) segments.push({ start: curStart, end: curEnd });
+    }
+    while (segments.length > 4) {
+      let bestIdx = 0;
+      let minGap = Infinity;
+      for (let i = 0; i < segments.length - 1; i++) {
+        const gap = segments[i + 1].start - segments[i].end;
+        if (gap < minGap) { minGap = gap; bestIdx = i; }
+      }
+      segments[bestIdx] = { start: segments[bestIdx].start, end: segments[bestIdx + 1].end };
+      segments.splice(bestIdx + 1, 1);
+    }
+    if (segments.length === 4) {
+      this.raphBeatTimes = segments.map(s => Number(s.start.toFixed(3)));
+      this.raphBeatEnds = segments.map(s => Number(s.end.toFixed(3)));
+    }
+    return this.raphBeatTimes;
+  }
+
+  getRaphBeatTimes() {
+    if (Array.isArray(this.raphBeatTimes) && this.raphBeatTimes.length === 4) {
+      return this.raphBeatTimes;
+    }
+    return [0.05, 0.78, 1.55, 2.95];
   }
 
   toggleMute() {
@@ -516,34 +579,47 @@ class SoundEngine {
 
   playFettaShaker() {
     if (this.isMuted) return;
+    this.playVoiceClip('assets/audio/raph_fetta.ogg?v=1.0', 2.0);
     this.init();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    // Rhythmic overhead gym protein shaker rattle + lid pop at peak!
-    for (let i = 0; i < 6; i++) {
-      const t = now + i * 0.24;
-      const bufLen = Math.floor(this.ctx.sampleRate * 0.10);
+    const beats = this.getRaphBeatTimes();
+    const b0 = beats[0] || 0.05;
+    const b1 = beats[1] || 0.78;
+    const b2 = beats[2] || 1.55;
+    const b3 = beats[3] || 2.95;
+
+    // Subtle gym protein shaker rattles synced to the 2 short + 2 long voice bursts!
+    const pulses = [
+      { t: now + b0, dur: 0.14, freq: 1850, amp: 0.08 },
+      { t: now + b1, dur: 0.14, freq: 2100, amp: 0.09 },
+      { t: now + b2, dur: 0.22, freq: 2300, amp: 0.09 },
+      { t: now + b2 + 0.35, dur: 0.22, freq: 2450, amp: 0.08 }
+    ];
+    pulses.forEach(({ t, dur, freq, amp }) => {
+      const bufLen = Math.floor(this.ctx.sampleRate * dur);
       const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let j = 0; j < bufLen; j++) data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (bufLen * 0.55));
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass'; bp.frequency.value = 1800 + (i % 2) * 500;
+      bp.type = 'bandpass'; bp.frequency.value = freq;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.18, t);
-      g.gain.exponentialRampToValueAtTime(0.01, t + 0.10);
+      g.gain.setValueAtTime(amp, t);
+      g.gain.exponentialRampToValueAtTime(0.005, t + dur);
       src.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
       src.start(t);
-    }
-    const popTime = now + 1.80;
+    });
+
+    const popTime = now + b2 + Math.max(0.55, (b3 - b2) * 0.76);
     const popOsc = this.ctx.createOscillator();
     const popGain = this.ctx.createGain();
     popOsc.type = 'sine';
     popOsc.frequency.setValueAtTime(240, popTime);
     popOsc.frequency.exponentialRampToValueAtTime(920, popTime + 0.08);
-    popGain.gain.setValueAtTime(0.28, popTime);
-    popGain.gain.exponentialRampToValueAtTime(0.008, popTime + 0.10);
+    popGain.gain.setValueAtTime(0.14, popTime);
+    popGain.gain.exponentialRampToValueAtTime(0.005, popTime + 0.10);
     popOsc.connect(popGain); popGain.connect(this.ctx.destination);
     popOsc.start(popTime); popOsc.stop(popTime + 0.11);
   }

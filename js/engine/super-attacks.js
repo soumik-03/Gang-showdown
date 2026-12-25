@@ -2664,10 +2664,22 @@ class SuperAttackManager {
 
   createFettaCloudCharge(run) {
     const owner = run.owner;
+    const beats = (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.getRaphBeatTimes === 'function')
+      ? window.soundEngine.getRaphBeatTimes()
+      : [0.05, 0.78, 1.55, 2.95];
+    run.raphBeats = beats;
+    run.beatFlags = [false, false, false, false];
+    if (run.sequence && run.sequence.charge >= 2.5 && typeof beats[3] === 'number' && beats[3] >= 2.2) {
+      run.sequence.charge = Math.max(2.4, Math.min(3.5, beats[3]));
+      if (this.game && this.game.superCinematic) {
+        this.game.superCinematic.timer = run.sequence.charge + run.sequence.flight + run.sequence.recovery;
+      }
+    }
     if (owner) {
       owner.raphShakerActive = true;
+      owner.raphBeatTimes = beats;
       if (typeof owner.sayBubble === 'function') {
-        owner.sayBubble("Uhh... wait... TIME FOR 2 SCOOPS!! 🥤😳💪", 1.1);
+        owner.sayBubble("BRRRA!! (1) 🥤💪", 0.7);
       }
     }
     run.extrovertHyped = false;
@@ -2695,31 +2707,52 @@ class SuperAttackManager {
   updateFettaCloudCharge(run, delta, progress) {
     const owner = run.owner;
     if (!owner) return;
+    const beats = run.raphBeats || [0.05, 0.78, 1.55, 2.95];
+    const flags = run.beatFlags || (run.beatFlags = [false, false, false, false]);
+    const b0 = beats[0] || 0.05;
+    const b1 = beats[1] || 0.78;
+    const b2 = beats[2] || 1.55;
+    const b3 = (run.sequence && run.sequence.charge) || beats[3] || 2.95;
+
     if (run.effect) {
       run.effect.position.set(owner.pos.x, owner.pos.y, 0.14);
+      const isBursting = !run.released && run.elapsed >= b2;
       if (run.effect.userData && run.effect.userData.ring) {
-        run.effect.userData.ring.rotation.z += delta * (4.0 + progress * 6.0);
+        run.effect.userData.ring.rotation.z += delta * (isBursting ? 9.5 : 4.2);
       }
       if (run.effect.userData && run.effect.userData.frothOrbit) {
-        run.effect.userData.frothOrbit.rotation.y += delta * 5.0;
-        run.effect.userData.frothOrbit.rotation.x = Math.sin(run.elapsed * 7.0) * 0.45;
+        run.effect.userData.frothOrbit.rotation.y += delta * (isBursting ? 9.0 : 4.5);
+        run.effect.userData.frothOrbit.rotation.x = Math.sin(run.elapsed * 8.0) * 0.48;
         run.effect.userData.frothOrbit.visible = !run.released;
       }
     }
-    if (!run.released && run.elapsed >= 0.42 && !run.extrovertHyped) {
+    if (!run.released && !flags[0] && run.elapsed >= b0) {
+      flags[0] = true;
+      if (typeof owner.sayBubble === 'function') owner.sayBubble("BRRRA!! (1) 🥤💪", 0.65);
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 2.35, 0.25), 0xffffff, 14);
+    }
+    if (!run.released && !flags[1] && run.elapsed >= b1) {
+      flags[1] = true;
+      if (typeof owner.sayBubble === 'function') owner.sayBubble("BRRRA!! BRRRA!! (2) 🔥🥤", 0.7);
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 2.45, 0.25), 0xffffff, 16);
+    }
+    if (!run.released && !flags[2] && run.elapsed >= b2) {
+      flags[2] = true;
       run.extrovertHyped = true;
       if (typeof owner.sayBubble === 'function') {
-        owner.sayBubble("PROTEIN PAGLU MODE!! OVERHEAD SHAKER!! 🥤🔥", 1.35);
+        owner.sayBubble("BRRRRRRRA!! OVERHEAD SHAKER!! 🥤🌀🔥", 1.2);
       }
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 2.50, 0.25), 0xffffff, 20);
     }
-    if (!run.released && run.elapsed >= 1.78 && !run.capPopped) {
+    const popStart = b2 + Math.max(0.35, (b3 - b2) * 0.72);
+    if (!run.released && run.elapsed >= popStart && !run.capPopped) {
       run.capPopped = true;
       if (typeof owner.sayBubble === 'function') {
-        owner.sayBubble("LID POPPED!! FETTA CLOUD INCOMING!! ☁️🥛💥", 1.2);
+        owner.sayBubble("LID POPPED!! FETTA CLOUD INCOMING!! ☁️🥛💥", 1.1);
       }
-      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 2.65, 0.25), 0xffffff, 22);
+      this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x, owner.pos.y + 2.65, 0.25), 0xffffff, 24);
     }
-    if (!run.released && Math.random() < delta * 20) {
+    if (!run.released && run.elapsed >= b2 && Math.random() < delta * 24) {
       this.game.scene3D.spawn3DHitSparks(new THREE.Vector3(owner.pos.x + (Math.random() - 0.5) * 0.65, owner.pos.y + 2.45 + Math.random() * 0.5, 0.28), 0xffffff, 2);
     }
   }
@@ -2728,6 +2761,7 @@ class SuperAttackManager {
     const { definition: move, owner, opponent } = run;
     if (!owner || !opponent) return;
     owner.raphShakerActive = false;
+    if (run.beatFlags) run.beatFlags[3] = true;
     const oppX = opponent.pos ? opponent.pos.x : owner.pos.x + (owner.facing || 1) * 3.5;
     const oppY = opponent.pos ? opponent.pos.y : 0;
 
@@ -2735,7 +2769,7 @@ class SuperAttackManager {
       this.game.scene3D.spawnFettaCloudAndRain(oppX, 3.45, 1.25);
     }
     if (typeof owner.sayBubble === 'function') {
-      owner.sayBubble("FETTA CLOUD & FATTA RAIN UNLEASHED!! ☁️🥛🌧️", 2.0);
+      owner.sayBubble("BRRRRRRRRRRA!! FETTA CLOUD STORM!! ☁️🥛🌧️", 2.1);
     }
 
     const distance = Math.abs(oppX - owner.pos.x);

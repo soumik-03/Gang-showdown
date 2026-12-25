@@ -1422,7 +1422,7 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(shilion.shilionDietCokeActive, false, 'Diet Coke can must clear after Ult finishes');
 }
 
-// Verify Fatta Master Raph "FETTA CLOUD STORM!!" ultimate (overhead shaker + lid pop -> Fetta Cloud + 3s White Goo coat -> 3s Pale Green Spiral-Eye Vomit)
+// Verify Fatta Master Raph "FETTA CLOUD STORM!!" ultimate (4-beat sync: 2 short shakes + 1 long churn/lid-pop -> Beat 4 Fetta Cloud + 3s White Goo coat -> 3s Pale Green Spiral-Eye Vomit)
 {
   let cloudSpawns = 0;
   const fettaScene = { ...scene, spawnFettaCloudAndRain() { cloudSpawns++; return { group: {} }; } };
@@ -1431,18 +1431,25 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   const raph = new Fighter(fettaScene, {
     id: 'raph',
     name: 'Fatta Master Raph',
-    superMove: { type: 'fetta_cloud', name: 'FETTA CLOUD STORM!!', auraColor: '#f8fafc', damage: 84, blockDamage: 24, range: 15.5, reaction: 'fetta_soak', cinematic: { charge: 2.0, flight: 6.5, recovery: 0.6 } }
+    superMove: { type: 'fetta_cloud', name: 'FETTA CLOUD STORM!!', auraColor: '#f8fafc', damage: 84, blockDamage: 24, range: 15.5, reaction: 'fetta_soak', cinematic: { charge: 2.95, flight: 6.5, recovery: 0.6 } }
   }, -2.8, true);
   const opp = fighter(2.8, false);
   raph.superMeter = 100;
   const hpBefore = opp.health;
   assert.equal(manager.start(raph, opp), true, 'Fatta Master Raph fetta_cloud ultimate must start');
   assert.equal(raph.raphShakerActive, true, 'Protein shaker prop must activate during overhead charge');
-  manager.update(0.6);
-  assert.equal(manager.active.extrovertHyped, true, 'Raph must flip from shy to overhead protein-paglu extrovert shake');
-  manager.update(1.25); // 1.85s >= 1.78s cap pop!
-  assert.equal(manager.active.capPopped, true, 'Shaker lid must pop off with white froth right before cloud release');
-  manager.update(0.2); // 2.05s triggers release
+  assert.equal(JSON.stringify(raph.raphBeatTimes), '[0.05,0.78,1.55,2.95]', 'Raph beat times must initialize cleanly for 2 short + 2 long sync');
+  manager.update(0.10); // Beat 1 short
+  assert.equal(manager.active.beatFlags[0], true, 'Beat 1 short shaker pulse must trigger');
+  manager.update(0.75); // 0.85s -> Beat 2 short
+  assert.equal(manager.active.beatFlags[1], true, 'Beat 2 short shaker pulse must trigger');
+  manager.update(0.80); // 1.65s -> Beat 3 long churn
+  assert.equal(manager.active.beatFlags[2], true, 'Beat 3 long power shake must trigger');
+  assert.equal(manager.active.extrovertHyped, true, 'Raph must enter long overhead shaker churn on Beat 3');
+  manager.update(0.95); // 2.60s >= popStart!
+  assert.equal(manager.active.capPopped, true, 'Shaker lid must pop off with white froth right near end of Beat 3');
+  manager.update(0.40); // 3.00s >= 2.95s -> Beat 4 long Fetta Cloud release!
+  assert.equal(manager.active.beatFlags[3], true, 'Beat 4 long sound must align with Fetta Cloud release');
   assert.equal(cloudSpawns, 1, 'fetta_cloud release must spawn Fetta Cloud & Fatta Rain');
   assert.equal(raph.raphShakerActive, false, 'Protein shaker prop must deactivate on release');
   assert.equal(opp.health, hpBefore - 84, 'FETTA CLOUD STORM!! must deal 84 damage');
