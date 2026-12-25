@@ -1151,6 +1151,13 @@ class GameScene3D {
           );
           this.targetLookAt.set(opponentPos.x, opponentPos.y + (isNauseaClose ? 1.85 : 1.75), 0.15);
           lerpSpeed = 0.24;
+        } else if (superType === 'love_nuke') {
+          // Wide sky-inclusive arena shot capturing Kabir, opponent & the giant crimson Love Sign dropping from middle sky!
+          const centerX = (ownerPos.x + opponentPos.x) * 0.5;
+          const span = Math.abs(ownerPos.x - opponentPos.x);
+          this.targetCameraPos.set(centerX * 0.65, 3.65, Math.max(13.8, 11.2 + span * 0.48));
+          this.targetLookAt.set(centerX, 3.15, 0.15);
+          lerpSpeed = 0.22;
         } else {
           // Mid-arena shot: show both attacker pose/face and the attack hitting & launching the opponent
           let focusX = (ownerPos.x + opponentPos.x) / 2;

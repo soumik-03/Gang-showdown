@@ -330,6 +330,37 @@ window.CHARACTERS = [
       impactLabel: "FATTA RAIN SOAKED!! ☁️🥛💥",
       cinematic: { charge: 2.95, flight: 6.50, recovery: 0.75, zoom: 1.14 }
     }
+  },
+  {
+    id: "kabir",
+    name: "Kabir Singh",
+    nickname: "The Broken Surgeon",
+    tagline: "176 cm rebel orthopedic surgeon in a white lab coat & aviators; when Raph falls, Stage 2 begins as Kabir walks in — hurling a giant crimson Love Sign into the sky as a nuclear drop!",
+    avatar: "assets/avatars/kabir.svg?v=1.0",
+    modelPath: "assets/models/kabir.glb?v=1.0",
+    themeColor: "#ef4444",
+    combat: { speed: 5.85, jumpForce: 9.8 },
+    body: { type: "kabir", primary: "#f8fafc", secondary: "#1e222a", hat: "#151211", glow: "#ef4444" },
+    quotes: {
+      intro: "Don't worry brother, I am still here... we are in same path! 🩺❤️",
+      super: "KISNE TOUCH KIYA USKO?! LOVE SIGN NUKE!! ❤️☢️💥",
+      win: "Brotherhood + Broken Heart = Unstoppable!! 🏍️🩺🔥",
+      roast: "Thought defeating Raph ended the match? Welcome to Stage 2!!"
+    },
+    superMove: {
+      id: "kabir_love_nuke",
+      name: "LOVE SIGN SKY NUKE!!",
+      shout: "YE DIL LEKE JA... SKY NUKE DETONATION!! ❤️☢️💥",
+      type: "love_nuke",
+      category: "love_nuke",
+      auraColor: "#ef4444",
+      damage: 88,
+      blockDamage: 26,
+      range: 16.0,
+      reaction: "love_nuke_blast",
+      impactLabel: "DIL SE NUKE HO GAYA!! ❤️☢️💥",
+      cinematic: { charge: 1.55, flight: 2.85, recovery: 0.85, zoom: 1.15 }
+    }
   }
 ];
 

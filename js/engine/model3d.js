@@ -58,7 +58,7 @@ class HumanoidFighter3D {
 
     const usesCustomGlb = Boolean(
       this.config && this.config.modelPath &&
-      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId)
+      ['goku', 'itachi', 'candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId)
     );
 
     if (usesCustomGlb) {
@@ -219,7 +219,7 @@ class HumanoidFighter3D {
         ...sharedMaps
       });
     } else if (label.includes('skin')) {
-      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId) || label.includes('brahmin');
+      const isMatteHuman = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId) || label.includes('brahmin');
       pbrMat = new PhysicalCtor({
         color: baseColor,
         roughness: isMatteHuman ? 0.78 : 0.45,
@@ -475,9 +475,9 @@ class HumanoidFighter3D {
     else if (this.charId === 'itachi') auraColor = 0x682941;
     else if (this.charId === 'explorer') auraColor = 0xffa502;
     else if (this.charId === 'golem') auraColor = 0xff4757;
-    else if (['candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId)) auraColor = 0xfff0dd;
+    else if (['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId)) auraColor = 0xfff0dd;
 
-    const auraIntensity = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph'].includes(this.charId) ? 0.45 : 1.2;
+    const auraIntensity = ['candymal', 'fuzan', 'ubham', 'shilion', 'raph', 'kabir'].includes(this.charId) ? 0.45 : 1.2;
     this.auraLight = new THREE.PointLight(auraColor, auraIntensity, 5.5);
     this.auraLight.position.set(0, 1.6, 0.9);
     this.motionGroup.add(this.auraLight);
@@ -554,6 +554,10 @@ class HumanoidFighter3D {
 
     if (this.charId === 'raph') {
       this.buildRaphProps();
+    }
+
+    if (this.charId === 'kabir') {
+      this.buildKabirProps();
     }
 
     this.buildDizzyStars();
@@ -1200,10 +1204,15 @@ class HumanoidFighter3D {
         }
 
         if (this.dizzyStars && this.head && typeof this.head.add === 'function') {
-          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph') ? 0.56 : 0.92, 0.05);
+          this.dizzyStars.position.set(0, (this.charId === 'itachi' || this.charId === 'candymal' || this.charId === 'fuzan' || this.charId === 'ubham' || this.charId === 'shilion' || this.charId === 'raph' || this.charId === 'kabir') ? 0.56 : 0.92, 0.05);
           this.head.add(this.dizzyStars);
         }
         this.attachFettaHeadVFX();
+        if (this.kabirHeartGroup && (this.joints.rightHand || this.joints.rightElbow)) {
+          this.kabirHeartGroup.position.set(0.02, -0.10, 0.14);
+          this.kabirHeartGroup.rotation.set(0.18, 0, 0);
+          (this.joints.rightHand || this.joints.rightElbow).add(this.kabirHeartGroup);
+        }
         if (this.raphShakerGroup && (this.joints.rightHand || this.joints.rightElbow)) {
           this.raphShakerGroup.position.set(0.0, -0.10, 0.18);
           this.raphShakerGroup.rotation.set(0.28, 0, -0.12);
@@ -2748,6 +2757,39 @@ class HumanoidFighter3D {
     this.raphShakerFrothBurst = frothBurst;
   }
 
+  buildKabirProps() {
+    if (typeof THREE === 'undefined' || !this.modelGroup) return;
+    const heart = new THREE.Group();
+    heart.visible = false;
+    const mat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending });
+    if (typeof THREE.Shape === 'function' && typeof THREE.ExtrudeGeometry === 'function') {
+      const s = new THREE.Shape();
+      s.moveTo(0, 0.08);
+      s.bezierCurveTo(0, 0.08, -0.02, 0.15, -0.09, 0.15);
+      s.bezierCurveTo(-0.18, 0.15, -0.18, 0.02, -0.18, 0.02);
+      s.bezierCurveTo(-0.18, -0.06, -0.10, -0.13, 0, -0.19);
+      s.bezierCurveTo(0.10, -0.13, 0.18, -0.06, 0.18, 0.02);
+      s.bezierCurveTo(0.18, 0.02, 0.18, 0.15, 0.09, 0.15);
+      s.bezierCurveTo(0.02, 0.15, 0, 0.08, 0, 0.08);
+      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.015, bevelThickness: 0.015 });
+      if (typeof geo.center === 'function') geo.center();
+      heart.add(new THREE.Mesh(geo, mat));
+    } else {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), mat);
+      l.position.set(-0.07, 0.04, 0);
+      const r = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 8), mat);
+      r.position.set(0.07, 0.04, 0);
+      const b = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 8), mat);
+      b.rotation.z = Math.PI;
+      b.position.set(0, -0.06, 0);
+      heart.add(l, r, b);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.018, 6, 20), glowMat);
+    heart.add(ring);
+    this.kabirHeartGroup = heart;
+  }
+
   getFettaFaceOffsets() {
     if (this.hasSkinnedGlb) {
       if (this.charId === 'goku' || this.charId === 'itachi') {
@@ -3399,6 +3441,13 @@ class HumanoidFighter3D {
         }
       }
     }
+    if (this.charId === 'kabir' && this.kabirHeartGroup) {
+      const showHeart = !!(motion && motion.kabirHeart && !isDead);
+      this.kabirHeartGroup.visible = showHeart;
+      if (showHeart) {
+        this.kabirHeartGroup.rotation.y += delta * 4.5;
+      }
+    }
     if (this.charId === 'raph' && this.raphShakerGroup) {
       const showShaker = !!(motion && motion.raphShaker && !isDead);
       this.raphShakerGroup.visible = showShaker;
@@ -3831,6 +3880,17 @@ class HumanoidFighter3D {
         lHip.x = -0.28; lKnee.x = 0.46; rHip.x = 0.26; rKnee.x = 0.42;
         leftHandMode = 'fist'; rightHandMode = 'fist';
         if (this.auraLight) this.auraLight.intensity = 2.6;
+        lerpSpeed = 0.48;
+      } else if (this.charId === 'kabir') {
+        // Kabir Singh: Intense calm glare adjusting aviator sunglasses before battle
+        pelvisY = 1.44;
+        torsoRot.y = isFwdLeadL ? 0.30 : -0.30;
+        headRot.y = isFwdLeadL ? -0.24 : 0.24; headRot.x = 0.04;
+        rShoulder.x = -1.52; rShoulder.z = -0.18; rElbow.x = -1.78;
+        lShoulder.x = -0.36; lShoulder.z = -0.22; lElbow.x = -1.15;
+        lHip.x = -0.26; lKnee.x = 0.44; rHip.x = 0.26; rKnee.x = 0.40;
+        leftHandMode = 'relax'; rightHandMode = 'seal';
+        if (this.auraLight) this.auraLight.intensity = 2.4;
         lerpSpeed = 0.48;
       }
     }
@@ -4426,8 +4486,28 @@ class HumanoidFighter3D {
       this.flashHitMaterial();
     }
     // -----------------------------------------------------------------
-    // 14. KNOCKDOWN / WHITE GOO COAT / DIZZY VOMIT REACTIONS
+    // 14. KNOCKDOWN / STAGE 2 TAG / WHITE GOO COAT / DIZZY VOMIT
     // -----------------------------------------------------------------
+    else if (state === 'raph_defeat_slump') {
+      pelvisY = 1.32;
+      torsoRot.x = 0.36;
+      headRot.x = 0.72;
+      lShoulder.x = 0.12; lShoulder.z = -0.18; lElbow.x = -0.35;
+      rShoulder.x = 0.12; rShoulder.z = 0.18; rElbow.x = -0.35;
+      lHip.x = -0.22; rHip.x = 0.24; lKnee.x = 0.42; rKnee.x = 0.42;
+      leftHandMode = 'relax'; rightHandMode = 'relax';
+      lerpSpeed = 0.38;
+    }
+    else if (state === 'kabir_comfort') {
+      pelvisY = 1.42;
+      torsoRot.x = 0.08; torsoRot.y = facing * 0.12;
+      headRot.x = 0.10; headRot.y = -facing * 0.08;
+      rShoulder.x = -1.16; rShoulder.z = 0.16; rElbow.x = -0.32;
+      lShoulder.x = -0.32; lShoulder.z = -0.18; lElbow.x = -0.95;
+      lHip.x = -0.20; rHip.x = 0.22; lKnee.x = 0.34; rKnee.x = 0.30;
+      leftHandMode = 'relax'; rightHandMode = 'open';
+      lerpSpeed = 0.36;
+    }
     else if (state === 'fetta_goo') {
       const struggle = Math.sin(this.animTime * 15.0);
       pelvisY = 1.38 + Math.abs(struggle) * 0.03;
@@ -4746,6 +4826,23 @@ class HumanoidFighter3D {
           leftHandMode = 'fist'; rightHandMode = 'fist';
           lerpSpeed = 0.80;
         }
+      } else if (superType === 'love_nuke') {
+        const throwWind = Math.max(0, Math.min(1, (actionTime - 0.95) / 0.55));
+        pelvisY = 1.42;
+        if (throwWind <= 0.15) {
+          torsoRot.x = 0.08; torsoRot.y = -facing * 0.18;
+          headRot.x = -0.06; headRot.y = facing * 0.18;
+          rShoulder.x = -1.28; rShoulder.z = 0.12; rElbow.x = -0.52;
+          lShoulder.x = -0.45; lShoulder.z = -0.22; lElbow.x = -1.25;
+        } else {
+          torsoRot.x = -0.22 * throwWind;
+          headRot.x = -0.38 * throwWind;
+          rShoulder.x = -1.28 - throwWind * 1.45; rShoulder.z = 0.16; rElbow.x = -0.22;
+          lShoulder.x = -1.05 * throwWind; lShoulder.z = -0.35; lElbow.x = -0.55;
+        }
+        lHip.x = -0.32; lKnee.x = 0.48; rHip.x = 0.24; rKnee.x = 0.36;
+        leftHandMode = 'open'; rightHandMode = throwWind > 0.45 ? 'open' : 'fist';
+        lerpSpeed = 0.72;
       } else {
         mPos.y = 0.45 + Math.sin(this.animTime * 16) * 0.08;
         lShoulder.x = 0.65; lShoulder.z = -0.65; lElbow.x = -1.85;
@@ -4894,6 +4991,16 @@ class HumanoidFighter3D {
         lHip.x = -0.28; lKnee.x = 0.42; rHip.x = 0.22; rKnee.x = 0.30;
         leftHandMode = 'open'; rightHandMode = 'open';
         lerpSpeed = 0.78;
+      } else if (superType === 'love_nuke') {
+        // Kabir watches sky & points upward as the giant Love Sign plunges as a nuclear bomb
+        pelvisY = 1.42;
+        torsoRot.x = -0.14; torsoRot.y = -facing * 0.16;
+        headRot.x = -0.28; headRot.y = facing * 0.12;
+        rShoulder.x = -2.25; rShoulder.z = 0.22; rElbow.x = -0.15;
+        lShoulder.x = -0.52; lShoulder.z = -0.26; lElbow.x = -1.32;
+        lHip.x = -0.30; lKnee.x = 0.44; rHip.x = 0.24; rKnee.x = 0.34;
+        leftHandMode = 'fist'; rightHandMode = 'open';
+        lerpSpeed = 0.68;
       } else {
         lShoulder.x = -1.35; rShoulder.x = -1.35; lShoulder.z = -0.08; rShoulder.z = 0.08;
         lElbow.x = -0.25; rElbow.x = -0.25; torsoRot.x = -0.22; mPos.x = facing * 0.22; lerpSpeed = 0.7;
@@ -4927,7 +5034,7 @@ class HumanoidFighter3D {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.06;
         lShoulder.x = -0.62; rShoulder.x = -0.52; lElbow.x = -1.45; rElbow.x = -1.25;
         lerpSpeed = 0.3;
-      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette' || superType === 'activa_crash' || superType === 'fetta_cloud') {
+      } else if (superType === 'screenshot_flash' || superType === 'skin_roulette' || superType === 'activa_crash' || superType === 'fetta_cloud' || superType === 'love_nuke') {
         pelvisY = 1.42; torsoRot.x = 0.08; headRot.x = 0.04;
         rShoulder.x = -0.82; rShoulder.z = 0.14; rElbow.x = -1.25;
         lShoulder.x = -0.68; lShoulder.z = -0.22; lElbow.x = -1.42;

@@ -37,6 +37,8 @@ class GameApp3D {
     this.matchTime = 60;
     this.winner = null;
     this.loser = null;
+    this.raphStage2Used = { p1: false, p2: false };
+    this.tagStage = null;
     this.stateTimer = 0;
     this.hitStopTimer = 0;
 
@@ -163,6 +165,13 @@ class GameApp3D {
 
   startFight() {
     if (this.superManager && this.superManager.active) this.superManager.finish(true);
+    if (this.tagStage) {
+      if (this.tagStage.kabirFighter && this.tagStage.kabirFighter !== this.p1 && this.tagStage.kabirFighter !== this.p2) {
+        this.tagStage.kabirFighter.destroy();
+      }
+      this.tagStage = null;
+    }
+    this.raphStage2Used = { p1: false, p2: false };
     this.scene3D.clearStatusEffects();
     const arenaSelect = document.getElementById('selectArena');
     const chosenArena = arenaSelect ? arenaSelect.value : this.selectedArena;
@@ -231,6 +240,14 @@ class GameApp3D {
 
   onFighterKilled(loser) {
     if (this.superManager && this.superManager.active) this.superManager.finish(true);
+    if (loser && loser.config && loser.config.id === 'raph') {
+      const slot = loser === this.p1 ? 'p1' : 'p2';
+      if (!this.raphStage2Used[slot]) {
+        this.raphStage2Used[slot] = true;
+        this.startRaphStage2TagIn(loser, loser === this.p1);
+        return;
+      }
+    }
     this.state = 'KO';
     this.loser = loser;
     this.winner = loser === this.p1 ? this.p2 : this.p1;
@@ -273,6 +290,186 @@ class GameApp3D {
       koText.textContent = "GROUT BHARDIYA!";
       koText.classList.remove('hidden');
     }
+  }
+
+  startRaphStage2TagIn(defeatedRaph, loserIsP1) {
+    const survivor = loserIsP1 ? this.p2 : this.p1;
+    const kabirCfg = typeof window.getCharacterById === 'function' ? window.getCharacterById('kabir') : null;
+    if (!kabirCfg) {
+      this.state = 'KO';
+      return;
+    }
+    // Keep defeated Raph upright in a bowed-head, defeated posture staring at the floor!
+    defeatedRaph.isDead = false;
+    defeatedRaph.health = 0;
+    defeatedRaph.vel.x = 0;
+    defeatedRaph.vel.y = 0;
+    defeatedRaph.pos.y = 0;
+    defeatedRaph.isGrounded = true;
+    defeatedRaph.isCrouching = false;
+    defeatedRaph.fettaGooTimer = 0;
+    defeatedRaph.fettaVomitTimer = 0;
+    defeatedRaph.fettaPendingVomit = false;
+    defeatedRaph.pos.x = Math.max(-6.4, Math.min(6.4, defeatedRaph.pos.x));
+    defeatedRaph.facing = loserIsP1 ? 1 : -1;
+    defeatedRaph.state = 'raph_defeat_slump';
+    defeatedRaph.stateTimer = 99;
+    defeatedRaph.actionTime = 0;
+    defeatedRaph.sayBubble("I lost... mera protein sab khatam... 😔", 2.4);
+
+    if (this.scene3D && typeof this.scene3D.spawnFettaCloudAndRain === 'function') {
+      this.scene3D.spawnFettaCloudAndRain(defeatedRaph.pos.x, 2.8, 1.15);
+    }
+    if (window.soundEngine && typeof window.soundEngine.playFettaRain === 'function') {
+      window.soundEngine.playFettaRain();
+    }
+
+    if (survivor) {
+      survivor.state = 'idle';
+      survivor.stateTimer = 0;
+      survivor.vel.x = 0;
+      survivor.pos.x = loserIsP1 ? Math.max(2.6, survivor.pos.x) : Math.min(-2.6, survivor.pos.x);
+    }
+
+    const spawnX = loserIsP1 ? -8.6 : 8.6;
+    const targetX = Math.max(-7.8, Math.min(7.8, defeatedRaph.pos.x + (loserIsP1 ? -1.45 : 1.45)));
+    const kabirFighter = new Fighter3D(this.scene3D, kabirCfg, spawnX, loserIsP1);
+    kabirFighter.facing = defeatedRaph.pos.x >= spawnX ? 1 : -1;
+    kabirFighter.state = 'walk_fwd';
+    kabirFighter.superMeter = 45;
+    kabirFighter.sayBubble("Bro...", 1.5);
+
+    const koText = document.getElementById('koOverlayText');
+    if (koText) {
+      koText.textContent = "STAGE 2 INCOMING!! 🔥";
+      koText.classList.remove('hidden');
+    }
+
+    this.state = 'STAGE2_TAG';
+    this.tagStage = {
+      defeatedRaph,
+      survivor,
+      kabirFighter,
+      loserIsP1,
+      spawnX,
+      targetX,
+      walkEnd: 1.55,
+      comfortEnd: 4.35,
+      elapsed: 0,
+      spokenComfort: false
+    };
+  }
+
+  updateRaphStage2Tag(delta) {
+    const ts = this.tagStage;
+    if (!ts) return;
+    ts.elapsed += delta;
+    const { defeatedRaph, survivor, kabirFighter } = ts;
+
+    // Keep defeated Raph looking down sadly throughout walk & comfort
+    if (defeatedRaph) {
+      defeatedRaph.state = 'raph_defeat_slump';
+      defeatedRaph.vel.x = 0;
+      defeatedRaph.vel.y = 0;
+      defeatedRaph.update(survivor || kabirFighter, delta);
+    }
+    if (survivor) {
+      survivor.state = 'idle';
+      survivor.vel.x = 0;
+      survivor.update(kabirFighter, delta);
+    }
+
+    if (ts.elapsed < ts.walkEnd) {
+      const walkT = Math.min(1, ts.elapsed / ts.walkEnd);
+      kabirFighter.pos.x = ts.spawnX + (ts.targetX - ts.spawnX) * walkT;
+      kabirFighter.pos.y = 0;
+      kabirFighter.state = 'walk_fwd';
+      kabirFighter.facing = defeatedRaph.pos.x >= kabirFighter.pos.x ? 1 : -1;
+      kabirFighter.update(defeatedRaph, delta);
+    } else if (ts.elapsed < ts.comfortEnd) {
+      kabirFighter.pos.x = ts.targetX;
+      kabirFighter.vel.x = 0;
+      kabirFighter.facing = defeatedRaph.pos.x >= kabirFighter.pos.x ? 1 : -1;
+      kabirFighter.state = 'kabir_comfort';
+      if (!ts.spokenComfort) {
+        ts.spokenComfort = true;
+        const koText = document.getElementById('koOverlayText');
+        if (koText) koText.classList.add('hidden');
+        kabirFighter.sayBubble("Don't worry brother, I am still here... we are in same path!! 🩺❤️", 2.75);
+        defeatedRaph.sayBubble("Kabir bhai... 🙏😔", 2.4);
+        if (window.soundEngine && typeof window.soundEngine.playKabirTagChime === 'function') {
+          window.soundEngine.playKabirTagChime();
+        }
+      }
+      kabirFighter.update(defeatedRaph, delta);
+    } else {
+      this.completeRaphStage2TagIn();
+      return;
+    }
+
+    this.scene3D.updateProjectiles([kabirFighter, survivor || defeatedRaph], delta);
+    this.scene3D.updateStatusEffects([kabirFighter, survivor || defeatedRaph], delta);
+    const focusX = ts.elapsed < ts.walkEnd
+      ? (kabirFighter.pos.x * 0.55 + defeatedRaph.pos.x * 0.45)
+      : ((kabirFighter.pos.x + defeatedRaph.pos.x) * 0.5);
+    this.scene3D.updateCamera(
+      kabirFighter.pos,
+      defeatedRaph.pos,
+      { intro: true, focusPos: { x: focusX, y: 0 }, facing: kabirFighter.facing },
+      delta
+    );
+    this.updateHUD();
+    this.updateSpeechBubbles();
+  }
+
+  completeRaphStage2TagIn() {
+    const ts = this.tagStage;
+    if (!ts) return;
+    const { defeatedRaph, survivor, kabirFighter, loserIsP1 } = ts;
+    if (defeatedRaph && typeof defeatedRaph.destroy === 'function') {
+      defeatedRaph.destroy();
+    }
+    kabirFighter.state = 'idle';
+    kabirFighter.stateTimer = 0;
+    kabirFighter.actionTime = 0;
+    kabirFighter.health = kabirFighter.maxHealth;
+    kabirFighter.vel.x = 0;
+    if (survivor && survivor.pos) {
+      kabirFighter.facing = survivor.pos.x >= kabirFighter.pos.x ? 1 : -1;
+    }
+
+    if (loserIsP1) {
+      this.p1 = kabirFighter;
+      this.p1Char = kabirFighter.config;
+      this.p1LagHealth = 100;
+      const nm = document.getElementById('hudP1Name');
+      if (nm) nm.textContent = kabirFighter.name;
+      const av = document.getElementById('hudP1Avatar');
+      if (av && kabirFighter.config.avatar) av.style.backgroundImage = `url(${kabirFighter.config.avatar})`;
+    } else {
+      this.p2 = kabirFighter;
+      this.p2Char = kabirFighter.config;
+      this.p2LagHealth = 100;
+      const nm = document.getElementById('hudP2Name');
+      if (nm) nm.textContent = kabirFighter.name;
+      const av = document.getElementById('hudP2Avatar');
+      if (av && kabirFighter.config.avatar) av.style.backgroundImage = `url(${kabirFighter.config.avatar})`;
+    }
+
+    if (this.ai) {
+      if (loserIsP1) this.ai.opponent = kabirFighter;
+      else this.ai.fighter = kabirFighter;
+    }
+
+    this.matchTime = Math.max(this.matchTime, 45);
+    const koText = document.getElementById('koOverlayText');
+    if (koText) {
+      koText.textContent = "STAGE 2: KABIR SINGH!! 🔥";
+      setTimeout(() => { if (koText) koText.classList.add('hidden'); }, 950);
+    }
+    this.tagStage = null;
+    this.state = 'FIGHT';
+    if (window.soundEngine) window.soundEngine.playKOBell();
   }
 
   togglePause() {
@@ -351,29 +548,32 @@ class GameApp3D {
   updateSpeechBubbles() {
     const bubble1 = document.getElementById('speechBubbleP1');
     const bubble2 = document.getElementById('speechBubbleP2');
+    const ts = this.state === 'STAGE2_TAG' ? this.tagStage : null;
+    const f1 = ts ? (ts.loserIsP1 ? (ts.kabirFighter.bubbleText && ts.kabirFighter.bubbleTimer > 0 ? ts.kabirFighter : ts.defeatedRaph) : ts.survivor) : this.p1;
+    const f2 = ts ? (!ts.loserIsP1 ? (ts.kabirFighter.bubbleText && ts.kabirFighter.bubbleTimer > 0 ? ts.kabirFighter : ts.defeatedRaph) : ts.survivor) : this.p2;
 
-    if (this.p1 && bubble1) {
-      if (this.p1.bubbleText && this.p1.bubbleTimer > 0) {
+    if (f1 && bubble1) {
+      if (f1.bubbleText && f1.bubbleTimer > 0) {
         const screenPos = this.scene3D.toScreenPosition(
-          new THREE.Vector3(this.p1.pos.x, this.p1.pos.y + 3.2, 0)
+          new THREE.Vector3(f1.pos.x, f1.pos.y + 3.2, 0)
         );
         bubble1.style.left = `${screenPos.x}px`;
         bubble1.style.top = `${screenPos.y}px`;
-        bubble1.textContent = this.p1.bubbleText;
+        bubble1.textContent = f1.bubbleText;
         bubble1.classList.remove('hidden');
       } else {
         bubble1.classList.add('hidden');
       }
     }
 
-    if (this.p2 && bubble2) {
-      if (this.p2.bubbleText && this.p2.bubbleTimer > 0) {
+    if (f2 && bubble2) {
+      if (f2.bubbleText && f2.bubbleTimer > 0) {
         const screenPos = this.scene3D.toScreenPosition(
-          new THREE.Vector3(this.p2.pos.x, this.p2.pos.y + 3.2, 0)
+          new THREE.Vector3(f2.pos.x, f2.pos.y + 3.2, 0)
         );
         bubble2.style.left = `${screenPos.x}px`;
         bubble2.style.top = `${screenPos.y}px`;
-        bubble2.textContent = this.p2.bubbleText;
+        bubble2.textContent = f2.bubbleText;
         bubble2.classList.remove('hidden');
       } else {
         bubble2.classList.add('hidden');
@@ -587,6 +787,8 @@ class GameApp3D {
       this.updateHUD();
       this.updateSpeechBubbles();
       this.updateCombo();
+    } else if (this.state === 'STAGE2_TAG') {
+      this.updateRaphStage2Tag(delta);
     } else if (this.state === 'KO') {
       this.stateTimer -= delta;
       if (this.p1 && this.p2) {

@@ -798,9 +798,15 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(raphJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in raph.glb');
   assert.equal(raphJson.images.length, 6, 'expected 6 embedded 2K PBR images in raph.glb');
 
+  const kabirJson = parseGlbJson('assets/models/kabir.glb');
+  const kabirTris = kabirJson.meshes.reduce((acc, m) => acc + (kabirJson.accessors[m.primitives[0].indices].count / 3), 0);
+  assert.ok(kabirTris >= 17000 && kabirTris <= 21000, `expected ~18.8k triangles in kabir.glb, got ${kabirTris}`);
+  assert.equal(kabirJson.skins[0].joints.length, 25, 'expected 25 skeleton bones in kabir.glb');
+  assert.equal(kabirJson.images.length, 6, 'expected 6 embedded 2K PBR images in kabir.glb');
+
   animeCtx.THREE.GLTFLoader = class {
     load(p, cb) {
-      const targetJson = p.includes('activa') ? activaJson : (p.includes('raph') ? raphJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson)))))));
+      const targetJson = p.includes('activa') ? activaJson : (p.includes('kabir') ? kabirJson : (p.includes('raph') ? raphJson : (p.includes('itachi') ? itachiJson : (p.includes('candymal') ? candyJson : (p.includes('brahmin') ? brahminJson : (p.includes('fuzan') ? fuzanJson : (p.includes('ubham') ? ubhamJson : (p.includes('shilion') ? shilionJson : gokuJson))))))));
       const rootNode = new AnimeGroup();
       if (targetJson.skins && targetJson.skins[0]) {
         const boneNames = targetJson.skins[0].joints.map(ji => targetJson.nodes[ji].name);
@@ -1011,6 +1017,21 @@ function step(actor, opponent, count, delta = 0.05) {
   assert.equal(raphMeshes.Raph_Skin.material.roughness, 0.78, 'Fatta Master Raph skin must use matte PBR roughness 0.78');
   assert.equal(raphMeshes.Raph_Hair.material.alphaTest, 0.5, 'Raph curly hair must set alphaTest 0.5');
   assert.ok(raphRigged.raphShakerGroup, 'Raph must build in-hand protein shaker prop');
+
+  // Verify assets/models/kabir.glb loads cleanly into all 9 PBR meshes, matte skin, aviators & Love Sign prop
+  const kabirRigged = new AnimeModel(animeScene, { id: 'kabir', color: '#ef4444', modelPath: 'assets/models/kabir.glb?v=1.0' });
+  assert.equal(kabirRigged.hasSkinnedGlb, true, 'kabir must bind skinned kabir.glb skeleton');
+  const kabirMeshes = {};
+  kabirRigged.meshParts.forEach(m => { kabirMeshes[m.name] = m; });
+  assert.ok(kabirMeshes.Kabir_Skin && kabirMeshes.Kabir_Face_Eyes && kabirMeshes.Kabir_Hair && kabirMeshes.Kabir_Coat_Cloth && kabirMeshes.Kabir_Pants_Cloth && kabirMeshes.Kabir_Shoes && kabirMeshes.Kabir_Face_Beard && kabirMeshes.Kabir_Glasses_Frame && kabirMeshes.Kabir_Glasses_Lens, 'kabir.glb must expose all 9 PBR meshes');
+  assert.equal(kabirMeshes.Kabir_Skin.material.roughness, 0.78, 'Kabir Singh skin must use matte PBR roughness 0.78');
+  assert.ok(kabirRigged.kabirHeartGroup, 'Kabir Singh must build in-hand crimson Love Sign prop');
+  kabirRigged.updateAnimation('super_charge', 1, 0.05, 0.45, 'love_nuke', 'idle', false, { vx: 0, vy: 0, kabirHeart: true });
+  assert.equal(kabirRigged.kabirHeartGroup.visible, true, 'Love Sign prop must display in hand during charge');
+  raphRigged.updateAnimation('raph_defeat_slump', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0 });
+  assert.ok(raphRigged.joints.head.rotation.x > 0.2, 'Defeated Raph slump pose must bow head downward looking at floor');
+  kabirRigged.updateAnimation('kabir_comfort', 1, 0.05, 0.2, null, 'idle', false, { vx: 0, vy: 0 });
+  assert.ok(kabirRigged.joints.rightShoulder.rotation.x < -0.2, 'Kabir comfort pose must extend supportive arm toward Raph');
   raphRigged.updateAnimation('super_charge', 1, 0.05, 0.85, 'fetta_cloud', 'idle', false, { vx: 0, vy: 0, raphShaker: true });
   assert.equal(raphRigged.raphShakerGroup.visible, true, 'Protein shaker prop must show while shaking Fetta Cloud charge');
   raphRigged.updateAnimation('idle', 1, 0.05, 0.1, 'fetta_cloud', 'idle', false, { vx: 0, vy: 0, raphShaker: false });
@@ -1479,6 +1500,39 @@ for (const expectedSkin of ['reaver', 'kuronami', 'blackthorn', 'mystbloom', 'ay
   assert.equal(raph.isDead, true, 'Raph must be marked dead on KO');
   assert.equal(cloudSpawns, 2, 'Defeating Fatta Master Raph must spawn Farewell Fetta Cloud & Fatta Rain');
   assert.ok(raph.bubbleText.includes('FETTA CLOUD RELEASE'), 'Defeated Raph must trigger farewell Fetta Cloud speech bubble');
+}
+
+// Verify Kabir Singh "LOVE SIGN SKY NUKE!!" ultimate (hold Love Sign -> hurl into center sky -> swell huge -> drop nuke & detonate)
+{
+  const game = { scene3D: scene, superCinematic: { active: false, fighter: null, timer: 0 } };
+  const manager = new Manager(game);
+  const kabir = new Fighter(scene, {
+    id: 'kabir',
+    name: 'Kabir Singh',
+    superMove: { type: 'love_nuke', name: 'LOVE SIGN SKY NUKE!!', auraColor: '#ef4444', damage: 88, blockDamage: 26, range: 16.0, reaction: 'love_nuke_blast', cinematic: { charge: 1.55, flight: 2.85, recovery: 0.85 } }
+  }, -3.0, true);
+  const opp = fighter(3.0, false);
+  kabir.superMeter = 100;
+  const hpBefore = opp.health;
+  assert.equal(manager.start(kabir, opp), true, 'Kabir Singh love_nuke ultimate must start');
+  assert.equal(kabir.kabirHeartActive, true, 'In-hand crimson Love Sign must display at charge start');
+
+  manager.update(1.25); // progress = 1.25/1.55 >= 0.68 -> thrown up to sky!
+  assert.equal(manager.active.threwToSky, true, 'Kabir must throw Love Sign into the center sky late in charge');
+  assert.equal(kabir.kabirHeartActive, false, 'In-hand Love Sign hides once hurled into the sky');
+  assert.ok(manager.active.effect.userData.skyHeart.position.y > 2.8, 'Thrown Love Sign must ascend toward sky');
+
+  manager.update(0.35); // releases at 1.55s -> sky growth phase!
+  manager.update(1.10); // t = 1.05s inside flight -> swollen giant in center sky
+  assert.ok(manager.active.effect.userData.skyHeart.scale.x > 2.5, `Sky Love Sign must grow huge (>2.5x), got ${manager.active.effect.userData.skyHeart.scale.x}`);
+  assert.equal(manager.active.nukeHitApplied, false, 'Must wait until sky drop finishes before detonating');
+
+  manager.update(0.90); // t = 1.95s -> nuclear drop hits & detonates!
+  assert.equal(manager.active.nukeHitApplied, true, 'Giant Love Sign must drop & detonate as a nuke');
+  assert.equal(opp.health, hpBefore - 88, 'Love Nuke detonation must deal 88 unblocked damage');
+  assert.equal(opp.state, 'knockdown', 'love_nuke_blast must launch opponent into knockdown');
+  assert.ok(manager.active.nukeVfx && manager.active.nukeVfx.userData.dome, 'Detonation must spawn nuclear dome & mushroom cloud');
+  manager.finish(false);
 }
 
 console.log('Combat smoke tests passed: jump, aerial hit/landing lockout, sweep/trip/recovery/block/miss, Super lifecycle, Kamehameha beam, Amaterasu damage ticks/guard/cleanup, Mega Blaster, Cyber Popup, GPS Pin Drop, Spicy Belly-Slam, punch combo & non-freezing hand motion, Goku sideways Kamehameha, Candy MAL Belly Rebound & Cannonball Slam + Umang audio, A/D back-walk & block-release, walk_back look & ult tracking, Fuzan Mistisuji GLB + Imposter Brahmin, Screenshot Ubham GLB + Valorant Skin Roulette + KO Smartphone Snap, Shi Lion GLB + Activa Diet Coke Black Dog Crash, Fatta Master Raph GLB + Fetta Cloud & Fatta Rain, Sansad Showdown dramatic face close-up and ultimate lockout.');

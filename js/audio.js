@@ -624,6 +624,57 @@ class SoundEngine {
     popOsc.start(popTime); popOsc.stop(popTime + 0.11);
   }
 
+  playKabirTagChime() {
+    if (this.isMuted) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Dramatic brotherhood entry chord (warm heroic triad)
+    [220, 277.18, 329.63, 440].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+      gain.gain.linearRampToValueAtTime(0.14, now + idx * 0.06 + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.005, now + 1.35);
+      osc.connect(gain); gain.connect(this.ctx.destination);
+      osc.start(now + idx * 0.06); osc.stop(now + 1.38);
+    });
+  }
+
+  playLoveNuke() {
+    if (this.isMuted) return;
+    this.playSuperHit();
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Massive low nuclear boom sweep + crackling detonation rumble
+    const boom = this.ctx.createOscillator();
+    const bGain = this.ctx.createGain();
+    boom.type = 'sawtooth';
+    boom.frequency.setValueAtTime(140, now);
+    boom.frequency.exponentialRampToValueAtTime(28, now + 1.15);
+    bGain.gain.setValueAtTime(0.32, now);
+    bGain.gain.exponentialRampToValueAtTime(0.004, now + 1.25);
+    boom.connect(bGain); bGain.connect(this.ctx.destination);
+    boom.start(now); boom.stop(now + 1.28);
+
+    const bufLen = Math.floor(this.ctx.sampleRate * 1.1);
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.45));
+    const nSrc = this.ctx.createBufferSource();
+    nSrc.buffer = buf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 520;
+    const nGain = this.ctx.createGain();
+    nGain.gain.setValueAtTime(0.28, now);
+    nGain.gain.exponentialRampToValueAtTime(0.005, now + 1.1);
+    nSrc.connect(lp); lp.connect(nGain); nGain.connect(this.ctx.destination);
+    nSrc.start(now);
+  }
+
   playComicVomit() {
     if (this.isMuted) return;
     this.init();

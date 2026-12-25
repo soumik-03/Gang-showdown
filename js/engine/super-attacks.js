@@ -115,6 +115,16 @@ class SuperAttackManager {
         this.dispose(run.effect);
       }
     });
+    this.register('love_nuke', {
+      start: run => this.createLoveNukeCharge(run),
+      update: (run, delta, progress) => this.updateLoveNuke(run, delta, progress),
+      release: run => this.releaseLoveNuke(run),
+      cleanup: run => {
+        if (run.owner) run.owner.kabirHeartActive = false;
+        this.dispose(run.effect);
+        this.dispose(run.nukeVfx);
+      }
+    });
   }
 
   static registerAbility(type, handler) { SuperAttackManager.registeredHandlers.set(type, handler); }
@@ -2789,6 +2799,279 @@ class SuperAttackManager {
       if (blocked) window.soundEngine.playBlock();
       else if (typeof window.soundEngine.playFettaRain === 'function') window.soundEngine.playFettaRain();
       else window.soundEngine.playSuperHit();
+    }
+  }
+
+  buildLoveSignMesh(scale = 1.0) {
+    const grp = new THREE.Group();
+    const heartMat = new THREE.MeshBasicMaterial({ color: 0xdc0928 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0xff2442, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending });
+    if (typeof THREE.Shape === 'function' && typeof THREE.ExtrudeGeometry === 'function') {
+      const s = new THREE.Shape();
+      s.moveTo(0, 0.25);
+      s.bezierCurveTo(0, 0.25, -0.05, 0.45, -0.28, 0.45);
+      s.bezierCurveTo(-0.58, 0.45, -0.58, 0.08, -0.58, 0.08);
+      s.bezierCurveTo(-0.58, -0.18, -0.34, -0.42, 0, -0.62);
+      s.bezierCurveTo(0.34, -0.42, 0.58, -0.18, 0.58, 0.08);
+      s.bezierCurveTo(0.58, 0.08, 0.58, 0.45, 0.28, 0.45);
+      s.bezierCurveTo(0.05, 0.45, 0, 0.25, 0, 0.25);
+      const geo = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.04, bevelThickness: 0.04 });
+      if (typeof geo.center === 'function') geo.center();
+      const mesh = new THREE.Mesh(geo, heartMat);
+      grp.add(mesh);
+    } else {
+      const lobeL = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), heartMat);
+      lobeL.position.set(-0.22, 0.14, 0);
+      const lobeR = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), heartMat);
+      lobeR.position.set(0.22, 0.14, 0);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.62, 10), heartMat);
+      tip.rotation.z = Math.PI;
+      tip.position.set(0, -0.18, 0);
+      grp.add(lobeL, lobeR, tip);
+    }
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.048, 8, 28), glowMat);
+    const haloRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.032, 6, 32), glowMat);
+    haloRing2.rotation.x = Math.PI * 0.35;
+    grp.add(haloRing, haloRing2);
+    if (grp.scale && typeof grp.scale.setScalar === 'function') grp.scale.setScalar(scale);
+    return grp;
+  }
+
+  createLoveNukeCharge(run) {
+    const owner = run.owner;
+    if (owner) {
+      owner.kabirHeartActive = true;
+      if (typeof owner.sayBubble === 'function') {
+        owner.sayBubble("PREETI... YE DIL LEKE JA!! ❤️💔", 1.15);
+      }
+    }
+    run.threwToSky = false;
+    run.nukeHitApplied = false;
+    run.nukeElapsed = 0;
+
+    const group = new THREE.Group();
+    const skyHeart = this.buildLoveSignMesh(0.42);
+    skyHeart.visible = false;
+    group.add(skyHeart);
+
+    const reticle = new THREE.Mesh(
+      new THREE.TorusGeometry(1.35, 0.065, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending })
+    );
+    reticle.rotation.x = Math.PI / 2;
+    reticle.position.y = 0.06;
+    group.add(reticle);
+
+    const chargeRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.12, 0.05, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending })
+    );
+    chargeRing.rotation.x = Math.PI / 2;
+    chargeRing.position.set(owner && owner.pos ? owner.pos.x : 0, 0.08, 0.12);
+    group.add(chargeRing);
+
+    group.userData = { skyHeart, reticle, chargeRing };
+    this.game.scene3D.scene.add(group);
+    run.effect = group;
+  }
+
+  updateLoveNuke(run, delta, progress) {
+    const owner = run.owner;
+    const opp = run.opponent;
+    if (!owner || !run.effect) return;
+    const ox = owner.pos ? owner.pos.x : 0;
+    const oy = owner.pos ? owner.pos.y : 0;
+    const oppX = opp && opp.pos ? opp.pos.x : ox + (owner.facing || 1) * 3.5;
+    const { skyHeart, reticle, chargeRing } = run.effect.userData;
+    const skyMidX = (ox + oppX) * 0.5;
+
+    if (!run.released) {
+      if (chargeRing) {
+        chargeRing.position.set(ox, oy + 0.08, 0.12);
+        chargeRing.rotation.z += delta * 5.2;
+      }
+      // Late charge (t >= 1.05s): Kabir throws the Love Sign upward into the middle of the sky!
+      if (progress >= 0.68 && !run.threwToSky) {
+        run.threwToSky = true;
+        owner.kabirHeartActive = false;
+        if (typeof owner.sayBubble === 'function') {
+          owner.sayBubble("LO PAKDO SKY LOVE NUKE!! ❤️🚀", 1.3);
+        }
+        if (skyHeart) skyHeart.visible = true;
+      }
+      if (run.threwToSky && skyHeart) {
+        const liftT = Math.min(1, Math.max(0, (progress - 0.68) / 0.32));
+        skyHeart.position.set(ox + (skyMidX - ox) * liftT, oy + 1.85 + liftT * 2.85, 0.18);
+        skyHeart.rotation.y += delta * 7.5;
+        skyHeart.scale.setScalar(0.45 + liftT * 0.40);
+        if (Math.random() < delta * 26) {
+          this.game.scene3D.spawn3DHitSparks(skyHeart.position.clone(), 0xef4444, 3);
+        }
+      }
+      return;
+    }
+
+    if (chargeRing) chargeRing.visible = false;
+    const flightDur = (run.sequence && run.sequence.flight) || 2.85;
+    const t = Math.max(0, run.elapsed - run.sequence.charge);
+    const growEnd = Math.min(1.45, flightDur * 0.48);
+    const hitTime = Math.min(flightDur - 0.35, growEnd + Math.min(0.48, flightDur * 0.18));
+
+    if (t < growEnd) {
+      // Beat 2: Love Sign hovers in the middle sky above arena & swells MASSIVELY HUGE!
+      const growT = t / Math.max(0.1, growEnd);
+      const easeGrow = 1 - Math.pow(1 - growT, 2);
+      const driftX = skyMidX + (oppX - skyMidX) * (growT * 0.65);
+      if (skyHeart) {
+        skyHeart.visible = true;
+        skyHeart.position.set(driftX, 4.75 + Math.sin(t * 5.0) * 0.12, 0.22);
+        skyHeart.rotation.y += delta * 4.5;
+        skyHeart.scale.setScalar(0.85 + easeGrow * 2.15);
+      }
+      if (reticle) {
+        reticle.position.set(oppX, 0.08, 0.15);
+        reticle.rotation.z += delta * 4.5;
+        if (reticle.material) reticle.material.opacity = 0.35 + growT * 0.55;
+        reticle.scale.setScalar(0.85 + Math.sin(t * 14.0) * 0.15);
+      }
+      if (skyHeart && Math.random() < delta * 22) {
+        this.game.scene3D.spawn3DHitSparks(
+          new THREE.Vector3(skyHeart.position.x + (Math.random() - 0.5) * 2.2, skyHeart.position.y + (Math.random() - 0.5) * 1.4, 0.3),
+          0xfb7185,
+          3
+        );
+      }
+    } else if (t < hitTime) {
+      // Beat 3a: Colossal Love Sign plunges straight down onto opponent like a nuclear missile!
+      const dropT = (t - growEnd) / Math.max(0.08, hitTime - growEnd);
+      const easeDrop = dropT * dropT;
+      if (skyHeart) {
+        skyHeart.visible = true;
+        skyHeart.position.set(oppX, 4.75 - easeDrop * 4.10, 0.22);
+        skyHeart.rotation.y += delta * 8.0;
+        skyHeart.scale.setScalar(3.0);
+      }
+      if (reticle) {
+        reticle.position.set(oppX, 0.08, 0.15);
+        if (reticle.material) reticle.material.opacity = 0.92;
+      }
+    } else {
+      // Beat 3b: NUCLEAR DETONATION!!
+      if (skyHeart) skyHeart.visible = false;
+      if (reticle && reticle.material) reticle.material.opacity = 0;
+      if (!run.nukeHitApplied) {
+        this.detonateLoveNuke(run);
+      }
+      if (run.nukeVfx && run.nukeVfx.userData) {
+        run.nukeElapsed += delta;
+        const { dome, shockRing, stem, cap, cloudCap } = run.nukeVfx.userData;
+        const k = Math.min(1, run.nukeElapsed / 0.85);
+        if (dome) {
+          dome.scale.setScalar(0.8 + k * 4.8);
+          if (dome.material) dome.material.opacity = Math.max(0, 0.82 * (1 - k * 0.72));
+        }
+        if (shockRing) {
+          shockRing.scale.setScalar(0.8 + k * 6.5);
+          if (shockRing.material) shockRing.material.opacity = Math.max(0, 0.94 * (1 - k));
+        }
+        if (stem) {
+          stem.scale.set(1 + k * 0.8, 0.4 + k * 2.4, 1 + k * 0.8);
+          stem.position.y = 0.8 + k * 2.6;
+          if (stem.material) stem.material.opacity = Math.max(0, 0.76 * (1 - k * 0.55));
+        }
+        if (cap) {
+          cap.position.y = 1.6 + k * 4.6;
+          cap.scale.set(1 + k * 2.4, 0.7 + k * 1.1, 1 + k * 2.4);
+          if (cap.material) cap.material.opacity = Math.max(0, 0.85 * (1 - k * 0.55));
+        }
+        if (cloudCap) {
+          cloudCap.position.y = 2.0 + k * 4.9;
+          cloudCap.scale.setScalar(0.8 + k * 2.1);
+          cloudCap.rotation.y += delta * 2.2;
+        }
+      }
+    }
+  }
+
+  releaseLoveNuke(run) {
+    const owner = run.owner;
+    if (!owner) return;
+    owner.kabirHeartActive = false;
+    if (run.effect && run.effect.userData && run.effect.userData.skyHeart) {
+      run.effect.userData.skyHeart.visible = true;
+    }
+    if (typeof owner.sayBubble === 'function') {
+      owner.sayBubble("YE DIL ASMAAN SE BARSEGA!! ❤️☢️", 1.8);
+    }
+    if (typeof window !== 'undefined' && window.soundEngine && typeof window.soundEngine.playWhoosh === 'function') {
+      window.soundEngine.playWhoosh();
+    }
+  }
+
+  detonateLoveNuke(run) {
+    if (!run || run.nukeHitApplied) return;
+    run.nukeHitApplied = true;
+    const { definition: move, owner, opponent } = run;
+    if (!owner || !opponent) return;
+    const oppX = opponent.pos ? opponent.pos.x : (owner.pos ? owner.pos.x + (owner.facing || 1) * 3.5 : 0);
+
+    // Towering Love Nuke mushroom detonation visuals!
+    const nukeVfx = new THREE.Group();
+    nukeVfx.position.set(oppX, 0, 0.20);
+    const domeMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12), domeMat);
+    dome.position.y = 0.25;
+    nukeVfx.add(dome);
+
+    const shockRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.4, 0.14, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending })
+    );
+    shockRing.rotation.x = Math.PI / 2;
+    shockRing.position.y = 0.18;
+    nukeVfx.add(shockRing);
+
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.85, 2.2, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.76, blending: THREE.AdditiveBlending })
+    );
+    stem.position.y = 1.1;
+    nukeVfx.add(stem);
+
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(1.35, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.85 })
+    );
+    cap.position.y = 2.6;
+    nukeVfx.add(cap);
+
+    const cloudCap = this.buildLoveSignMesh(1.35);
+    cloudCap.position.y = 3.0;
+    nukeVfx.add(cloudCap);
+
+    nukeVfx.userData = { dome, shockRing, stem, cap, cloudCap };
+    this.game.scene3D.scene.add(nukeVfx);
+    run.nukeVfx = nukeVfx;
+
+    const distance = Math.abs(oppX - (owner.pos ? owner.pos.x : 0));
+    if (distance <= (move.range || 16.0)) {
+      const blocked = opponent.isBlocking && move.blockable !== false;
+      opponent.takeDamage(blocked ? (move.blockDamage || 26) : (move.damage || 88), owner, false, false);
+      if (!blocked && opponent.applySuperReaction) {
+        opponent.applySuperReaction(owner, move.reaction || 'love_nuke_blast');
+      }
+      if (this.game.scene3D) {
+        const hitPos = new THREE.Vector3(oppX, (opponent.pos ? opponent.pos.y : 0) + 1.45, 0.25);
+        this.game.scene3D.spawn3DHitSparks(hitPos, blocked ? 0xfda4af : 0xef4444, blocked ? 20 : 54);
+        this.game.scene3D.spawn3DHitSparks(hitPos, 0xfef08a, 24);
+        this.game.scene3D.spawnImpactFlash(hitPos, blocked ? 0xfda4af : 0xef4444, blocked ? 'NUKE GUARDED!' : (move.impactLabel || 'DIL SE NUKE HO GAYA!! ❤️☢️💥'));
+        this.game.scene3D.triggerShake(blocked ? 0.45 : 1.05);
+      }
+      if (typeof window !== 'undefined' && window.soundEngine) {
+        if (blocked) window.soundEngine.playBlock();
+        else if (typeof window.soundEngine.playLoveNuke === 'function') window.soundEngine.playLoveNuke();
+        else window.soundEngine.playSuperHit();
+      }
     }
   }
 

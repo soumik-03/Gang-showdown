@@ -75,6 +75,7 @@ class Fighter3D {
     this.shilionDietCokeActive = false;
     this.raphShakerActive = false;
     this.raphBeatTimes = null;
+    this.kabirHeartActive = false;
     this.fettaGooTimer = 0;
     this.fettaVomitTimer = 0;
     this.fettaVomitBurstCooldown = 0;
@@ -398,7 +399,7 @@ class Fighter3D {
 
   executeSuperAttack(opponent) {
     const s = this.config.superMove;
-    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash' || s.type === 'fetta_cloud') return;
+    if (s.type === 'amaterasu' || s.type === 'gps_drop' || s.type === 'spicy_slam' || s.type === 'imposter_brahmin' || s.type === 'screenshot_flash' || s.type === 'skin_roulette' || s.type === 'activa_crash' || s.type === 'fetta_cloud' || s.type === 'love_nuke') return;
     const isMegaBlaster = s.type === 'mega_blaster';
     const isCyberPopup = s.type === 'cyber_popup';
     const blasterMuzzle = isMegaBlaster && this.model && typeof this.model.getBlasterMuzzleWorld === 'function'
@@ -503,6 +504,7 @@ class Fighter3D {
       roulette_champions: { vx: 6.0, vy: 9.2, timer: 1.25, bubble: 'CHAMPIONS 2025 DIFF!! 🏆✨' },
       roulette_blast: { vx: 5.6, vy: 8.8, timer: 1.20, bubble: 'SKIN DIFFED!! 🔫😭' },
       activa_dog_crash: { vx: 9.8, vy: 9.4, timer: 1.25, bubble: 'WOOF CRASHED!! 🐕💥🛵' },
+      love_nuke_blast: { vx: 11.4, vy: 10.6, timer: 1.35, bubble: 'DIL SE NUKE HO GAYA!! ❤️☢️😭' },
       solar_launch: { vx: 8.5, vy: 5.4, timer: 0.95, bubble: '' }
     };
     if (reaction === 'fetta_soak') {
@@ -539,12 +541,12 @@ class Fighter3D {
 
   canMove() {
     if (this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0) return false;
-    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','fetta_goo','fetta_vomit','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
+    return !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','punch_1','punch_2','punch_3','uppercut','kick_1','kick_2','sweep','air_punch','air_kick','air_forward_kick','air_dive_kick','air_combo_kick','air_combo_punch','grab','belly_rebound','cannonball_slam','belly_pat_recovery','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','kabir_comfort','super_charge','super_attack','super_recovery','victory_dance','drunk_windmill','drunk_belly','drunk_flurry','drunk_spinkick','drunk_uppercut'].includes(this.state) && !this.isDead;
   }
 
   canAttack() {
     if (this.isAttackPausedBySuper || this.pendingSuperKO || this.fettaGooTimer > 0 || this.fettaVomitTimer > 0) return false;
-    return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','fetta_goo','fetta_vomit','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
+    return !this.isAttackState() && !['intro','jump_prepare','landing_recovery','swept_fall','swept_ground','getup','block','low_block','hit','knockdown','fetta_goo','fetta_vomit','raph_defeat_slump','kabir_comfort','super_charge','super_attack','super_recovery','victory_dance'].includes(this.state) && !this.isDead;
   }
 
   // --- AIRBORNE FLYING LAUNCH (FIGHTKARO UPPERCUT PHYSICS) ---
@@ -1016,6 +1018,7 @@ class Fighter3D {
         shilionDietCoke: !!this.shilionDietCokeActive && !this.isDead,
         raphShaker: !!this.raphShakerActive && !this.isDead,
         raphBeatTimes: this.raphBeatTimes,
+        kabirHeart: !!this.kabirHeartActive && !this.isDead,
         fettaGoo: !this.isDead && this.fettaGooTimer > 0,
         fettaGooTimeLeft: this.fettaGooTimer,
         fettaNausea: !this.isDead && this.fettaVomitTimer > 0,
